@@ -1,0 +1,841 @@
+package id.shisen.app.ui.home
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import id.shisen.app.R
+import id.shisen.app.data.db.DownloadEntity
+import id.shisen.app.data.model.Anime
+import id.shisen.app.data.service.AniListClient
+import id.shisen.app.util.AppSettings
+
+@Composable
+fun HomeScreen(
+    viewModel: HomeViewModel,
+    widthSizeClass: WindowWidthSizeClass,
+    onAnimeClick: (Anime) -> Unit,
+    onWatchNow: (Anime) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenDownloads: () -> Unit
+) {
+    val context = LocalContext.current
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val settings by AppSettings.state.collectAsStateWithLifecycle()
+    val history by viewModel.historyFlow.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarksFlow.collectAsStateWithLifecycle()
+    val downloads by viewModel.downloadsFlow.collectAsStateWithLifecycle()
+
+    val activeDownloadCount = downloads.count {
+        it.status == DownloadEntity.STATUS_DOWNLOADING || it.status == DownloadEntity.STATUS_QUEUED
+    }
+
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    val gridColumns = when {
+        widthSizeClass == WindowWidthSizeClass.Expanded -> 5
+        widthSizeClass == WindowWidthSizeClass.Medium -> 4
+        settings.layoutMode == "compact" -> 3
+        else -> 2
+    }
+
+    Row(modifier = Modifier.fillMaxSize()) {
+        if (widthSizeClass != WindowWidthSizeClass.Compact) {
+            ShisenNavigationRail(
+                selectedTab = uiState.selectedTab,
+                onSelectTab = viewModel::selectTab
+            )
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                ShisenHeaderBar(
+                    searchQuery = uiState.searchQuery,
+                    activeDownloadCount = activeDownloadCount,
+                    themeId = settings.themeId,
+                    onSearchChanged = viewModel::onSearchQueryChanged,
+                    onOpenSurprise = viewModel::openSurpriseCard,
+                    onOpenDownloads = onOpenDownloads,
+                    onOpenSettings = onOpenSettings
+                )
+
+                val bottomSpace = if (widthSizeClass == WindowWidthSizeClass.Compact) 96.dp else 20.dp
+
+                when (uiState.selectedTab) {
+                    HomeTab.BERANDA -> BerandaContent(
+                        uiState = uiState,
+                        layoutMode = settings.layoutMode,
+                        gridColumns = gridColumns,
+                        history = history,
+                        bottomSpacer = bottomSpace,
+                        onAnimeClick = onAnimeClick,
+                        onWatchNow = onWatchNow,
+                        onSeeCatalog = { viewModel.selectTab(HomeTab.KATALOG) },
+                        onRefresh = { viewModel.loadHomeData(forceRefresh = true) }
+                    )
+                    HomeTab.TAYANG -> TayangContent(
+                        uiState = uiState,
+                        gridColumns = gridColumns,
+                        bottomSpacer = bottomSpace,
+                        onFilterChanged = viewModel::setOngoingFilter,
+                        onAnimeClick = onAnimeClick,
+                        onRefresh = { viewModel.loadOngoing(force = true) }
+                    )
+                    HomeTab.JADWAL -> JadwalContent(
+                        uiState = uiState,
+                        bottomSpacer = bottomSpace,
+                        onDaySelected = viewModel::selectScheduleDay,
+                        onAnimeClick = onAnimeClick,
+                        onRefresh = viewModel::loadSchedule
+                    )
+                    HomeTab.KATALOG -> KatalogContent(
+                        uiState = uiState,
+                        gridColumns = gridColumns,
+                        bottomSpacer = bottomSpace,
+                        onOpenFilters = { showFilterSheet = true },
+                        onResetFilters = viewModel::resetFilters,
+                        onPageChange = viewModel::loadCatalog,
+                        onAnimeClick = onAnimeClick
+                    )
+                    HomeTab.GENRE -> GenreContent(
+                        selectedGenres = uiState.selectedGenres,
+                        bottomSpacer = bottomSpace,
+                        onGenreClick = viewModel::applySingleGenreAndBrowse,
+                        onToggleGenre = viewModel::toggleGenreFilter
+                    )
+                    HomeTab.FAVORIT -> FavoritContent(
+                        bookmarks = bookmarks,
+                        history = history,
+                        gridColumns = gridColumns,
+                        bottomSpacer = bottomSpace,
+                        onAnimeClick = onAnimeClick,
+                        onClearHistory = viewModel::clearAllHistory,
+                        onExportBackup = { uri -> viewModel.exportBackupJson(context, uri) },
+                        onImportBackup = { uri -> viewModel.importBackupJson(context, uri) }
+                    )
+                }
+            }
+
+            if (widthSizeClass == WindowWidthSizeClass.Compact) {
+                ShisenFloatingDock(
+                    selectedTab = uiState.selectedTab,
+                    onSelectTab = viewModel::selectTab,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+        }
+    }
+
+    if (showFilterSheet) {
+        CatalogFilterBottomSheet(
+            initialFormat = uiState.filterFormat,
+            initialStatus = uiState.filterStatus,
+            initialSeason = uiState.filterSeason,
+            initialYear = uiState.filterYear,
+            initialSort = uiState.filterSort,
+            onApply = { f, st, se, y, so -> viewModel.updateCatalogFilters(f, st, se, y, so) },
+            onReset = viewModel::resetFilters,
+            onDismiss = { showFilterSheet = false }
+        )
+    }
+
+    uiState.surpriseAnime?.let { picked ->
+        SurpriseCardDialog(
+            anime = picked,
+            onDismiss = viewModel::dismissSurpriseCard,
+            onReroll = viewModel::rerollSurpriseCard,
+            onOpenAnime = {
+                viewModel.dismissSurpriseCard()
+                onAnimeClick(picked)
+            }
+        )
+    }
+}
+
+@Composable
+private fun BerandaContent(
+    uiState: HomeUiState,
+    layoutMode: String,
+    gridColumns: Int,
+    history: List<Anime>,
+    bottomSpacer: androidx.compose.ui.unit.Dp,
+    onAnimeClick: (Anime) -> Unit,
+    onWatchNow: (Anime) -> Unit,
+    onSeeCatalog: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    val trending = uiState.homeSections["trending"].orEmpty()
+    val seasonal = uiState.homeSections["seasonal"].orEmpty()
+    val popular = uiState.homeSections["popular"].orEmpty()
+    val topRated = uiState.homeSections["topRated"].orEmpty()
+    val movies = uiState.homeSections["movies"].orEmpty()
+
+    if (uiState.isLoadingHome && trending.isEmpty() && seasonal.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    if (layoutMode == "editorial") {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomSpacer),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (trending.isNotEmpty()) {
+                item { HeroSpotlightCarousel(items = trending, onAnimeClick = onAnimeClick, onWatchNow = onWatchNow) }
+            }
+            if (history.isNotEmpty()) {
+                item {
+                    HistoryStripSection(history = history, onAnimeClick = onAnimeClick)
+                }
+            }
+            item {
+                ShisenSectionHeader(
+                    title = "${stringResource(R.string.badge_this_season)} · ${uiState.seasonLabel}",
+                    actionLabel = stringResource(R.string.action_see_all),
+                    onActionClick = onSeeCatalog
+                )
+            }
+            items(seasonal, key = { "ed_${it.slug}" }) { anime ->
+                AnimeEditorialWideCard(
+                    anime = anime,
+                    onClick = { onAnimeClick(anime) },
+                    modifier = Modifier.padding(horizontal = 16.dp)
+                )
+            }
+        }
+        return
+    }
+
+    if (layoutMode == "shelf") {
+        val shelfLanes = listOf(
+            "${stringResource(R.string.swimlane_highlights)} (${uiState.seasonLabel})" to seasonal,
+            stringResource(R.string.sort_popular) to popular,
+            stringResource(R.string.swimlane_top_rated) to topRated,
+            stringResource(R.string.filter_type_movie) to movies
+        )
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = bottomSpacer),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            if (trending.isNotEmpty()) {
+                item { HeroSpotlightCarousel(items = trending, onAnimeClick = onAnimeClick, onWatchNow = onWatchNow) }
+            }
+            if (history.isNotEmpty()) {
+                item { HistoryStripSection(history = history, onAnimeClick = onAnimeClick) }
+            }
+            shelfLanes.forEach { (title, list) ->
+                if (list.isNotEmpty()) {
+                    item {
+                        ShisenSectionHeader(title = title, actionLabel = stringResource(R.string.action_see_all), onActionClick = onSeeCatalog)
+                        Spacer(Modifier.height(8.dp))
+                        LazyRow(
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            items(list, key = { "${title}_${it.slug}" }) { anime ->
+                                AnimePosterCard(
+                                    anime = anime,
+                                    onClick = { onAnimeClick(anime) },
+                                    modifier = Modifier.width(126.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // Default "original" and "compact" grid feeds
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(gridColumns),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomSpacer),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        if (trending.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                HeroSpotlightCarousel(
+                    items = trending,
+                    onAnimeClick = onAnimeClick,
+                    onWatchNow = onWatchNow,
+                    modifier = Modifier.padding(horizontal = 0.dp)
+                )
+            }
+        }
+        if (history.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                HistoryStripSection(history = history, onAnimeClick = onAnimeClick)
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${stringResource(R.string.badge_this_season)} · ${uiState.seasonLabel}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(onClick = onRefresh) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.action_see_all).replace(" ›", ""))
+                }
+            }
+        }
+        items(seasonal, key = { "s_${it.slug}" }) { anime ->
+            AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+        }
+        if (popular.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    text = stringResource(R.string.sort_popular),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+            items(popular.take(12), key = { "p_${it.slug}" }) { anime ->
+                AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryStripSection(
+    history: List<Anime>,
+    onAnimeClick: (Anime) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = stringResource(R.string.badge_history),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(history.take(10), key = { "hist_${it.slug}" }) { anime ->
+                AnimePosterCard(
+                    anime = anime,
+                    showLastPlayedBadge = true,
+                    onClick = { onAnimeClick(anime) },
+                    modifier = Modifier.width(114.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TayangContent(
+    uiState: HomeUiState,
+    gridColumns: Int,
+    bottomSpacer: androidx.compose.ui.unit.Dp,
+    onFilterChanged: (String) -> Unit,
+    onAnimeClick: (Anime) -> Unit,
+    onRefresh: () -> Unit
+) {
+    val cur = uiState.ongoingLanes["currentSeason"].orEmpty()
+    val prev = uiState.ongoingLanes["previousSeason"].orEmpty()
+    val longRun = uiState.ongoingLanes["longRunning"].orEmpty()
+
+    if (uiState.isLoadingOngoing && uiState.ongoingLanes.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(gridColumns),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomSpacer),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val filters = listOf(
+                    "ALL" to "Semua Jalur",
+                    "SEASONAL" to "Musim Ini",
+                    "PREVIOUS" to "Musim Lalu",
+                    "LONG" to "Serial Panjang"
+                )
+                items(filters) { (key, label) ->
+                    FilterChip(
+                        selected = uiState.ongoingFilter == key,
+                        onClick = { onFilterChanged(key) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+
+        if ((uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "SEASONAL") && cur.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.lane_cur), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            items(cur, key = { "cur_${it.slug}" }) { anime ->
+                AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+            }
+        }
+
+        if ((uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "PREVIOUS") && prev.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.lane_prev), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            items(prev, key = { "prev_${it.slug}" }) { anime ->
+                AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+            }
+        }
+
+        if ((uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "LONG") && longRun.isNotEmpty()) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.lane_long), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            items(longRun, key = { "long_${it.slug}" }) { anime ->
+                AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+            }
+        }
+
+        if (cur.isEmpty() && prev.isEmpty() && longRun.isEmpty() && !uiState.isLoadingOngoing) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                EmptyCenterNotice(
+                    title = stringResource(R.string.empty_state_title),
+                    subtitle = stringResource(R.string.error_load_airing),
+                    actionLabel = "Muat Ulang",
+                    onAction = onRefresh
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun JadwalContent(
+    uiState: HomeUiState,
+    bottomSpacer: androidx.compose.ui.unit.Dp,
+    onDaySelected: (Int) -> Unit,
+    onAnimeClick: (Anime) -> Unit,
+    onRefresh: () -> Unit
+) {
+    val days = listOf(
+        1 to stringResource(R.string.day_mon),
+        2 to stringResource(R.string.day_tue),
+        3 to stringResource(R.string.day_wed),
+        4 to stringResource(R.string.day_thu),
+        5 to stringResource(R.string.day_fri),
+        6 to stringResource(R.string.day_sat),
+        7 to stringResource(R.string.day_sun)
+    )
+    val items = uiState.scheduleMap[uiState.selectedScheduleDay].orEmpty()
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(days) { (dayNum, label) ->
+                FilterChip(
+                    selected = uiState.selectedScheduleDay == dayNum,
+                    onClick = { onDaySelected(dayNum) },
+                    label = { Text(label) },
+                    modifier = Modifier.testTag("schedule_day_$dayNum")
+                )
+            }
+        }
+
+        if (uiState.isLoadingSchedule && uiState.scheduleMap.isEmpty()) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else if (items.isEmpty()) {
+            EmptyCenterNotice(
+                title = stringResource(R.string.empty_no_data_title),
+                subtitle = stringResource(R.string.empty_no_data_desc),
+                actionLabel = "Muat Ulang",
+                onAction = onRefresh
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = bottomSpacer),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(items, key = { "sched_${uiState.selectedScheduleDay}_${it.slug}" }) { anime ->
+                    ScheduleRowCard(anime = anime, onClick = { onAnimeClick(anime) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KatalogContent(
+    uiState: HomeUiState,
+    gridColumns: Int,
+    bottomSpacer: androidx.compose.ui.unit.Dp,
+    onOpenFilters: () -> Unit,
+    onResetFilters: () -> Unit,
+    onPageChange: (Int) -> Unit,
+    onAnimeClick: (Anime) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val activeCount = listOfNotNull(
+                uiState.filterFormat.takeIf { it != "ALL" },
+                uiState.filterStatus.takeIf { it != "ALL" },
+                uiState.filterSeason.takeIf { it != "ALL" },
+                uiState.filterYear.takeIf { it > 0 }?.toString()
+            ).size + uiState.selectedGenres.size
+
+            OutlinedButton(
+                onClick = onOpenFilters,
+                modifier = Modifier.height(48.dp).testTag("catalog_filter_button")
+            ) {
+                Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (activeCount > 0) "Filter ($activeCount)" else stringResource(R.string.action_filter))
+            }
+
+            if (activeCount > 0 || uiState.searchQuery.isNotBlank()) {
+                TextButton(onClick = onResetFilters, modifier = Modifier.height(48.dp)) {
+                    Text(stringResource(R.string.action_reset))
+                }
+            }
+        }
+
+        if (uiState.isLoadingCatalog) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else if (uiState.catalogItems.isEmpty()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                EmptyCenterNotice(
+                    title = stringResource(R.string.empty_no_data_title),
+                    subtitle = stringResource(R.string.empty_no_data_desc),
+                    actionLabel = stringResource(R.string.action_reset),
+                    onAction = onResetFilters
+                )
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(gridColumns),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomSpacer),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(uiState.catalogItems, key = { "cat_${it.slug}_${it.id}" }) { anime ->
+                    AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { onPageChange((uiState.catalogPage - 1).coerceAtLeast(1)) },
+                            enabled = uiState.catalogPage > 1,
+                            modifier = Modifier.height(48.dp).testTag("catalog_prev_page")
+                        ) {
+                            Text(stringResource(R.string.page_prev))
+                        }
+                        Text(
+                            text = "Hal ${uiState.catalogPage} / ${uiState.catalogTotalPages}",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        OutlinedButton(
+                            onClick = { onPageChange(uiState.catalogPage + 1) },
+                            enabled = uiState.catalogHasNext,
+                            modifier = Modifier.height(48.dp).testTag("catalog_next_page")
+                        ) {
+                            Text(stringResource(R.string.page_next))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GenreContent(
+    selectedGenres: List<String>,
+    bottomSpacer: androidx.compose.ui.unit.Dp,
+    onGenreClick: (String) -> Unit,
+    onToggleGenre: (String) -> Unit
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomSpacer),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Text(
+                text = "GENRE RESMI ANILIST",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AniListClient.OFFICIAL_GENRES.forEach { genre ->
+                    FilterChip(
+                        selected = genre in selectedGenres,
+                        onClick = { onGenreClick(genre) },
+                        label = { Text(genre) },
+                        modifier = Modifier.testTag("genre_chip_${genre.lowercase().replace(" ", "_")}")
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = "TEMA & TAG POPULER (${AniListClient.POPULAR_TAGS.size})",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AniListClient.POPULAR_TAGS.forEach { tag ->
+                    FilterChip(
+                        selected = tag in selectedGenres,
+                        onClick = { onToggleGenre(tag) },
+                        label = { Text(tag) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoritContent(
+    bookmarks: List<Anime>,
+    history: List<Anime>,
+    gridColumns: Int,
+    bottomSpacer: androidx.compose.ui.unit.Dp,
+    onAnimeClick: (Anime) -> Unit,
+    onClearHistory: () -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onImportBackup: (Uri) -> Unit
+) {
+    var segment by remember { mutableIntStateOf(0) } // 0 = Favorit, 1 = Riwayat
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri -> if (uri != null) onExportBackup(uri) }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportBackup(uri) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+        ) {
+            SegmentedButton(
+                selected = segment == 0,
+                onClick = { segment = 0 },
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                modifier = Modifier.testTag("tab_favorites_segment")
+            ) {
+                Text("${stringResource(R.string.menu_favorites)} (${bookmarks.size})")
+            }
+            SegmentedButton(
+                selected = segment == 1,
+                onClick = { segment = 1 },
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                modifier = Modifier.testTag("tab_history_segment")
+            ) {
+                Text("${stringResource(R.string.menu_history)} (${history.size})")
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(
+                onClick = { exportLauncher.launch("shisen-backup.json") },
+                modifier = Modifier.weight(1f).height(48.dp).testTag("backup_export_button")
+            ) {
+                Icon(Icons.Rounded.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Ekspor")
+            }
+            OutlinedButton(
+                onClick = { importLauncher.launch(arrayOf("application/json")) },
+                modifier = Modifier.weight(1f).height(48.dp).testTag("backup_import_button")
+            ) {
+                Icon(Icons.Rounded.FileDownload, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Pulihkan")
+            }
+            if (segment == 1 && history.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = { showClearDialog = true },
+                    modifier = Modifier.height(48.dp).testTag("clear_history_button")
+                ) {
+                    Icon(Icons.Rounded.DeleteOutline, contentDescription = stringResource(R.string.action_clear_all))
+                }
+            }
+        }
+
+        val list = if (segment == 0) bookmarks else history
+        if (list.isEmpty()) {
+            EmptyCenterNotice(
+                title = stringResource(if (segment == 0) R.string.label_empty_favorites_title else R.string.label_empty_history_title),
+                subtitle = stringResource(if (segment == 0) R.string.label_empty_favorites_desc else R.string.label_empty_history_desc)
+            )
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(gridColumns),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomSpacer),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(list, key = { "lib_${segment}_${it.slug}" }) { anime ->
+                    AnimePosterCard(
+                        anime = anime,
+                        showLastPlayedBadge = segment == 1,
+                        onClick = { onAnimeClick(anime) }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            title = { Text(stringResource(R.string.dialog_clear_history_title)) },
+            text = { Text(stringResource(R.string.dialog_clear_history_msg)) },
+            confirmButton = {
+                Button(onClick = {
+                    onClearHistory()
+                    showClearDialog = false
+                }) { Text(stringResource(R.string.action_clear_all)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) { Text(stringResource(R.string.dialog_cancel)) }
+            }
+        )
+    }
+}
+
+@Composable
+private fun EmptyCenterNotice(
+    title: String,
+    subtitle: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(14.dp))
+            Button(onClick = onAction, modifier = Modifier.height(48.dp)) {
+                Text(actionLabel)
+            }
+        }
+    }
+}

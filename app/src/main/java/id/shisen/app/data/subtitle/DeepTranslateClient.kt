@@ -1,0 +1,237 @@
+package id.shisen.app.data.subtitle
+
+import android.content.Context
+import id.shisen.app.data.model.SubtitleCue
+import id.shisen.app.data.network.HttpClientProvider
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+import java.util.Locale
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
+
+object DeepTranslateClient {
+    private const val API_URL = "https://deeptranslate.ai/api/text-translator"
+    private const val MODEL_ID = "ai:3"
+    private const val BATCH_SIZE = 20
+
+    private const val PROMPT_PREFIX =
+        "[Petunjuk: Terjemahkan dialog English anime berikut ke 100% bahasa Indonesia fansub santai dan luwes " +
+            "(gunakan aku/kamu, gaya percakapan alami, DILARANG menyisipkan kata/klausa Inggris atau menyalin teks Inggris). " +
+            "Pertahankan nomor urut dan format timestamp SRT persis seperti aslinya.]\n\n"
+
+    private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+    private val HTTP_CLIENT by lazy {
+        HttpClientProvider.getClient().newBuilder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
+    private val EXECUTOR = Executors.newSingleThreadExecutor()
+    private val SRT_BLOCK_PATTERN = Pattern.compile(
+        "(\\d+)\\s*\\r?\\n(\\d{2}:\\d{2}:\\d{2}[,.]\\d{3})\\s*-->\\s*(\\d{2}:\\d{2}:\\d{2}[,.]\\d{3})\\s*\\r?\\n([\\s\\S]*?)(?=(?:\\r?\\n\\s*\\d+\\s*\\r?\\n\\d{2}:\\d{2}:\\d{2}|$))",
+        Pattern.MULTILINE
+    )
+
+    interface Callback {
+        fun onProgress(progress: Int, total: Int)
+        fun onSuccess(translatedCues: List<SubtitleCue>)
+        fun onError(error: String)
+    }
+
+    fun translateAsync(
+        context: Context?,
+        sourceUrl: String?,
+        cues: List<SubtitleCue>?,
+        forceRefresh: Boolean = false,
+        isCancelled: (() -> Boolean)? = null,
+        callback: Callback?
+    ) {
+        if (cues.isNullOrEmpty()) {
+            callback?.onError("Daftar subtitle kosong")
+            return
+        }
+        EXECUTOR.execute {
+            if (isCancelled?.invoke() == true) return@execute
+            val cacheFile = getCacheFile(context, generateCacheKey(sourceUrl, cues))
+            if (!forceRefresh && cacheFile != null && cacheFile.exists() && cacheFile.length() > 0) {
+                val cached = loadFromDiskCache(cacheFile)
+                if (cached.isNotEmpty() &&
+                    !AiSubtitleService.containsDominantArabicScript(cached) &&
+                    !AiSubtitleService.hasExcessiveUntranslatedEnglish(cues, cached)
+                ) {
+                    callback?.onSuccess(finalizeCues(cached))
+                    return@execute
+                } else if (cached.isNotEmpty()) {
+                    cacheFile.delete()
+                }
+            }
+            var errMsg = "DeepTranslate gagal menerjemahkan subtitle"
+            try {
+                val translated = translateBatchesSync(cues, isCancelled, callback)
+                if (isCancelled?.invoke() == true) return@execute
+                if (!translated.isNullOrEmpty()) {
+                    val finalized = finalizeCues(translated)
+                    if (cacheFile != null &&
+                        !AiSubtitleService.containsDominantArabicScript(finalized) &&
+                        !AiSubtitleService.hasExcessiveUntranslatedEnglish(cues, finalized)
+                    ) {
+                        saveToDiskCache(cacheFile, finalized)
+                    }
+                    callback?.onSuccess(finalized)
+                    return@execute
+                }
+            } catch (e: Exception) {
+                if (!e.message.isNullOrEmpty()) errMsg = e.message!!
+            }
+            if (isCancelled?.invoke() != true) {
+                callback?.onError(errMsg)
+            }
+        }
+    }
+
+    private fun translateBatchesSync(
+        cues: List<SubtitleCue>,
+        isCancelled: (() -> Boolean)?,
+        callback: Callback?
+    ): List<SubtitleCue>? {
+        val total = cues.size
+        val result = ArrayList<SubtitleCue>(total)
+        var i = 0
+        while (i < total) {
+            if (isCancelled?.invoke() == true) return null
+            val end = minOf(i + BATCH_SIZE, total)
+            val batch = cues.subList(i, end)
+            val translatedBatch = translateSingleBatch(batch, i + 1)
+                ?: throw IOException("Gagal menerjemahkan batch cue DeepTranslate")
+            if (translatedBatch.size != batch.size) {
+                throw IOException("Gagal menerjemahkan batch cue DeepTranslate")
+            }
+            result.addAll(translatedBatch)
+            if (isCancelled?.invoke() != true) callback?.onProgress(end, total)
+            try {
+                Thread.sleep(200)
+            } catch (_: InterruptedException) {
+            }
+            i = end
+        }
+        return result
+    }
+
+    private fun translateSingleBatch(batch: List<SubtitleCue>, startIndex: Int): List<SubtitleCue>? {
+        val textPayload = PROMPT_PREFIX + buildSrtString(batch, startIndex)
+        val bodyJson = JSONObject().apply {
+            put("modelId", MODEL_ID)
+            put("sourceLanguage", "en")
+            put("targetLanguage", "id")
+            put("text", textPayload)
+        }
+        val req = Request.Builder()
+            .url(API_URL)
+            .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36")
+            .header("Referer", "https://deeptranslate.ai/translate")
+            .header("Origin", "https://deeptranslate.ai")
+            .build()
+        HTTP_CLIENT.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful || resp.body == null) throw IOException("HTTP error: ${resp.code}")
+            val translationText = JSONObject(resp.body!!.string()).optString("translation", "")
+            if (translationText.isEmpty()) throw IOException("Empty translation output")
+            val parsed = parseSrtTranslation(batch, translationText) ?: return null
+            val untranslated = batch.indices.count {
+                SmartLexicon.isLikelyUntranslatedEnglish(batch[it].text, parsed[it].text)
+            }
+            if (batch.isNotEmpty() && untranslated * 100 / batch.size > 50) {
+                throw IOException("DeepTranslate mengembalikan teks bahasa Inggris tanpa terjemahan")
+            }
+            return parsed
+        }
+    }
+
+    private fun buildSrtString(cues: List<SubtitleCue>, startIndex: Int): String {
+        val sb = StringBuilder()
+        var idx = startIndex
+        for (c in cues) {
+            sb.append(idx).append('\n')
+            sb.append(formatSrtTime(c.startMs)).append(" --> ").append(formatSrtTime(c.endMs)).append('\n')
+            sb.append(c.text.trim()).append("\n\n")
+            idx++
+        }
+        return sb.toString()
+    }
+
+    private fun parseSrtTranslation(originalBatch: List<SubtitleCue>, srtOutput: String): List<SubtitleCue>? {
+        if (srtOutput.isEmpty()) return null
+        var cleanText = srtOutput
+        val promptEnd = cleanText.indexOf("]\n")
+        if (promptEnd != -1 && cleanText.startsWith("[")) {
+            cleanText = cleanText.substring(promptEnd + 2).trim()
+        }
+        val m = SRT_BLOCK_PATTERN.matcher(cleanText)
+        val translatedTexts = ArrayList<String>()
+        while (m.find()) {
+            m.group(4)?.let { translatedTexts.add(it.trim()) }
+        }
+        if (translatedTexts.size != originalBatch.size) return null
+        return originalBatch.indices.map { i ->
+            val orig = originalBatch[i]
+            SubtitleCue(orig.startMs, orig.endMs, translatedTexts[i])
+        }
+    }
+
+    private fun finalizeCues(cues: List<SubtitleCue>): List<SubtitleCue> {
+        val sanitized = SmartLexicon.sanitizeAdsAndWatermarks(cues).ifEmpty { cues }
+        return SmartLexicon.sanitizeCuesWithContext(sanitized, "fansub", 3, 15.0)
+    }
+
+    private fun formatSrtTime(ms: Long): String {
+        val h = ms / 3_600_000
+        val m = (ms % 3_600_000) / 60_000
+        val s = (ms % 60_000) / 1000
+        val msec = ms % 1000
+        return String.format(Locale.US, "%02d:%02d:%02d,%03d", h, m, s, msec)
+    }
+
+    private fun generateCacheKey(sourceUrl: String?, cues: List<SubtitleCue>): String {
+        return runCatching {
+            val md = MessageDigest.getInstance("MD5")
+            if (sourceUrl != null) md.update(sourceUrl.toByteArray(StandardCharsets.UTF_8))
+            md.update(cues.size.toString().toByteArray(StandardCharsets.UTF_8))
+            "deeptranslate_v2_" + md.digest().joinToString("") { "%02x".format(it) }
+        }.getOrElse { "deeptranslate_v2_${sourceUrl?.hashCode() ?: cues.size}" }
+    }
+
+    private fun getCacheFile(context: Context?, key: String): File? {
+        if (context == null) return null
+        val dir = File(context.cacheDir, "sub_deeptranslate").apply { if (!exists()) mkdirs() }
+        return File(dir, "$key.cache")
+    }
+
+    private fun saveToDiskCache(file: File, cues: List<SubtitleCue>) {
+        runCatching {
+            val body = cues.joinToString("\n") { "${it.startMs}|${it.endMs}|${it.text.replace("\n", "\\n")}" }
+            file.writeText(body, StandardCharsets.UTF_8)
+        }
+    }
+
+    private fun loadFromDiskCache(file: File): List<SubtitleCue> {
+        return runCatching {
+            file.readText(StandardCharsets.UTF_8).lines().mapNotNull { l ->
+                if (l.isBlank()) null
+                else {
+                    val parts = l.split("|", limit = 3)
+                    if (parts.size == 3) {
+                        SubtitleCue(parts[0].toLong(), parts[1].toLong(), parts[2].replace("\\n", "\n"))
+                    } else null
+                }
+            }
+        }.getOrElse { emptyList() }
+    }
+}

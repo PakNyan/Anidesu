@@ -1,0 +1,614 @@
+<resources>
+    <!-- App Branding -->
+    <string name="app_name">Anidesu</string>
+    <string name="app_logo_kanji">アニです</string>
+
+    <!-- Navigation Badges -->
+    <string name="badge_this_season">THIS SEASON</string>
+    <string name="badge_airing">AIRING NOW</string>
+    <string name="badge_schedule">SCHEDULE</string>
+    <string name="badge_history">HISTORY</string>
+    <string name="badge_favorites">FAVORITES</string>
+    <string name="badge_catalog">CATALOG</string>
+    <string name="season_spring">Spring</string>
+    <string name="season_summer">Summer</string>
+    <string name="season_fall">Fall</string>
+    <string name="season_winter">Winter</string>
+    <string name="status_airing">Airing</string>
+    <string name="status_finished">Finished</string>
+    <string name="badge_genre">GENRES</string>
+    <string name="badge_search">SEARCH</string>
+
+    <!-- Floating Navigation Menu -->
+    <string name="menu_search">Search</string>
+    <string name="menu_this_season">This Season</string>
+    <string name="menu_airing">Airing</string>
+    <string name="menu_schedule">Schedule</string>
+    <string name="menu_history">History</string>
+    <string name="menu_favorites">Favorites</string>
+    <string name="menu_catalog">Catalog</string>
+    <string name="menu_genre">Genres</string>
+    <string name="menu_settings">Settings</string>
+
+    <!-- Search -->
+    <string name="search_capsule">Search anime...</string>
+    <string name="search_hint">Type anime title...</string>
+
+    <!-- Airing Lanes -->
+    <string name="lane_all">All (3 Tracks)</string>
+    <string name="lane_cur">Current Season</string>
+    <string name="lane_prev">Previous Seasons</string>
+    <string name="lane_long">Long Running</string>
+
+    <!-- Days of Week -->
+    <string name="day_mon">Monday</string>
+    <string name="day_tue">Tuesday</string>
+    <string name="day_wed">Wednesday</string>
+    <string name="day_thu">Thursday</string>
+    <string name="day_fri">Friday</string>
+    <string name="day_sat">Saturday</string>
+    <string name="day_sun">Sunday</string>
+    <string name="day_today_suffix"> (Today)</string>
+
+    <!-- Pagination -->
+    <string name="page_prev">‹ Prev</string>
+    <string name="page_next">Next ›</string>
+    <string name="page_indicator_format">Page %d</string>
+
+    <!-- Hero Card Actions & Badges -->
+    <string name="hero_trending_today">TRENDING TODAY</string>
+    <string name="hero_play_now">Watch Now</string>
+    <string name="hero_info_detail">Details</string>
+
+    <!-- Anime Card Badges & Counters -->
+    <string name="badge_not_yet_aired">Not Yet Aired</string>
+    <string name="badge_ongoing">Ongoing</string>
+    <string name="badge_finished">Finished</string>
+    <string name="badge_long_running">Long Running</string>
+    <string name="card_last_played">Last watched: Ep %d</string>
+    <string name="card_episodes_format">%d Episodes</string>
+    <string name="card_episodes_finished_format">%d Eps (Finished)</string>
+
+    <!-- Contextual Bar Actions & Labels -->
+    <string name="action_clear_all">Clear All</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_filter">Filter...</string>
+    <string name="action_select_genre">Select Genre...</string>
+    <string name="sort_popular">Popular</string>
+    <string name="sort_score">Top Rated</string>
+    <string name="sort_recent">Recent</string>
+    <string name="sort_trending">Trending</string>
+    <string name="sort_alpha">A-Z</string>
+    <string name="sort_favorites">Favorites</string>
+    <string name="label_history_title">Watch History (%d)</string>
+    <string name="label_favorites_title">Favorite Anime (%d)</string>
+    <string name="label_empty_history_title">History is Empty</string>
+    <string name="label_empty_history_desc">Anime you watch will automatically appear here.</string>
+    <string name="label_empty_favorites_title">No Favorites Yet</string>
+    <string name="label_empty_favorites_desc">Tap the star icon on any anime detail page to save it.</string>
+    <string name="label_search_results_title">SEARCH RESULTS: \"%1$s\"%2$s</string>
+    <string name="label_genre_title">GENRE: %s</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_header_info">Anime Details</string>
+    <string name="detail_synopsis_title">ANIME SYNOPSIS</string>
+    <string name="detail_related_seasons_title">RELATED SEASONS</string>
+    <string name="detail_related_movies_title">RELATED MOVIES</string>
+    <string name="detail_episodes_title">EPISODE LIST</string>
+    <string name="detail_play_ep1">▶ Watch Episode 1</string>
+    <string name="detail_resume_format">▶ Resume Episode %d</string>
+    <string name="detail_favorite">+ Favorite</string>
+    <string name="detail_saved">★ Saved</string>
+    <string name="detail_not_aired">Not Yet Aired</string>
+    <string name="detail_aired_format">%d Episodes Aired</string>
+    <string name="detail_total_format">(Total %d)</string>
+    <string name="detail_planned_format">(Planned %d Eps)</string>
+    <string name="detail_episode_word">Episodes</string>
+    <string name="detail_not_available">Unavailable</string>
+    <string name="detail_read_more">Read More ▼</string>
+    <string name="detail_hide">Hide ▲</string>
+
+    <!-- Player Screen -->
+    <string name="player_skip_op">Skip OP</string>
+    <string name="player_skip_ed">Skip ED</string>
+    <string name="player_unlock">Unlock</string>
+    <string name="player_episodes_title">EPISODE LIST</string>
+    <string name="player_quality">Quality</string>
+    <string name="player_speed">Speed</string>
+    <string name="player_server">Server</string>
+    <string name="player_portrait">Portrait</string>
+
+    <string name="action_clear_key">Clear Key</string>
+    <string name="action_save_ai">Save AI</string>
+    <string name="action_reset_prompt">Reset Prompt</string>
+
+    <!-- Settings Dialog -->
+    <string name="settings_title">SETTINGS</string>
+    <string name="settings_subtitle">Configure Theme, Language, Safe Mode, Haptics, &amp; AI</string>
+    <string name="settings_section_theme">DISPLAY &amp; THEME</string>
+    <string name="settings_group_appearance">DISPLAY &amp; LANGUAGE</string>
+    <string name="settings_group_playback_sub">PLAYBACK &amp; SUBTITLE</string>
+    <string name="settings_group_storage">DOWNLOADS &amp; STORAGE</string>
+    <string name="settings_group_safety_app">SAFETY &amp; APPLICATION</string>
+    <string name="settings_ai_toggle_desc">Configure personal AI translator (BYOK)</string>
+    <string name="settings_system_info_toggle">ℹ️ Device &amp; System Info</string>
+    <string name="settings_theme_option_title">Display Theme</string>
+    <string name="settings_theme_option_desc">Choose visual accent and anime interface theme</string>
+    <string name="settings_theme_picker_title">Select Display Theme</string>
+    <string name="settings_layout_option_title">UI Layout</string>
+    <string name="settings_layout_option_desc">Choose feed arrangement &amp; navigation style for Mobile</string>
+    <string name="settings_layout_picker_title">Select UI Layout</string>
+    <string name="settings_layout_original_title">Original Shisen</string>
+    <string name="settings_layout_original_desc">Hero spotlight, 2-column grid, &amp; floating FAB menu</string>
+    <string name="settings_layout_editorial_title">Editorial Catalog</string>
+    <string name="settings_layout_editorial_desc">Wide detail cards with full title, synopsis, &amp; bottom nav dock</string>
+    <string name="settings_layout_compact_title">Compact Gallery</string>
+    <string name="settings_layout_compact_desc">Dense 3-column poster wall &amp; bottom nav dock</string>
+    <string name="settings_layout_shelf_title">Swimlane Home</string>
+    <string name="settings_layout_shelf_desc">Horizontal streaming shelves &amp; bottom nav dock</string>
+    <string name="nav_bottom_season">Season</string>
+    <string name="nav_bottom_schedule">Schedule</string>
+    <string name="nav_bottom_catalog">Catalog</string>
+    <string name="nav_bottom_favorites">Favorites</string>
+    <string name="nav_bottom_more">More</string>
+    <string name="swimlane_highlights">Season Highlights</string>
+    <string name="swimlane_top_rated">Top Rated</string>
+    <string name="swimlane_airing_soon">Airing Soon</string>
+    <string name="swimlane_more_season">More This Season</string>
+    <string name="settings_section_lang">APP LANGUAGE</string>
+    <string name="settings_lang_in">🇮🇩 Indonesia</string>
+    <string name="settings_lang_en">🇬🇧 English</string>
+    <string name="settings_lang_ja">🇯🇵 日本語</string>
+    <string name="settings_lang_es">🇪🇸 Español</string>
+    <string name="settings_section_subtitle">SUBTITLE</string>
+    <string name="settings_default_sub_lang_title">Default Subtitle Language</string>
+    <string name="settings_default_sub_lang_desc">Subtitle language automatically loaded when playing video</string>
+    <string name="settings_default_sub_picker_title">Select Default Subtitle</string>
+    <string name="settings_sub_lang_id">🇮🇩 Indonesian (Smart Merge)</string>
+    <string name="settings_sub_lang_en">🇬🇧 English (Original)</string>
+    <string name="settings_sub_lang_off">⛔ Disabled (Off)</string>
+    <string name="settings_section_safety">SAFETY &amp; HAPTICS</string>
+    <string name="settings_safemode_title">🛡️ Safe Mode Shisen</string>
+    <string name="settings_safemode_desc">Filter ecchi &amp; erotica anime from catalog and search results. (Hentai genre is always 100% blocked).</string>
+    <string name="settings_haptic_title">📳 Haptic Feedback</string>
+    <string name="settings_haptic_desc">Subtle tactile vibration when navigating menus, pagination, and player gestures.</string>
+    <string name="settings_section_ai">AI SUBTITLE (BYOK)</string>
+    <string name="settings_section_system">SYSTEM &amp; UPDATES</string>
+    <string name="settings_check_update">🔄 Check for Updates</string>
+    <string name="settings_clear_cache">🗑️ Clear App Cache</string>
+    <string name="settings_support_trakteer">☕ Support Developer on Trakteer</string>
+    <string name="settings_support_trakteer_desc">Treat a coffee to support Shisen development &amp; server costs</string>
+    <string name="settings_cache_cleared">App cache cleared successfully</string>
+    <string name="settings_app_version">Shisen (視線)</string>
+    <string name="settings_close">Close</string>
+
+    <!-- Settings Dialog: Theme Cards -->
+    <string name="settings_theme_neon_blue_title">Neon Blue (Default SAO)</string>
+    <string name="settings_theme_neon_blue_desc">Dark Steel SAO · Electric Neon Blue · Clean</string>
+    <string name="settings_theme_classic_title">Shisen Classic (Original Build)</string>
+    <string name="settings_theme_classic_desc">Nordic Cold-Frost · Twilight Sky · Rounded Cards</string>
+    <string name="settings_theme_shinkai_title">Twilight Shinkai (Your Name)</string>
+    <string name="settings_theme_shinkai_desc">Starry night sky · Glacial Cyan · Iris Violet</string>
+    <string name="settings_theme_sakura_title">Sakura Blossom (Hyouka)</string>
+    <string name="settings_theme_sakura_desc">Midnight Plum · Blossom Pink · Rose Petal</string>
+    <string name="settings_theme_cyber_title">Cyber Neo-Tokyo (Ghost in the Shell)</string>
+    <string name="settings_theme_cyber_desc">Obsidian Void · Electric Cyan · Cyber Purple</string>
+    <string name="settings_theme_ghibli_title">Ghibli Forest (Princess Mononoke)</string>
+    <string name="settings_theme_ghibli_desc">Deep Forest Teal · Emerald Mint · Star Gold</string>
+    <string name="settings_theme_aincrad_title">Aincrad System (SAO S1)</string>
+    <string name="settings_theme_aincrad_desc">Dark Steel Matte · Golden Amber · Cardinal Clean</string>
+    <string name="settings_theme_tensura_title">Tensura Slime (転スラ)</string>
+    <string name="settings_theme_tensura_desc">Azure Glass · Starry Castle · Rimuru Slime</string>
+    <string name="settings_theme_liquid_glass_title">Liquid Glass</string>
+    <string name="settings_theme_liquid_glass_desc">Crystal Obsidian · Specular Glass · Floating Menu Blur</string>
+
+    <!-- Settings Dialog: AI Subtitle Section -->
+    <string name="settings_ai_key_label">API Key / Endpoint URL</string>
+    <string name="settings_ai_key_hint">AIzaSy... / gsk_... / nvapi-... / sk-or-... / sk-...</string>
+    <string name="settings_ai_model_label">Model Selector</string>
+    <string name="settings_ai_model_desc">Pick a recommended model or type a custom model name:</string>
+    <string name="settings_ai_model_hint">Model name (e.g. gemini-3.1-flash-lite)</string>
+    <string name="settings_ai_prompt_label">Optional Custom Prompt</string>
+    <string name="settings_ai_prompt_hint">Example: Keep RPG skills untranslated, use casual school dialogue...</string>
+    <string name="settings_ai_badge_none">Gemini / Groq / NVIDIA NIM / OpenRouter / OpenAI</string>
+    <string name="settings_ai_badge_active">Active: %s</string>
+    <string name="settings_ai_badge_detected">Detected: %s</string>
+
+    <!-- Settings Dialog: System Info & Feedback -->
+    <string name="settings_system_info">⚡ TLS ClientHello Desync DPI-Bypass: Active\n🛡️ Multi-Tier DoH DNS: Cloudflare + Google\n📦 Standalone Native Media3 Runtime (0 Embedded Server)</string>
+    <string name="settings_toast_safe_mode_on">Safe Mode On (Ecchi/Erotica filtered)</string>
+    <string name="settings_toast_safe_mode_off">Safe Mode Off</string>
+    <string name="settings_toast_haptic_on">Haptic Feedback On</string>
+    <string name="settings_toast_haptic_off">Haptic Feedback Off</string>
+    <string name="settings_toast_prompt_reset">Custom instructions cleared (using embedded prompt)</string>
+    <string name="settings_toast_key_required">Enter an API Key</string>
+    <string name="settings_toast_ai_saved">AI settings saved (%s)</string>
+    <string name="settings_toast_ai_cleared">API key &amp; model cleared</string>
+
+    <!-- Added UI labels -->
+    <string name="episode_now_playing">NOW PLAYING</string>
+    <string name="episode_watched">WATCHED</string>
+    <string name="history_start">Start</string>
+    <string name="detail_synopsis_empty">Synopsis not available for this anime.</string>
+    <string name="player_fast_forward">2X Fast >></string>
+    <string name="player_rewind">&lt;&lt; Rewind</string>
+    <string name="player_zoom">Zoom</string>
+    <string name="player_fill">Fill</string>
+    <string name="player_fit">Fit</string>
+    <string name="player_sub_off">Subtitle: Off</string>
+    <string name="player_sub_off_short">Sub: OFF</string>
+    <string name="player_provider">Provider: Gemini / Groq / NVIDIA NIM / OpenRouter / OpenAI</string>
+    <string name="player_minimize">Minimize</string>
+    <string name="player_fullscreen">Fullscreen</string>
+    <string name="player_server_label">Server</string>
+    <string name="main_genre_select">Select Genre...</string>
+
+    <!-- Genre Selector Dialog -->
+    <string name="genre_dialog_title">Select Anime Genre</string>
+    <string name="genre_dialog_hint">Search genre (e.g. Action, Romance, Isekai)...</string>
+    <string name="dialog_close">Close</string>
+    <string name="filter_reset">Clear Filter</string>
+
+    <!-- Catalog Cross-Filter Dialog -->
+    <string name="filter_dialog_title">Filter Anime Catalog</string>
+    <string name="filter_dialog_subtitle">Cross Filter: Sort, Year, Season, Month, Type &amp; Status</string>
+    <string name="filter_section_sort">CATALOG SORT</string>
+    <string name="sort_latest">Latest</string>
+    <string name="sort_fav">Favorites</string>
+    <string name="filter_section_year">RELEASE YEAR</string>
+    <string name="filter_year_all">All Years</string>
+    <string name="filter_section_season">AIRING SEASON</string>
+    <string name="filter_season_all">All Seasons</string>
+    <string name="season_spring_full">Spring</string>
+    <string name="season_summer_full">Summer</string>
+    <string name="season_fall_full">Fall</string>
+    <string name="season_winter_full">Winter</string>
+    <string name="filter_section_month">RELEASE MONTH</string>
+    <string name="filter_month_all">All Months</string>
+    <string name="month_1">Jan (1)</string>
+    <string name="month_2">Feb (2)</string>
+    <string name="month_3">Mar (3)</string>
+    <string name="month_4">Apr (4)</string>
+    <string name="month_5">May (5)</string>
+    <string name="month_6">Jun (6)</string>
+    <string name="month_7">Jul (7)</string>
+    <string name="month_8">Aug (8)</string>
+    <string name="month_9">Sep (9)</string>
+    <string name="month_10">Oct (10)</string>
+    <string name="month_11">Nov (11)</string>
+    <string name="month_12">Dec (12)</string>
+    <string name="filter_section_type">FORMAT / TYPE</string>
+    <string name="filter_type_all">All Formats</string>
+    <string name="filter_type_tv">TV Series</string>
+    <string name="filter_type_movie">Movie</string>
+    <string name="filter_type_special">Special</string>
+    <string name="filter_section_status">AIRING STATUS</string>
+    <string name="filter_status_all">All Status</string>
+    <string name="filter_status_airing">Currently Airing</string>
+    <string name="filter_status_completed">Finished</string>
+    <string name="filter_apply">Apply Filter</string>
+<!-- Dialog General -->
+    <string name="dialog_cancel">Cancel</string>
+    <string name="dialog_done">Done</string>
+    <string name="dialog_load">Load</string>
+    <string name="action_see_all">See All ›</string>
+
+    <!-- Empty States -->
+    <string name="empty_state_title">No Anime Found</string>
+    <string name="empty_state_desc">Pull down to refresh</string>
+
+    <!-- History Confirmation & Errors -->
+    <string name="dialog_clear_history_title">Clear Watch History</string>
+    <string name="dialog_clear_history_msg">Are you sure you want to clear your entire watch history?</string>
+    <string name="toast_history_cleared">Watch history cleared successfully</string>
+    <string name="toast_last_page">Last page</string>
+    <string name="error_load_season">Failed to load seasonal anime: %s</string>
+    <string name="error_load_airing">Failed to load airing anime</string>
+    <string name="error_load_schedule">Failed to load anime schedule</string>
+    <string name="error_load_catalog">Failed to load anime catalog</string>
+    <string name="error_load_genre">Failed to load genre %s</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_loading_synopsis">Loading anime synopsis...</string>
+    <string name="detail_loading_episodes">Loading episode list...</string>
+    <string name="detail_series_count_format">%d Series</string>
+    <string name="detail_movies_count_format">%d Movies</string>
+
+    <!-- Player Screen & Dialogs -->
+    <string name="player_preparing_stream">PREPARING STREAM...</string>
+    <string name="player_buffering_stream">BUFFERING...</string>
+    <string name="player_loading_video">Loading Video...</string>
+    <string name="player_subtitle_auto">Subtitle: Auto (English)</string>
+    <string name="player_now_playing_default">Playing Episode 1</string>
+    <string name="player_order_asc">Order: 1 - N</string>
+    <string name="player_order_desc">Order: N - 1</string>
+    <string name="player_dialog_quality_title">Select Video Quality</string>
+    <string name="player_dialog_server_title">Select Video Server</string>
+    <string name="player_dialog_speed_title">Playback Speed</string>
+    <string name="player_dialog_sub_title">Subtitle &amp; Translation Settings</string>
+    <string name="player_dialog_fansub_title">Select Fansub Subtitle</string>
+    <string name="player_dialog_custom_sub_title">Enter Subtitle URL</string>
+    <string name="player_dialog_sub_style_title">Subtitle Appearance Settings</string>
+    <string name="player_dialog_sub_pos_title">Select Subtitle Position</string>
+    <string name="player_dialog_sub_bg_title">Select Subtitle Background</string>
+    <string name="player_dialog_sub_size_title">Select Subtitle Font Size</string>
+    <string name="player_dialog_sub_offset_title">Subtitle Time Sync (Offset)</string>
+    <string name="player_dialog_main_title">Video Player Settings</string>
+
+    <!-- Player Toasts -->
+    <string name="player_toast_no_episodes">Episode data not found</string>
+    <string name="player_toast_stream_failed">Failed to play stream: %s</string>
+    <string name="player_toast_offline_failed">Failed to play offline video: %s</string>
+    <string name="player_toast_pip_failed">Cannot enter PiP mode: %s</string>
+    <string name="player_toast_auto_op">⚡ Auto Skipping Opening</string>
+    <string name="player_toast_auto_ed">⚡ Auto Skipping Ending</string>
+    <string name="player_toast_resumed">Resuming playback at %s</string>
+    <string name="player_dialog_resume_title">Resume Playback?</string>
+    <string name="player_dialog_resume_message">Episode %1$d was previously watched up to %2$s. Resume from this position or restart from the beginning?</string>
+    <string name="player_dialog_resume_action_resume">Resume (%s)</string>
+    <string name="player_dialog_resume_action_restart">Start from Beginning</string>
+    <string name="secure_store_failed">API key cannot be securely stored on this device (Android Keystore unavailable).</string>
+    <string name="player_toast_notification_disabled">Notification permission denied. Media playback controls in notification shade are disabled.</string>
+    <string name="player_toast_next_ep">Playing next episode...</string>
+    <string name="player_toast_prev_ep">Playing previous episode...</string>
+    <string name="player_toast_screen_locked">🔒 Screen Locked</string>
+    <string name="player_toast_screen_unlocked">🔓 Screen Unlocked</string>
+    <string name="player_toast_lock_fullscreen_only">Screen Lock is only available in Fullscreen Landscape</string>
+    <string name="player_toast_lock_hint">Screen Locked. Tap "Unlock" to unlock.</string>
+    <string name="player_toast_auto_skip">Auto-Skip %s</string>
+    <string name="label_enabled">Enabled</string>
+    <string name="label_disabled">Disabled</string>
+    <string name="player_toast_server_switching">Switching to %s...</string>
+    <string name="player_toast_quality_changed">Quality changed to %s</string>
+    <string name="player_toast_retranslating">Retranslating subtitles from scratch...</string>
+    <string name="player_toast_searching_subs">Searching subtitles on AnimeTosho &amp; OpenSubtitles...</string>
+    <string name="player_toast_subs_not_found">No fansub subtitles found for this episode</string>
+    <string name="player_toast_downloading_sub">Downloading subtitle %s...</string>
+    <string name="player_toast_sub_loaded">Subtitle loaded successfully (%d cues)</string>
+    <string name="player_toast_sub_empty">Subtitle file is empty or format unsupported</string>
+    <string name="player_toast_sub_style_reset">Subtitle appearance reset to default</string>
+    <string name="player_toast_offset">Subtitle offset: %s</string>
+
+    <!-- App Update & Downloader -->
+    <string name="update_dialog_title">Shisen Update Available</string>
+    <string name="update_new_version_available">New Version Available</string>
+    <string name="update_release_notes_label">RELEASE NOTES &amp; UPDATES</string>
+    <string name="update_loading_notes">Loading release notes...</string>
+    <string name="update_later">Later</string>
+    <string name="update_now">Download Update</string>
+    <string name="update_browser_fallback">Or open release page in browser</string>
+    <string name="update_downloading_title">Downloading Shisen Update</string>
+    <string name="update_connecting">Connecting to GitHub...</string>
+    <string name="update_toast_checking">Checking for updates...</string>
+    <string name="update_toast_latest">Shisen is up to date (v%s)</string>
+    <string name="update_toast_in_progress">Download in progress...</string>
+    <string name="update_toast_cancelled">Download cancelled</string>
+    <string name="update_toast_failed">Failed to download APK: %s</string>
+    <string name="update_permission_title">Install Permission Required</string>
+    <string name="update_permission_desc">Shisen requires permission to install updates directly from official APKs. Please enable "Allow from this source" in settings.</string>
+    <string name="update_open_settings">Open Settings</string>
+
+    <!-- Theme Dialog -->
+    <string name="theme_dialog_title">ANIME THEMES &amp; BACKGROUNDS</string>
+    <string name="theme_dialog_desc">Choose your favorite anime ambiance &amp; canvas color palette for Shisen.</string>
+
+    <!-- AI Subtitle Dialog -->
+    <string name="ai_dialog_title">AI Subtitle (BYOK)</string>
+    <string name="ai_dialog_keystore_notice">Your API keys are stored securely in Android Hardware Keystore (AES-256-GCM) and are never logged or shared.</string>
+    <string name="ai_dialog_prompt_title">Optional Custom AI Instructions</string>
+    <string name="ai_dialog_prompt_desc">The built-in master prompt (Skill/RPG glossary lock &amp; fansub tone) is already active for all models. Add extra rules here to tailor output further.</string>
+    <string name="ai_dialog_save">Save Settings</string>
+    <string name="player_sub_option_ai">[AI] Instant AI Sub (Indonesian)</string>
+    <string name="player_sub_toast_instant_ai_start">⚡ GTX+ active! AI is refining (Smart Scene)...</string>
+    <string name="player_sub_toast_instant_ai_done">✨ Instant AI Sub Indo refinement complete!</string>
+    <string name="player_sub_toast_instant_ai_fallback">⚠️ AI unavailable, keeping instant GTX+ result</string>
+    <string name="player_sub_ai_not_configured">LLM API key not configured. Please configure it first.</string>
+    <string name="player_sub_option_refresh_ai">[Refresh] Re-translate AI Subtitle (Bypass Cache)</string>
+    <string name="player_sub_ai_loading">Translating with AI (%d%%)...</string>
+
+    <!-- 3-Lane Section Headers (Airing) -->
+    <string name="lane_header_current_season">CURRENT SEASON ANIME (%1$s %2$d)</string>
+    <string name="lane_tag_current_season">AIRING NOW</string>
+    <string name="lane_header_prev_season">PREVIOUS SEASON ANIME (%1$s %2$d)</string>
+    <string name="lane_tag_prev_season">PREV SEASON</string>
+    <string name="lane_header_long_running">CONTINUOUS LONG-RUNNING SERIES</string>
+    <string name="lane_tag_long_running">LONG RUNNING</string>
+
+    <!-- Player Subtitle Options & Labels -->
+    <string name="player_badge_active">[Active]</string>
+    <string name="player_sub_option_smart_id">[ID] Indonesian (Smart Fansub &amp; Lexicon)</string>
+    <string name="player_sub_option_native_id">[ID] Indonesian (Original)</string>
+    <string name="player_sub_option_native_en">[EN] English (Original)</string>
+    <string name="player_sub_option_ai_fmt">✨ AI Subtitle &amp; Prompt Settings [%s]</string>
+    <string name="player_sub_option_ai_default">✨ AI Subtitle Settings (Gemini / Groq / NVIDIA NIM)...</string>
+    <string name="player_sub_option_refresh_gtx">[Refresh] Re-translate Subtitles (Clear Cache)</string>
+    <string name="player_sub_option_search_online">[+] Search Indonesian Subtitles (AnimeTosho &amp; OpenSubtitles)...</string>
+    <string name="player_sub_option_pick_local">[+] Choose Local Subtitle File (.srt / .vtt / .ass)...</string>
+    <string name="player_sub_option_custom_url">[+] Enter Custom Subtitle URL...</string>
+    <string name="player_sub_option_sync_offset">[Sync] Subtitle Time Sync (%s)...</string>
+    <string name="player_sub_option_appearance">Appearance Settings (Position, Background &amp; Size)...</string>
+    <string name="player_sub_option_disable">Turn Off Subtitles</string>
+    <string name="player_sub_status_lines">%1$s (%2$d lines)</string>
+    <string name="player_speed_normal_item">1.0x (Normal)</string>
+
+    <!-- Player Quality Dialog Items -->
+    <string name="player_quality_auto_item">Auto (Recommended)</string>
+    <string name="player_quality_auto_active_item">Auto (Active: %dp)</string>
+    <string name="player_quality_single_item">%dp (Server Single Quality)</string>
+    <string name="player_quality_1080_item">1080p Full HD</string>
+    <string name="player_quality_720_item">720p HD</string>
+    <string name="player_quality_480_item">480p SD</string>
+    <string name="player_quality_360_item">360p Data Saver</string>
+
+    <!-- Player Server Dialog Items -->
+    <string name="player_server_hianimes_se_item">HiAnimes.se (Direct MAL · Multi-Sub)</string>
+    <string name="player_server_hianime_item">HiAnime (Primary · Multi-Audio &amp; Subtitle HD)</string>
+    <string name="player_server_anichan_item">AniChan (Fast · Direct HLS Stream)</string>
+    <string name="player_server_otakudesu_item">Otakudesu (Backup · Indonesian Hardsub)</string>
+    <string name="player_server_archive_item">Archive.org (JP RAW Original + External Sub)</string>
+
+    <!-- Player Unified Settings Menu -->
+    <string name="player_settings_item_sub">Subtitles &amp; Translation (%s)</string>
+    <string name="player_settings_item_style">Subtitle Appearance Settings</string>
+    <string name="player_settings_item_offset">Subtitle Time Sync (Offset)</string>
+    <string name="player_settings_item_quality">Video Quality (%s)</string>
+    <string name="player_settings_item_server">Video Server / Source (%s)</string>
+    <string name="player_settings_item_autoskip">Auto-Skip Opening/Ending (%s)</string>
+    <string name="player_settings_item_speed">Playback Speed (%s)</string>
+    <string name="player_settings_item_aspect">Screen Ratio (%s)</string>
+    <string name="player_settings_item_lock">Lock Screen (%s)</string>
+    <string name="player_settings_item_pip">Picture-in-Picture (PiP)</string>
+    <string name="player_status_disabled">Off</string>
+    <string name="player_status_locked">Locked</string>
+    <string name="player_status_unlocked">Unlocked</string>
+
+    <!-- Player Subtitle Style & Offset Options -->
+    <string name="player_sub_style_pos_fmt">Subtitle Position: %s</string>
+    <string name="player_sub_style_bg_fmt">Background: %s</string>
+    <string name="player_sub_style_size_fmt">Font Size: %s</string>
+    <string name="player_sub_style_offset_fmt">Time Sync (Offset): %s</string>
+    <string name="player_sub_reset_default">Reset to Default</string>
+    <string name="player_sub_pos_low">Bottom (22dp) [Optimal]</string>
+    <string name="player_sub_pos_mid">Medium (36dp)</string>
+    <string name="player_sub_pos_high">High (54dp)</string>
+    <string name="player_sub_bg_transparent">Transparent (No Box)</string>
+    <string name="player_sub_bg_subtle">Subtle (30%)</string>
+    <string name="player_sub_bg_medium">Medium (55%)</string>
+    <string name="player_sub_bg_dark">Dark (80%)</string>
+    <string name="player_sub_size_small">Small (14sp)</string>
+    <string name="player_sub_size_medium">Medium (17sp) [Standard]</string>
+    <string name="player_sub_size_large">Large (21sp)</string>
+    <string name="player_sub_size_xlarge">Extra Large (25sp)</string>
+    <string name="player_tv_sub_size_small">Small (18sp)</string>
+    <string name="player_tv_sub_size_medium">Medium (22sp)</string>
+    <string name="player_tv_sub_size_large">Large (26sp) [TV Standard]</string>
+    <string name="player_tv_sub_size_xlarge">Very Large (30sp)</string>
+    <string name="player_tv_sub_size_xxlarge">Extra Large (34sp) [Far Distance]</string>
+    <string name="player_tv_sub_size_jumbo">Jumbo (38sp) [Big Screen]</string>
+    <string name="player_tv_sub_size_max">Maximum (42sp)</string>
+
+    <string name="player_sub_offset_earlier_2s">-2.0s (2 Seconds Earlier)</string>
+    <string name="player_sub_offset_earlier_1s">-1.0s (1 Second Earlier)</string>
+    <string name="player_sub_offset_earlier_05s">-0.5s (0.5 Seconds Earlier)</string>
+    <string name="player_sub_offset_earlier_025s">-0.25s (0.25 Seconds Earlier)</string>
+    <string name="player_sub_offset_synced">0.0s (Normal / Synced)</string>
+    <string name="player_sub_offset_later_025s">+0.25s (0.25 Seconds Later)</string>
+    <string name="player_sub_offset_later_05s">+0.5s (0.5 Seconds Later)</string>
+    <string name="player_sub_offset_later_1s">+1.0s (1 Second Later)</string>
+    <string name="player_sub_offset_later_2s">+2.0s (2 Seconds Later)</string>
+
+    <!-- Player Aspect Ratio Toasts -->
+    <string name="player_toast_aspect_zoom">Mode: Zoom (Full Screen)</string>
+    <string name="player_toast_aspect_fill">Mode: Fill (Stretch)</string>
+    <string name="player_toast_aspect_fit">Mode: Fit (Original 16:9)</string>
+
+    <!-- Relation Badges & Empty States -->
+    <string name="relation_prequel">Prequel</string>
+    <string name="relation_sequel">Sequel</string>
+    <string name="relation_parent">Main Story</string>
+    <string name="relation_special">Special</string>
+    <string name="relation_related">Related</string>
+    <string name="relation_prequel_movie">Prequel Movie</string>
+    <string name="relation_sequel_movie">Sequel Movie</string>
+    <string name="empty_no_data_title">No Data Found</string>
+    <string name="empty_no_data_desc">Content is not yet available for this category.</string>
+    <string name="empty_blocked_title">Content Blocked</string>
+    <string name="empty_blocked_desc">Explicit adult genre is permanently blocked by app policy.</string>
+    <string name="empty_safemode_title">Safe Mode Active</string>
+    <string name="empty_safemode_desc">Adult content search is restricted by Safe Mode. You can adjust this in Settings.</string>
+    <string name="error_search_failed">Search failed</string>
+
+    <!-- Airing Schedule Info -->
+    <string name="schedule_today_format">Today, %1$s</string>
+    <string name="schedule_tomorrow_format">Tomorrow, %1$s</string>
+    <string name="detail_airing_schedule_format">📅 Schedule: Ep %1$d airs %2$s</string>
+    <string name="detail_airing_schedule_no_ep_format">📅 Schedule: Airs %1$s</string>
+
+    <!-- Episode Downloads & Storage Redirection -->
+    <string name="download_channel_name">Episode Downloads</string>
+    <string name="download_channel_desc">Offline anime episode download progress</string>
+    <string name="downloads_manager_title">Downloads Manager</string>
+    <string name="downloads_empty">No downloaded episodes yet.\nLong-press any episode on the detail page to download.</string>
+    <string name="download_action_download">Download Offline</string>
+    <string name="download_action_pause">Pause Download</string>
+    <string name="download_action_resume">Resume Download</string>
+    <string name="download_action_delete">Delete Download</string>
+    <string name="download_action_play">Play Offline</string>
+    <string name="download_batch_button">Download</string>
+    <string name="download_quality_picker_title">Select Download Resolution</string>
+    <string name="download_quality_single_title">Download Episode %1$d</string>
+    <string name="download_batch_title">Batch Download Episodes</string>
+    <string name="download_batch_scope_label">Episode Scope</string>
+    <string name="download_batch_scope_next5">Next 5 episodes (%1$d ep)</string>
+    <string name="download_batch_scope_next10">Next 10 episodes (%1$d ep)</string>
+    <string name="download_batch_scope_range">Active range tab: %1$s (%2$d ep)</string>
+    <string name="download_batch_scope_all">All remaining (%1$d ep)</string>
+    <string name="download_batch_scope_custom">Custom range (From – To)</string>
+    <string name="download_batch_from_hint">From Ep</string>
+    <string name="download_batch_to_hint">To Ep</string>
+    <string name="download_quality_label">Video Resolution</string>
+    <string name="download_quality_auto_opt">Highest (Auto / Best)</string>
+    <string name="download_quality_1080_opt">1080p (Full HD)</string>
+    <string name="download_quality_720_opt">720p (HD)</string>
+    <string name="download_quality_480_opt">480p (SD — Data Saver)</string>
+    <string name="download_quality_360_opt">360p (Ultra Saver)</string>
+    <string name="download_quality_fallback_note">Single-resolution servers (e.g. Archive/single mirror) automatically use the available original quality.</string>
+    <string name="download_batch_confirm_format">Download (%1$d Ep)</string>
+    <string name="download_batch_toast_started">Queued %1$d episodes (%2$s)…</string>
+    <string name="download_batch_empty_notice">No new episodes available to download in this scope.</string>
+    <string name="download_status_queued">Queued…</string>
+    <string name="download_status_downloading">Downloading %1$d%%</string>
+    <string name="download_status_paused">Paused (%1$d%%)</string>
+    <string name="download_status_completed">Offline Ready</string>
+    <string name="download_status_failed">Download Failed</string>
+    <string name="download_toast_started">Starting download for Episode %1$d…</string>
+    <string name="download_toast_deleted">Episode %1$d download deleted</string>
+    <string name="storage_title">Download Storage Location</string>
+    <string name="storage_internal">Internal Storage</string>
+    <string name="storage_sdcard">External SD Card</string>
+    <string name="storage_sdcard_unavailable">External SD Card (Not Detected)</string>
+    <string name="storage_free_format">Free: %1$s · Shisen Used: %2$s</string>
+    <string name="storage_migrate_title">Move Downloaded Data?</string>
+    <string name="storage_migrate_message">Found %1$s of downloaded data. Move it to %2$s now?</string>
+    <string name="storage_migrate_now">Move Data</string>
+    <string name="storage_migrate_progress">Moving downloads (%1$d%%)…</string>
+    <string name="storage_migrate_success">Storage switched to %1$s</string>
+    <string name="storage_migrate_failed">Migration failed: %1$s</string>
+    <string name="settings_manage_downloads">Manage Offline Downloads</string>
+    <string name="settings_autoskip_title">Auto-Skip OP/ED (AniSkip v2)</string>
+    <string name="settings_autoskip_desc">Automatically skip opening and ending themes</string>
+    <string name="settings_autonext_title">Auto-Next Episode</string>
+    <string name="settings_autonext_desc">Automatically play the next episode when finished</string>
+    <string name="player_qs_auto_next">Auto-Next Episode</string>
+    <string name="player_toast_auto_next">Auto-Next Episode %s</string>
+    <string name="settings_sub_style_title">Subtitle Appearance</string>
+    <string name="player_quick_settings_title">Playback Controls</string>
+    <string name="player_qs_sub_track">Subtitle &amp; Translation</string>
+    <string name="player_qs_sub_offset">Sync Offset</string>
+    <string name="player_qs_quality">Video Quality</string>
+    <string name="player_qs_server">Streaming Server</string>
+    <string name="player_qs_speed">Playback Speed</string>
+    <string name="player_qs_aspect">Aspect Ratio</string>
+    <string name="player_qs_episodes">Select Episode</string>
+    <string name="player_qs_pip">Picture-in-Picture</string>
+    <string name="surprise_card_title">Surprise Card</string>
+    <string name="surprise_card_shuffling">Shuffling fate deck...</string>
+    <string name="surprise_card_draw_again">Draw Again</string>
+    <string name="surprise_card_detail">Details</string>
+    <string name="surprise_card_watch">Watch</string>
+    <string name="surprise_card_empty">No anime available to draw right now</string>
+    <string name="player_sync_auto_title">Audio Auto-Sync (VAD)</string>
+    <string name="player_sync_rescan">Rescan</string>
+    <string name="player_sync_reset">Reset</string>
+    <string name="player_sync_fps_label">Tempo / FPS</string>
+    <string name="player_sync_fps_normal">Normal 1.0x</string>
+    <string name="player_sync_fps_25_to_23">25→23.976fps (-4.1%)</string>
+    <string name="player_sync_fps_23_to_25">23.976→25fps (+4.3%)</string>
+    <string name="player_sync_status_locked">Auto-Sync active · Locked (r=%1$.2f)</string>
+    <string name="player_sync_status_listening">Auto-Sync active · Listening for speech…</string>
+    <string name="player_sync_status_manual">Manual mode (Auto-Sync paused for this episode)</string>
+    <string name="player_sync_status_off">Auto-Sync disabled</string>
+    <string name="player_sync_toast_applied">Auto-Sync: %1$s</string>
+    <string name="player_sync_toast_rescan_waiting">Collecting voice dialogue (%1$ds)…</string>
+    <string name="player_sync_toast_rescan_no_match">Not enough matching speech yet (r=%1$.2f)</string>
+</resources>

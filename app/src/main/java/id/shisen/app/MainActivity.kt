@@ -1,0 +1,286 @@
+package id.shisen.app
+
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.util.Base64
+import android.util.Rational
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
+import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import id.shisen.app.data.model.Anime
+import id.shisen.app.data.model.Episode
+import id.shisen.app.ui.detail.DetailScreen
+import id.shisen.app.ui.detail.DetailViewModel
+import id.shisen.app.ui.downloads.DownloadsBottomSheet
+import id.shisen.app.ui.home.HomeScreen
+import id.shisen.app.ui.home.HomeViewModel
+import id.shisen.app.ui.navigation.DetailRoute
+import id.shisen.app.ui.navigation.HomeRoute
+import id.shisen.app.ui.navigation.PlayerRoute
+import id.shisen.app.ui.player.PlayerScreen
+import id.shisen.app.ui.player.PlayerViewModel
+import id.shisen.app.ui.settings.AppUpdateDialogs
+import id.shisen.app.ui.settings.SettingsBottomSheet
+import id.shisen.app.ui.theme.ShisenAtmosphericBackdrop
+import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.util.AppSettings
+import id.shisen.app.util.AppUpdateManager
+import id.shisen.app.util.LocaleHelper
+import id.shisen.app.util.PlaybackDataHolder
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import java.io.File
+
+class MainActivity : ComponentActivity() {
+    private val navJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private var isCurrentlyInPip by mutableStateOf(false)
+    private var isPlayerDestinationActive by mutableStateOf(false)
+    private var pendingApkInstallFile by mutableStateOf<File?>(null)
+
+    private val unknownSourcesLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        val file = pendingApkInstallFile
+        pendingApkInstallFile = null
+        if (file != null && file.isFile) {
+            AppUpdateManager.onInstallPermissionResult(this, file)
+        }
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.onAttach(newBase))
+    }
+
+    @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+
+        setContent {
+            val settings by AppSettings.state.collectAsStateWithLifecycle()
+            val widthSizeClass = calculateWindowSizeClass(this).widthSizeClass
+            val navController = rememberNavController()
+            val homeViewModel: HomeViewModel = viewModel()
+            val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
+            val downloads by homeViewModel.downloadsFlow.collectAsStateWithLifecycle()
+
+            var showSettingsSheet by remember { mutableStateOf(false) }
+            var showDownloadsSheet by remember { mutableStateOf(false) }
+            val snackbarHostState = remember { SnackbarHostState() }
+
+            val backStackEntry by navController.currentBackStackEntryAsState()
+            LaunchedEffect(backStackEntry) {
+                val route = backStackEntry?.destination?.route.orEmpty()
+                isPlayerDestinationActive = route.contains("PlayerRoute")
+            }
+
+            LaunchedEffect(homeUiState.toastMessage) {
+                val msg = homeUiState.toastMessage ?: return@LaunchedEffect
+                snackbarHostState.showSnackbar(msg)
+                homeViewModel.consumeToast()
+            }
+
+            val isLightTheme = settings.themeId == AppSettings.THEME_WASHI
+            LaunchedEffect(isLightTheme, isPlayerDestinationActive) {
+                val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                val useDarkIcons = isLightTheme && !isPlayerDestinationActive
+                controller.isAppearanceLightStatusBars = useDarkIcons
+                controller.isAppearanceLightNavigationBars = useDarkIcons
+            }
+
+            ShisenTheme(themeId = settings.themeId) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    if (!isPlayerDestinationActive) {
+                        ShisenAtmosphericBackdrop(themeId = settings.themeId)
+                    }
+
+                    Scaffold(
+                        containerColor = Color.Transparent,
+                        snackbarHost = { SnackbarHost(snackbarHostState) }
+                    ) { _ ->
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            NavHost(
+                                navController = navController,
+                                startDestination = HomeRoute
+                            ) {
+                                composable<HomeRoute> {
+                                    HomeScreen(
+                                        viewModel = homeViewModel,
+                                        widthSizeClass = widthSizeClass,
+                                        onAnimeClick = { anime ->
+                                            navController.navigate(DetailRoute(encodeAnime(anime)))
+                                        },
+                                        onWatchNow = { anime ->
+                                            PlaybackDataHolder.currentAnime = anime
+                                            val epNum = anime.lastPlayedEp.takeIf { it > 0 } ?: 1
+                                            val total = anime.inferReleasedEpisodeCount().coerceAtLeast(epNum)
+                                            val eps = (1..total).map { n -> Episode(number = n, thumbnail = anime.poster) }
+                                            PlaybackDataHolder.currentEpisode = eps.firstOrNull { it.number == epNum } ?: Episode(1)
+                                            PlaybackDataHolder.currentEpisodeList = eps
+                                            navController.navigate(PlayerRoute)
+                                        },
+                                        onOpenSettings = { showSettingsSheet = true },
+                                        onOpenDownloads = { showDownloadsSheet = true }
+                                    )
+                                }
+
+                                composable<DetailRoute> { entry ->
+                                    val route: DetailRoute = entry.toRoute()
+                                    val initialAnime = remember(route.animeJson) { decodeAnime(route.animeJson) }
+                                    val detailVm: DetailViewModel = viewModel()
+                                    DetailScreen(
+                                        initialAnime = initialAnime,
+                                        viewModel = detailVm,
+                                        widthSizeClass = widthSizeClass,
+                                        onBack = { navController.popBackStack() },
+                                        onPlayEpisode = { anime, ep, epList ->
+                                            PlaybackDataHolder.currentAnime = anime
+                                            PlaybackDataHolder.currentEpisode = ep
+                                            PlaybackDataHolder.currentEpisodeList = epList
+                                            navController.navigate(PlayerRoute)
+                                        },
+                                        onSelectRelated = { rel ->
+                                            navController.navigate(DetailRoute(encodeAnime(rel)))
+                                        },
+                                        onGenreSelected = { genre ->
+                                            homeViewModel.applySingleGenreAndBrowse(genre)
+                                            navController.popBackStack(HomeRoute, inclusive = false)
+                                        }
+                                    )
+                                }
+
+                                composable<PlayerRoute> {
+                                    val playerVm: PlayerViewModel = viewModel()
+                                    PlayerScreen(
+                                        viewModel = playerVm,
+                                        isInPictureInPicture = isCurrentlyInPip,
+                                        onEnterPip = { enterPlayerPip() },
+                                        onBack = { navController.popBackStack() }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (showSettingsSheet) {
+                        SettingsBottomSheet(
+                            onDismiss = { showSettingsSheet = false },
+                            onOpenDownloads = {
+                                showSettingsSheet = false
+                                showDownloadsSheet = true
+                            },
+                            onCheckUpdate = {
+                                showSettingsSheet = false
+                                homeViewModel.checkForUpdate(manual = true)
+                            },
+                            onToast = { msg -> homeViewModel.showToast(msg) }
+                        )
+                    }
+
+                    if (showDownloadsSheet) {
+                        DownloadsBottomSheet(
+                            downloads = downloads,
+                            onDismiss = { showDownloadsSheet = false },
+                            onPlayOffline = { anime, ep ->
+                                showDownloadsSheet = false
+                                PlaybackDataHolder.currentAnime = anime
+                                PlaybackDataHolder.currentEpisode = ep
+                                PlaybackDataHolder.currentEpisodeList = listOf(ep)
+                                navController.navigate(PlayerRoute)
+                            }
+                        )
+                    }
+
+                    homeUiState.pendingUpdate?.let { release ->
+                        AppUpdateDialogs(
+                            releaseInfo = release,
+                            onDismiss = homeViewModel::dismissUpdateDialog,
+                            onRequestInstallPermission = { apkPath ->
+                                val file = File(apkPath)
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                                    !packageManager.canRequestPackageInstalls()
+                                ) {
+                                    pendingApkInstallFile = file
+                                    val intent = Intent(
+                                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                        Uri.parse("package:$packageName")
+                                    )
+                                    unknownSourcesLauncher.launch(intent)
+                                } else {
+                                    AppUpdateManager.onInstallPermissionResult(this@MainActivity, file)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (isPlayerDestinationActive) {
+            enterPlayerPip()
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isCurrentlyInPip = isInPictureInPictureMode
+    }
+
+    private fun enterPlayerPip() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
+            }
+        }
+    }
+
+    private fun encodeAnime(anime: Anime): String {
+        val raw = navJson.encodeToString(anime)
+        return Base64.encodeToString(raw.toByteArray(Charsets.UTF_8), Base64.URL_SAFE or Base64.NO_WRAP)
+    }
+
+    private fun decodeAnime(encoded: String): Anime {
+        return runCatching {
+            val raw = String(Base64.decode(encoded, Base64.URL_SAFE or Base64.NO_WRAP), Charsets.UTF_8)
+            navJson.decodeFromString<Anime>(raw)
+        }.getOrElse { Anime() }
+    }
+}

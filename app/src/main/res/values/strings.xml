@@ -1,0 +1,626 @@
+<resources>
+    <!-- App Branding -->
+    <string name="app_name">Anidesu</string>
+    <string name="app_logo_kanji">アニです</string>
+
+    <!-- Navigation Badges -->
+    <string name="badge_this_season">MUSIM INI</string>
+    <string name="badge_airing">SEDANG TAYANG</string>
+    <string name="badge_schedule">JADWAL RILIS</string>
+    <string name="badge_history">RIWAYAT</string>
+    <string name="badge_favorites">FAVORIT</string>
+    <string name="badge_catalog">KATALOG</string>
+    <string name="season_spring">Semi</string>
+    <string name="season_summer">Panas</string>
+    <string name="season_fall">Gugur</string>
+    <string name="season_winter">Dingin</string>
+    <string name="status_airing">Tayang</string>
+    <string name="status_finished">Tamat</string>
+    <string name="badge_genre">GENRE</string>
+    <string name="badge_search">PENCARIAN</string>
+
+    <!-- Floating Navigation Menu -->
+    <string name="menu_search">Cari</string>
+    <string name="menu_this_season">Musim Ini</string>
+    <string name="menu_airing">Sedang Tayang</string>
+    <string name="menu_schedule">Jadwal</string>
+    <string name="menu_history">Riwayat</string>
+    <string name="menu_favorites">Favorit</string>
+    <string name="menu_catalog">Katalog</string>
+    <string name="menu_genre">Genre</string>
+    <string name="menu_settings">Pengaturan</string>
+
+    <!-- Search -->
+    <string name="search_capsule">Cari anime...</string>
+    <string name="search_hint">Ketik judul anime...</string>
+
+    <!-- Airing Lanes -->
+    <string name="lane_all">Semua (3 Jalur)</string>
+    <string name="lane_cur">Musim Berjalan</string>
+    <string name="lane_prev">Musim Sebelumnya</string>
+    <string name="lane_long">Serial Panjang</string>
+
+    <!-- Days of Week -->
+    <string name="day_mon">Senin</string>
+    <string name="day_tue">Selasa</string>
+    <string name="day_wed">Rabu</string>
+    <string name="day_thu">Kamis</string>
+    <string name="day_fri">Jumat</string>
+    <string name="day_sat">Sabtu</string>
+    <string name="day_sun">Minggu</string>
+    <string name="day_today_suffix"> (Hari Ini)</string>
+
+    <!-- Pagination -->
+    <string name="page_prev">‹ Sebelumnya</string>
+    <string name="page_next">Berikutnya ›</string>
+    <string name="page_indicator_format">Hal %d</string>
+
+    <!-- Hero Card Actions & Badges -->
+    <string name="hero_trending_today">TREN HARI INI</string>
+    <string name="hero_play_now">Putar Sekarang</string>
+    <string name="hero_info_detail">Info Detail</string>
+
+    <!-- Anime Card Badges & Counters -->
+    <string name="badge_not_yet_aired">Belum Tayang</string>
+    <string name="badge_ongoing">Ongoing</string>
+    <string name="badge_finished">Tamat</string>
+    <string name="badge_long_running">Serial Panjang</string>
+    <string name="card_last_played">Terakhir diputar: Ep %d</string>
+    <string name="card_episodes_format">%d Episode</string>
+    <string name="card_episodes_finished_format">%d Ep (Tamat)</string>
+
+    <!-- Contextual Bar Actions & Labels -->
+    <string name="action_clear_all">Hapus Semua</string>
+    <string name="action_reset">Reset</string>
+    <string name="action_filter">Filter...</string>
+    <string name="action_select_genre">Pilih Genre...</string>
+    <string name="sort_popular">Terpopuler</string>
+    <string name="sort_score">Skor Tertinggi</string>
+    <string name="sort_recent">Terbaru</string>
+    <string name="sort_trending">Trending</string>
+    <string name="sort_alpha">A-Z</string>
+    <string name="sort_favorites">Favorit</string>
+    <string name="label_history_title">Riwayat Tontonan (%d)</string>
+    <string name="label_favorites_title">Anime Favorit (%d)</string>
+    <string name="label_empty_history_title">Riwayat Tontonan Kosong</string>
+    <string name="label_empty_history_desc">Anime yang kamu putar akan tersimpan otomatis di sini.</string>
+    <string name="label_empty_favorites_title">Belum Ada Favorit</string>
+    <string name="label_empty_favorites_desc">Tekan ikon bintang di halaman detail anime untuk menyimpannya.</string>
+    <string name="label_search_results_title">HASIL PENCARIAN: \"%1$s\"%2$s</string>
+    <string name="label_genre_title">GENRE: %s</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_header_info">Detail Anime</string>
+    <string name="detail_synopsis_title">SINOPSIS ANIME</string>
+    <string name="detail_related_seasons_title">MUSIM &amp; SERI TERKAIT</string>
+    <string name="detail_related_movies_title">FILM &amp; MOVIE TERKAIT</string>
+    <string name="detail_episodes_title">DAFTAR EPISODE</string>
+    <string name="detail_play_ep1">▶ Putar Episode 1</string>
+    <string name="detail_resume_format">▶ Lanjut Episode %d</string>
+    <string name="detail_favorite">+ Favorit</string>
+    <string name="detail_saved">★ Tersimpan</string>
+    <string name="detail_not_aired">Belum Tayang</string>
+    <string name="detail_aired_format">%d Ep Tayang</string>
+    <string name="detail_total_format">(Total %d)</string>
+    <string name="detail_planned_format">(Rencana %d Ep)</string>
+    <string name="detail_episode_word">Episode</string>
+    <string name="detail_not_available">Belum Tersedia</string>
+    <string name="detail_read_more">Selengkapnya ▼</string>
+    <string name="detail_hide">Sembunyikan ▲</string>
+
+    <!-- Player Screen -->
+    <string name="player_skip_op">Lewati OP</string>
+    <string name="player_skip_ed">Lewati ED</string>
+    <string name="player_unlock">Buka Kunci</string>
+    <string name="player_episodes_title">DAFTAR EPISODE</string>
+    <string name="player_quality">Kualitas</string>
+    <string name="player_speed">Kecepatan</string>
+    <string name="player_server">Server</string>
+    <string name="player_portrait">Portrait</string>
+
+    <string name="action_clear_key">Hapus Kunci</string>
+    <string name="action_save_ai">Simpan AI</string>
+    <string name="action_reset_prompt">Reset</string>
+
+    <!-- Settings Dialog -->
+    <string name="settings_title">PENGATURAN</string>
+    <string name="settings_subtitle">Konfigurasi Tema, Bahasa, Safe Mode, Haptic, &amp; AI</string>
+    <string name="settings_section_theme">TAMPILAN &amp; TEMA ANIME</string>
+    <string name="settings_group_appearance">TAMPILAN &amp; BAHASA</string>
+    <string name="settings_group_playback_sub">PEMUTARAN &amp; SUBTITLE</string>
+    <string name="settings_group_storage">UNDUHAN &amp; PENYIMPANAN</string>
+    <string name="settings_group_safety_app">KEAMANAN &amp; APLIKASI</string>
+    <string name="settings_ai_toggle_desc">Konfigurasi penerjemah AI pribadi (BYOK)</string>
+    <string name="settings_system_info_toggle">ℹ️ Info Perangkat &amp; Sistem</string>
+    <string name="settings_theme_option_title">Tema Tampilan</string>
+    <string name="settings_theme_option_desc">Pilih tema warna dan gaya antarmuka anime</string>
+    <string name="settings_theme_picker_title">Pilih Tema Tampilan</string>
+    <string name="settings_layout_option_title">Tata Letak UI</string>
+    <string name="settings_layout_option_desc">Pilih susunan feed &amp; gaya navigasi Anidesu Mobile</string>
+    <string name="settings_layout_picker_title">Pilih Tata Letak UI</string>
+    <string name="settings_layout_original_title">Original Anidesu</string>
+    <string name="settings_layout_original_desc">Spotlight hero, grid 2 kolom standar, &amp; menu FAB mengambang</string>
+    <string name="settings_layout_editorial_title">Editorial Katalog</string>
+    <string name="settings_layout_editorial_desc">Kartu lebar berdetail judul penuh, sinopsis, &amp; dock navigasi bawah</string>
+    <string name="settings_layout_compact_title">Galeri Kompak</string>
+    <string name="settings_layout_compact_desc">Grid poster padat 3 kolom lebih hemat layar &amp; dock navigasi bawah</string>
+    <string name="settings_layout_shelf_title">Beranda Swimlane</string>
+    <string name="settings_layout_shelf_desc">Rak streaming horizontal ala TV/OTT &amp; dock navigasi bawah</string>
+    <string name="nav_bottom_season">Musim</string>
+    <string name="nav_bottom_schedule">Jadwal</string>
+    <string name="nav_bottom_catalog">Katalog</string>
+    <string name="nav_bottom_favorites">Favorit</string>
+    <string name="nav_bottom_more">Lainnya</string>
+    <string name="swimlane_highlights">Pilihan Musim Ini</string>
+    <string name="swimlane_top_rated">Skor Tertinggi</string>
+    <string name="swimlane_airing_soon">Segera Tayang</string>
+    <string name="swimlane_more_season">Koleksi Lainnya</string>
+    <string name="settings_section_lang">BAHASA ANTARMUKA</string>
+    <string name="settings_lang_in">🇮🇩 Indonesia</string>
+    <string name="settings_lang_en">🇬🇧 English</string>
+    <string name="settings_lang_ja">🇯🇵 日本語</string>
+    <string name="settings_lang_es">🇪🇸 Español</string>
+    <string name="settings_section_subtitle">SUBTITLE</string>
+    <string name="settings_default_sub_lang_title">Bahasa Subtitle Utama</string>
+    <string name="settings_default_sub_lang_desc">Bahasa subtitle yang otomatis dimuat saat memulai video</string>
+    <string name="settings_default_sub_picker_title">Pilih Bahasa Subtitle Utama</string>
+    <string name="settings_sub_lang_id">🇮🇩 Bahasa Indonesia (Smart Merge)</string>
+    <string name="settings_sub_lang_en">🇬🇧 English (Original)</string>
+    <string name="settings_sub_lang_off">⛔ Nonaktif (Off)</string>
+    <string name="settings_section_safety">KEAMANAN &amp; HAPTIC</string>
+    <string name="settings_safemode_title">🛡️ Safe Mode Anidesu</string>
+    <string name="settings_safemode_desc">Saring judul anime ecchi &amp; erotica dari katalog dan pencarian. (Genre Hentai selalu diblokir 100%).</string>
+    <string name="settings_haptic_title">📳 Getaran Haptic</string>
+    <string name="settings_haptic_desc">Umpan balik getaran halus saat navigasi menu, pagination, dan gesture seek pemutar video.</string>
+    <string name="settings_section_ai">AI SUBTITLE (BYOK)</string>
+    <string name="settings_section_system">SISTEM &amp; PEMBARUAN</string>
+    <string name="settings_check_update">🔄 Cek Pembaruan</string>
+    <string name="settings_clear_cache">🗑️ Bersihkan Cache Aplikasi</string>
+    <string name="settings_support_trakteer">☕ Dukung Pengembang di Trakteer</string>
+    <string name="settings_support_trakteer_desc">Traktir kopi untuk mendukung kelangsungan server &amp; pengembangan Anidesu</string>
+    <string name="settings_cache_cleared">Cache aplikasi berhasil dibersihkan</string>
+    <string name="settings_app_version">Anidesu (アニです)</string>
+    <string name="settings_close">Tutup</string>
+
+    <!-- Settings Dialog: Bagian AI Subtitle -->
+    <string name="settings_ai_key_label">API Key / Endpoint URL</string>
+    <string name="settings_ai_key_hint">AIzaSy... / gsk_... / nvapi-... / sk-or-... / sk-...</string>
+    <string name="settings_ai_model_label">Model Selector</string>
+    <string name="settings_ai_model_desc">Pilih model rekomendasi atau ketikkan nama model kustom:</string>
+    <string name="settings_ai_model_hint">Nama model (misal: gemini-3.1-flash-lite)</string>
+    <string name="settings_ai_prompt_label">Instruksi Tambahan Prompt (Opsional)</string>
+    <string name="settings_ai_prompt_hint">Contoh: Gunakan aku/kamu yang akrab, biarkan istilah skill/jurus tetap English...</string>
+    <string name="settings_ai_badge_none">Gemini / Groq / NVIDIA NIM / OpenRouter / OpenAI</string>
+    <string name="settings_ai_badge_active">Aktif: %s</string>
+    <string name="settings_ai_badge_detected">Terdeteksi: %s</string>
+
+    <!-- Settings Dialog: Info Sistem & Umpan Balik -->
+    <string name="settings_system_info">⚡ TLS ClientHello Desync DPI-Bypass: Aktif\n🛡️ Multi-Tier DoH DNS: Cloudflare + Google\n📦 Standalone Native Media3 Runtime (0 Server Tertanam)</string>
+    <string name="settings_toast_safe_mode_on">Safe Mode Aktif (Ecchi/Erotica disaring)</string>
+    <string name="settings_toast_safe_mode_off">Safe Mode Nonaktif</string>
+    <string name="settings_toast_haptic_on">Umpan Balik Haptic Aktif</string>
+    <string name="settings_toast_haptic_off">Umpan Balik Haptic Nonaktif</string>
+    <string name="settings_toast_prompt_reset">Instruksi tambahan dikosongkan (menggunakan prompt bawaan)</string>
+    <string name="settings_toast_key_required">Masukkan Kunci API</string>
+    <string name="settings_toast_ai_saved">Pengaturan AI berhasil disimpan (%s)</string>
+    <string name="settings_toast_ai_cleared">Kunci API &amp; model telah dibersihkan</string>
+
+    <!-- Added UI labels -->
+    <string name="episode_now_playing">MEMUTAR</string>
+    <string name="episode_watched">DITONTON</string>
+    <string name="history_start">Mulai</string>
+    <string name="detail_synopsis_empty">Sinopsis belum tersedia untuk anime ini.</string>
+    <string name="player_fast_forward">2X Cepat >></string>
+    <string name="player_rewind">&lt;&lt; Putar Mundur</string>
+    <string name="player_zoom">Zoom</string>
+    <string name="player_fill">Fill</string>
+    <string name="player_fit">Fit</string>
+    <string name="player_sub_off">Subtitle: Nonaktif</string>
+    <string name="player_sub_off_short">Sub: OFF</string>
+    <string name="player_provider">Provider: Gemini / Groq / NVIDIA NIM / OpenRouter / OpenAI</string>
+    <string name="player_minimize">Kecilkan</string>
+    <string name="player_fullscreen">Layar Penuh</string>
+    <string name="player_server_label">Server</string>
+    <string name="main_genre_select">Pilih Genre...</string>
+
+    <!-- Genre Selector Dialog -->
+    <string name="genre_dialog_title">Pilih Genre Anime</string>
+    <string name="genre_dialog_hint">Cari genre (misal: Action, Romance, Isekai)...</string>
+    <string name="dialog_close">Tutup</string>
+    <string name="filter_reset">Hapus Filter</string>
+
+    <!-- Catalog Cross-Filter Dialog -->
+    <string name="filter_dialog_title">Filter Katalog Anime</string>
+    <string name="filter_dialog_subtitle">Cross Filter: Urutan, Tahun, Musim, Bulan, Tipe &amp; Status</string>
+    <string name="filter_section_sort">URUTAN KATALOG (SORT)</string>
+    <string name="sort_latest">Terbaru</string>
+    <string name="sort_fav">Favorit</string>
+    <string name="filter_section_year">TAHUN RILIS</string>
+    <string name="filter_year_all">Semua Tahun</string>
+    <string name="filter_section_season">MUSIM PENAYANGAN (SEASON)</string>
+    <string name="filter_season_all">Semua Musim</string>
+    <string name="season_spring_full">Musim Semi (Spring)</string>
+    <string name="season_summer_full">Musim Panas (Summer)</string>
+    <string name="season_fall_full">Musim Gugur (Fall)</string>
+    <string name="season_winter_full">Musim Dingin (Winter)</string>
+    <string name="filter_section_month">BULAN RILIS</string>
+    <string name="filter_month_all">Semua Bulan</string>
+    <string name="month_1">Jan (1)</string>
+    <string name="month_2">Feb (2)</string>
+    <string name="month_3">Mar (3)</string>
+    <string name="month_4">Apr (4)</string>
+    <string name="month_5">Mei (5)</string>
+    <string name="month_6">Jun (6)</string>
+    <string name="month_7">Jul (7)</string>
+    <string name="month_8">Agu (8)</string>
+    <string name="month_9">Sep (9)</string>
+    <string name="month_10">Okt (10)</string>
+    <string name="month_11">Nov (11)</string>
+    <string name="month_12">Des (12)</string>
+    <string name="filter_section_type">FORMAT / TIPE</string>
+    <string name="filter_type_all">Semua Format</string>
+    <string name="filter_type_tv">TV Series</string>
+    <string name="filter_type_movie">Movie</string>
+    <string name="filter_type_special">Special</string>
+    <string name="filter_section_status">STATUS PENAYANGAN</string>
+    <string name="filter_status_all">Semua Status</string>
+    <string name="filter_status_airing">Sedang Tayang</string>
+    <string name="filter_status_completed">Sudah Tamat</string>
+    <string name="filter_apply">Terapkan Filter</string>
+<!-- Dialog General -->
+    <string name="dialog_cancel">Batal</string>
+    <string name="dialog_done">Selesai</string>
+    <string name="dialog_load">Muat</string>
+    <string name="action_see_all">Lihat Semua ›</string>
+
+    <!-- Empty States -->
+    <string name="empty_state_title">Tidak Ada Anime</string>
+    <string name="empty_state_desc">Tarik ke bawah untuk memuat ulang</string>
+
+    <!-- History Confirmation & Errors -->
+    <string name="dialog_clear_history_title">Hapus Riwayat Tontonan</string>
+    <string name="dialog_clear_history_msg">Apakah kamu yakin ingin menghapus seluruh riwayat tontonan?</string>
+    <string name="toast_history_cleared">Riwayat tontonan berhasil dibersihkan</string>
+    <string name="toast_last_page">Halaman terakhir</string>
+    <string name="error_load_season">Gagal memuat anime musim ini: %s</string>
+    <string name="error_load_airing">Gagal memuat anime sedang tayang</string>
+    <string name="error_load_schedule">Gagal memuat jadwal anime</string>
+    <string name="error_load_catalog">Gagal memuat katalog anime</string>
+    <string name="error_load_genre">Gagal memuat genre %s</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_loading_synopsis">Memuat sinopsis anime...</string>
+    <string name="detail_loading_episodes">Memuat daftar episode...</string>
+    <string name="detail_series_count_format">%d Seri</string>
+    <string name="detail_movies_count_format">%d Film</string>
+
+    <!-- Player Screen & Dialogs -->
+    <string name="player_preparing_stream">MENYIAPKAN STREAM...</string>
+    <string name="player_buffering_stream">BUFFERING...</string>
+    <string name="player_loading_video">Memuat Video...</string>
+    <string name="player_subtitle_auto">Subtitle: Auto (Indonesia)</string>
+    <string name="player_now_playing_default">Memutar Episode 1</string>
+    <string name="player_order_asc">Urutan: 1 - N</string>
+    <string name="player_order_desc">Urutan: N - 1</string>
+    <string name="player_dialog_quality_title">Pilih Resolusi Video</string>
+    <string name="player_dialog_server_title">Pilih Sumber / Server Video</string>
+    <string name="player_dialog_speed_title">Kecepatan Pemutaran</string>
+    <string name="player_dialog_sub_title">Pengaturan Subtitle &amp; Terjemahan</string>
+    <string name="player_dialog_fansub_title">Pilih Subtitle Fansub</string>
+    <string name="player_dialog_custom_sub_title">Masukkan URL Subtitle</string>
+    <string name="player_dialog_sub_style_title">Pengaturan Tampilan Subtitle</string>
+    <string name="player_dialog_sub_pos_title">Pilih Posisi Subtitle</string>
+    <string name="player_dialog_sub_bg_title">Pilih Latar Belakang Subtitle</string>
+    <string name="player_dialog_sub_size_title">Pilih Ukuran Huruf Subtitle</string>
+    <string name="player_dialog_sub_offset_title">Sinkronisasi Waktu Subtitle (Offset)</string>
+    <string name="player_dialog_main_title">Pengaturan Pemutar Video</string>
+
+    <!-- Player Toasts -->
+    <string name="player_toast_no_episodes">Data episode tidak ditemukan</string>
+    <string name="player_toast_stream_failed">Stream gagal diputar: %s</string>
+    <string name="player_toast_offline_failed">Gagal memutar video offline: %s</string>
+    <string name="player_toast_pip_failed">Tidak dapat masuk mode PiP: %s</string>
+    <string name="player_toast_auto_op">⚡ Melewati Opening Otomatis</string>
+    <string name="player_toast_auto_ed">⚡ Melewati Ending Otomatis</string>
+    <string name="player_toast_resumed">Melanjutkan pemutaran di %s</string>
+    <string name="player_dialog_resume_title">Lanjutkan Tontonan?</string>
+    <string name="player_dialog_resume_message">Episode %1$d sebelumnya ditonton hingga %2$s. Lanjutkan dari posisi terakhir atau mulai dari awal?</string>
+    <string name="player_dialog_resume_action_resume">Lanjutkan (%s)</string>
+    <string name="player_dialog_resume_action_restart">Mulai dari Awal</string>
+    <string name="secure_store_failed">Kunci tidak dapat disimpan secara aman di perangkat ini (Android Keystore tidak tersedia).</string>
+    <string name="player_toast_notification_disabled">Izin notifikasi tidak diberikan. Kontrol pemutaran di bar notifikasi dinonaktifkan.</string>
+    <string name="player_toast_next_ep">Memutar episode selanjutnya...</string>
+    <string name="player_toast_prev_ep">Memutar episode sebelumnya...</string>
+    <string name="player_toast_screen_locked">🔒 Layar Terkunci</string>
+    <string name="player_toast_screen_unlocked">🔓 Layar Terbuka</string>
+    <string name="player_toast_lock_fullscreen_only">Kunci Layar hanya tersedia di mode Fullscreen Landscape</string>
+    <string name="player_toast_lock_hint">Layar Terkunci. Ketuk "Buka Kunci Layar" untuk membuka.</string>
+    <string name="player_toast_auto_skip">Auto-Skip %s</string>
+    <string name="label_enabled">Diaktifkan</string>
+    <string name="label_disabled">Dimatikan</string>
+    <string name="player_toast_server_switching">Mengalihkan ke %s...</string>
+    <string name="player_toast_quality_changed">Resolusi diubah ke %s</string>
+    <string name="player_toast_retranslating">Menerjemahkan ulang subtitle dari awal...</string>
+    <string name="player_toast_searching_subs">Mencari subtitle di AnimeTosho &amp; OpenSubtitles...</string>
+    <string name="player_toast_subs_not_found">Tidak ditemukan subtitle fansub untuk episode ini</string>
+    <string name="player_toast_downloading_sub">Mengunduh subtitle %s...</string>
+    <string name="player_toast_sub_loaded">Subtitle berhasil dimuat (%d baris)</string>
+    <string name="player_toast_sub_empty">Berkas subtitle kosong atau format tidak didukung</string>
+    <string name="player_toast_sub_style_reset">Tampilan subtitle direset ke default</string>
+    <string name="player_toast_offset">Offset subtitle: %s</string>
+
+    <!-- App Update & Downloader -->
+    <string name="update_dialog_title">Pembaruan Anidesu Tersedia</string>
+    <string name="update_new_version_available">Versi Baru Tersedia</string>
+    <string name="update_release_notes_label">CATATAN RILIS &amp; PEMBARUAN</string>
+    <string name="update_loading_notes">Memuat catatan rilis...</string>
+    <string name="update_later">Nanti</string>
+    <string name="update_now">Unduh Pembaruan</string>
+    <string name="update_browser_fallback">Atau buka tautan rilis di browser</string>
+    <string name="update_downloading_title">Mengunduh Pembaruan Anidesu</string>
+    <string name="update_connecting">Menghubungkan ke GitHub...</string>
+    <string name="update_toast_checking">Memeriksa pembaruan rilis...</string>
+    <string name="update_toast_latest">Anidesu sudah dalam versi terbaru (v%s)</string>
+    <string name="update_toast_in_progress">Pengunduhan sedang berlangsung...</string>
+    <string name="update_toast_cancelled">Pengunduhan dibatalkan</string>
+    <string name="update_toast_failed">Gagal mengunduh APK: %s</string>
+    <string name="update_permission_title">Izin Pemasangan Aplikasi</string>
+    <string name="update_permission_desc">Anidesu memerlukan izin untuk memasang pembaruan langsung dari berkas APK resmi bertanda tangan. Silakan aktifkan "Izinkan dari sumber ini" pada layar pengaturan.</string>
+    <string name="update_open_settings">Buka Pengaturan</string>
+
+    <!-- Theme Dialog -->
+    <string name="theme_dialog_title">TEMA &amp; ARSITEKTUR UI ANIDESU</string>
+    <string name="theme_dialog_desc">Pilih satu dari 4 desain UI/UX khas Anidesu (アニです).</string>
+
+    <!-- AI Subtitle Dialog -->
+    <string name="ai_dialog_title">AI Subtitle (BYOK)</string>
+    <string name="ai_dialog_keystore_notice">Kunci API Anda disimpan aman di Android Hardware Keystore (AES-256-GCM) dan tidak pernah dicatat atau dibagikan.</string>
+    <string name="ai_dialog_prompt_title">Instruksi Tambahan Prompt AI (Opsional)</string>
+    <string name="ai_dialog_prompt_desc">Prompt bawaan sistem (kunci istilah Skill/RPG &amp; gaya fansub) sudah aktif untuk semua model. Isi kolom ini hanya untuk menambah aturan khusus anime/gaya Anda.</string>
+    <string name="ai_dialog_save">Simpan Pengaturan</string>
+    <string name="player_sub_option_ai">[AI] Instant AI Sub Indo</string>
+    <string name="player_sub_toast_instant_ai_start">⚡ GTX+ aktif! AI mulai menyempurnakan (Smart Scene)...</string>
+    <string name="player_sub_toast_instant_ai_done">✨ Instant AI Sub Indo selesai disempurnakan!</string>
+    <string name="player_sub_toast_instant_ai_fallback">⚠️ AI terkendala, menampilkan hasil instan GTX+</string>
+    <string name="player_sub_ai_not_configured">Kunci API LLM belum dikonfigurasi. Silakan atur terlebih dahulu.</string>
+    <string name="player_sub_option_refresh_ai">[Refresh] Terjemahkan Ulang Subtitle AI (Hapus Cache)</string>
+    <string name="player_sub_ai_loading">Menerjemahkan dengan AI (%d%%)...</string>
+
+    <!-- 3-Lane Section Headers (Airing) -->
+    <string name="lane_header_current_season">ANIME MUSIM BERJALAN (%1$s %2$d)</string>
+    <string name="lane_tag_current_season">SEDANG TAYANG</string>
+    <string name="lane_header_prev_season">ANIME MUSIM SEBELUMNYA (%1$s %2$d)</string>
+    <string name="lane_tag_prev_season">MUSIM LALU</string>
+    <string name="lane_header_long_running">SERIAL PANJANG BERKELANJUTAN</string>
+    <string name="lane_tag_long_running">SERIAL PANJANG</string>
+
+    <!-- Player Subtitle Options & Labels -->
+    <string name="player_badge_active">[Aktif]</string>
+    <string name="player_sub_option_smart_id">[ID] Bahasa Indonesia (Smart Fansub &amp; Lexicon)</string>
+    <string name="player_sub_option_native_id">[ID] Bahasa Indonesia (Asli Bawaan)</string>
+    <string name="player_sub_option_native_en">[EN] English (Original / Asli)</string>
+    <string name="player_sub_option_ai_fmt">✨ Pengaturan AI Subtitle &amp; Prompt [%s]</string>
+    <string name="player_sub_option_ai_default">✨ Pengaturan AI Subtitle (Gemini / Groq / NVIDIA NIM)...</string>
+    <string name="player_sub_option_refresh_gtx">[Refresh] Terjemahkan Ulang Subtitle (Hapus Cache)</string>
+    <string name="player_sub_option_search_online">[+] Cari Subtitle Bahasa Indonesia (AnimeTosho &amp; OpenSubtitles)...</string>
+    <string name="player_sub_option_pick_local">[+] Pilih File Subtitle Lokal (.srt / .vtt / .ass)...</string>
+    <string name="player_sub_option_custom_url">[+] Masukkan URL Subtitle Kustom...</string>
+    <string name="player_sub_option_sync_offset">[Sync] Sinkronisasi Waktu Subtitle (%s)...</string>
+    <string name="player_sub_option_appearance">Pengaturan Tampilan (Posisi, Latar Belakang &amp; Ukuran)...</string>
+    <string name="player_sub_option_disable">Matikan Subtitle</string>
+    <string name="player_sub_status_lines">%1$s (%2$d baris)</string>
+    <string name="player_speed_normal_item">1.0x (Normal)</string>
+
+    <!-- Player Quality Dialog Items -->
+    <string name="player_quality_auto_item">Auto (Paling Pas)</string>
+    <string name="player_quality_auto_active_item">Auto (Aktif: %dp)</string>
+    <string name="player_quality_single_item">%dp (Tunggal dari Server)</string>
+    <string name="player_quality_1080_item">1080p Full HD</string>
+    <string name="player_quality_720_item">720p HD</string>
+    <string name="player_quality_480_item">480p SD</string>
+    <string name="player_quality_360_item">360p Hemat</string>
+
+    <!-- Player Server Dialog Items -->
+    <string name="player_server_hianimes_se_item">HiAnimes.se (Langsung MAL · Multi-Sub)</string>
+    <string name="player_server_hianime_item">HiAnime (Utama · Multi-Audio &amp; Subtitle HD)</string>
+    <string name="player_server_anichan_item">AniChan (Cepat · Direct HLS Stream)</string>
+    <string name="player_server_otakudesu_item">Otakudesu (Cadangan · Hardsub Indonesia)</string>
+    <string name="player_server_archive_item">Archive.org (JP RAW Original + Sub Eksternal)</string>
+
+    <!-- Player Unified Settings Menu -->
+    <string name="player_settings_item_sub">Pilihan Subtitle &amp; Terjemahan (%s)</string>
+    <string name="player_settings_item_style">Pengaturan Tampilan Subtitle</string>
+    <string name="player_settings_item_offset">Sinkronisasi Waktu Subtitle (Offset)</string>
+    <string name="player_settings_item_quality">Kualitas Video (%s)</string>
+    <string name="player_settings_item_server">Pilihan Server / Sumber Video (%s)</string>
+    <string name="player_settings_item_autoskip">Auto-Skip Opening/Ending (%s)</string>
+    <string name="player_settings_item_speed">Kecepatan Pemutaran (%s)</string>
+    <string name="player_settings_item_aspect">Skala Layar (%s)</string>
+    <string name="player_settings_item_lock">Kunci Layar (%s)</string>
+    <string name="player_settings_item_pip">Picture-in-Picture (PiP)</string>
+    <string name="player_status_disabled">Mati</string>
+    <string name="player_status_locked">Terkunci</string>
+    <string name="player_status_unlocked">Terbuka</string>
+
+    <!-- Player Subtitle Style & Offset Options -->
+    <string name="player_sub_style_pos_fmt">Posisi Subtitle: %s</string>
+    <string name="player_sub_style_bg_fmt">Latar Belakang: %s</string>
+    <string name="player_sub_style_size_fmt">Ukuran Huruf: %s</string>
+    <string name="player_sub_style_offset_fmt">Sinkronisasi Waktu (Offset): %s</string>
+    <string name="player_sub_reset_default">Reset ke Default</string>
+    <string name="player_sub_pos_low">Bawah (22dp) [Pas]</string>
+    <string name="player_sub_pos_mid">Sedang (36dp)</string>
+    <string name="player_sub_pos_high">Tinggi (54dp)</string>
+    <string name="player_sub_bg_transparent">Transparan (Tanpa Box)</string>
+    <string name="player_sub_bg_subtle">Samar / Lembut (30%)</string>
+    <string name="player_sub_bg_medium">Sedang (55%)</string>
+    <string name="player_sub_bg_dark">Pekat (80%)</string>
+    <string name="player_sub_size_small">Kecil (14sp)</string>
+    <string name="player_sub_size_medium">Sedang (17sp) [Standar HP]</string>
+    <string name="player_sub_size_large">Besar (21sp)</string>
+    <string name="player_sub_size_xlarge">Sangat Besar (25sp)</string>
+    <string name="player_tv_sub_size_small">Kecil (18sp)</string>
+    <string name="player_tv_sub_size_medium">Sedang (22sp)</string>
+    <string name="player_tv_sub_size_large">Besar (26sp) [Standar TV]</string>
+    <string name="player_tv_sub_size_xlarge">Sangat Besar (30sp)</string>
+    <string name="player_tv_sub_size_xxlarge">Ekstra Besar (34sp) [Jarak Jauh]</string>
+    <string name="player_tv_sub_size_jumbo">Jumbo (38sp) [Layar Besar]</string>
+    <string name="player_tv_sub_size_max">Maksimal (42sp)</string>
+
+    <string name="player_sub_offset_earlier_2s">-2.0s (Lebih Cepat 2 Detik)</string>
+    <string name="player_sub_offset_earlier_1s">-1.0s (Lebih Cepat 1 Detik)</string>
+    <string name="player_sub_offset_earlier_05s">-0.5s (Lebih Cepat 0.5 Detik)</string>
+    <string name="player_sub_offset_earlier_025s">-0.25s (Lebih Cepat 0.25 Detik)</string>
+    <string name="player_sub_offset_synced">0.0s (Normal / Pas)</string>
+    <string name="player_sub_offset_later_025s">+0.25s (Lebih Lambat 0.25 Detik)</string>
+    <string name="player_sub_offset_later_05s">+0.5s (Lebih Lambat 0.5 Detik)</string>
+    <string name="player_sub_offset_later_1s">+1.0s (Lebih Lambat 1 Detik)</string>
+    <string name="player_sub_offset_later_2s">+2.0s (Lebih Lambat 2 Detik)</string>
+
+    <!-- Player Aspect Ratio Toasts -->
+    <string name="player_toast_aspect_zoom">Mode: Zoom (Penuh Layar)</string>
+    <string name="player_toast_aspect_fill">Mode: Fill (Rentang Rasio)</string>
+    <string name="player_toast_aspect_fit">Mode: Fit (Asli 16:9)</string>
+
+    <!-- Relation Badges & Empty States -->
+    <string name="relation_prequel">Prekuel</string>
+    <string name="relation_sequel">Sekuel</string>
+    <string name="relation_parent">Seri Utama</string>
+    <string name="relation_special">Spesial</string>
+    <string name="relation_related">Terkait</string>
+    <string name="relation_prequel_movie">Prekuel Film</string>
+    <string name="relation_sequel_movie">Sekuel Film</string>
+    <string name="empty_no_data_title">Tidak Ada Data</string>
+    <string name="empty_no_data_desc">Konten belum tersedia untuk kategori ini.</string>
+    <string name="empty_blocked_title">Konten Diblokir</string>
+    <string name="empty_blocked_desc">Genre Hentai diblokir secara permanen oleh kebijakan aplikasi.</string>
+    <string name="empty_safemode_title">Safe Mode Aktif</string>
+    <string name="empty_safemode_desc">Pencarian konten dewasa dibatasi oleh Safe Mode. Anda dapat menyesuaikannya di Pengaturan.</string>
+    <string name="error_search_failed">Pencarian gagal</string>
+
+    <!-- Airing Schedule Info -->
+    <string name="schedule_today_format">Hari Ini, %1$s</string>
+    <string name="schedule_tomorrow_format">Besok, %1$s</string>
+    <string name="detail_airing_schedule_format">📅 Jadwal Rilis: Ep %1$d tayang %2$s</string>
+    <string name="detail_airing_schedule_no_ep_format">📅 Jadwal Rilis: Tayang %1$s</string>
+
+    <!-- Episode Downloads & Storage Redirection -->
+    <string name="download_channel_name">Unduhan Episode</string>
+    <string name="download_channel_desc">Progres pengunduhan episode anime untuk mode offline</string>
+    <string name="downloads_manager_title">Manajer Unduhan</string>
+    <string name="downloads_empty">Belum ada episode yang diunduh.\nTahan lama (long-press) episode di halaman detail untuk mengunduh.</string>
+    <string name="download_action_download">Unduh Offline</string>
+    <string name="download_action_pause">Jeda Unduhan</string>
+    <string name="download_action_resume">Lanjutkan Unduhan</string>
+    <string name="download_action_delete">Hapus Unduhan</string>
+    <string name="download_action_play">Putar Offline</string>
+    <string name="download_batch_button">Unduh</string>
+    <string name="download_quality_picker_title">Pilih Resolusi Unduhan</string>
+    <string name="download_quality_single_title">Unduh Episode %1$d</string>
+    <string name="download_batch_title">Unduh Banyak Episode</string>
+    <string name="download_batch_scope_label">Cakupan Episode</string>
+    <string name="download_batch_scope_next5">5 Episode berikutnya (%1$d ep)</string>
+    <string name="download_batch_scope_next10">10 Episode berikutnya (%1$d ep)</string>
+    <string name="download_batch_scope_range">Rentang tab aktif: %1$s (%2$d ep)</string>
+    <string name="download_batch_scope_all">Semua belum diunduh (%1$d ep)</string>
+    <string name="download_batch_scope_custom">Rentang kustom (Dari – Sampai)</string>
+    <string name="download_batch_from_hint">Dari Ep</string>
+    <string name="download_batch_to_hint">Sampai Ep</string>
+    <string name="download_quality_label">Resolusi Video</string>
+    <string name="download_quality_auto_opt">Tertinggi (Auto / Terbaik)</string>
+    <string name="download_quality_1080_opt">1080p (Full HD)</string>
+    <string name="download_quality_720_opt">720p (HD)</string>
+    <string name="download_quality_480_opt">480p (SD — Hemat Kuota)</string>
+    <string name="download_quality_360_opt">360p (Ultra Hemat)</string>
+    <string name="download_quality_fallback_note">Sumber single-resolusi (mis. Archive/Mirror tunggal) otomatis memakai kualitas asli yang tersedia.</string>
+    <string name="download_batch_confirm_format">Unduh (%1$d Ep)</string>
+    <string name="download_batch_toast_started">Mengantrekan %1$d episode (%2$s)…</string>
+    <string name="download_batch_empty_notice">Tidak ada episode baru untuk diunduh pada cakupan ini.</string>
+    <string name="download_status_queued">Mengantre…</string>
+    <string name="download_status_downloading">Mengunduh %1$d%%</string>
+    <string name="download_status_paused">Dijeda (%1$d%%)</string>
+    <string name="download_status_completed">Offline Siap</string>
+    <string name="download_status_failed">Gagal Unduh</string>
+    <string name="download_toast_started">Memulai unduhan Episode %1$d…</string>
+    <string name="download_toast_deleted">Unduhan Episode %1$d dihapus</string>
+    <string name="storage_title">Lokasi Penyimpanan Unduhan</string>
+    <string name="storage_internal">Penyimpanan Internal</string>
+    <string name="storage_sdcard">SD Card Eksternal</string>
+    <string name="storage_sdcard_unavailable">SD Card Eksternal (Tidak Terdeteksi)</string>
+    <string name="storage_free_format">Tersedia: %1$s · Terpakai Anidesu: %2$s</string>
+    <string name="storage_migrate_title">Pindahkan Data Unduhan?</string>
+    <string name="storage_migrate_message">Terdapat data unduhan sebesar %1$s. Pindahkan ke %2$s sekarang?</string>
+    <string name="storage_migrate_now">Pindahkan</string>
+    <string name="storage_migrate_progress">Memindahkan unduhan (%1$d%%)…</string>
+    <string name="storage_migrate_success">Penyimpanan dialihkan ke %1$s</string>
+    <string name="storage_migrate_failed">Gagal memindahkan: %1$s</string>
+    <string name="settings_manage_downloads">Kelola Unduhan Offline</string>
+    <string name="settings_autoskip_title">Auto-Skip OP/ED (AniSkip v2)</string>
+    <string name="settings_autoskip_desc">Lewati intro pembuka dan penutup secara otomatis</string>
+    <string name="settings_autonext_title">Auto-Next Episode</string>
+    <string name="settings_autonext_desc">Lanjut putar episode berikutnya otomatis saat video selesai</string>
+    <string name="player_qs_auto_next">Auto-Next Episode</string>
+    <string name="player_toast_auto_next">Auto-Next Episode %s</string>
+    <string name="settings_sub_style_title">Tampilan Subtitle</string>
+    <string name="player_quick_settings_title">Kontrol Pemutaran</string>
+    <string name="player_qs_sub_track">Subtitle &amp; Terjemahan</string>
+    <string name="player_qs_sub_offset">Sinkronisasi Offset</string>
+    <string name="player_qs_quality">Kualitas Video</string>
+    <string name="player_qs_server">Server Streaming</string>
+    <string name="player_qs_speed">Kecepatan Putar</string>
+    <string name="player_qs_aspect">Rasio Layar</string>
+    <string name="player_qs_episodes">Pilih Episode</string>
+    <string name="player_qs_pip">Picture-in-Picture</string>
+    <string name="surprise_card_title">Surprise Card</string>
+    <string name="surprise_card_shuffling">Mengocok kartu takdir...</string>
+    <string name="surprise_card_draw_again">Acak Lagi</string>
+    <string name="surprise_card_detail">Detail</string>
+    <string name="surprise_card_watch">Tonton</string>
+    <string name="surprise_card_empty">Belum ada anime tersedia untuk dikocok</string>
+    <string name="player_sync_auto_title">Auto-Sync Audio (VAD)</string>
+    <string name="player_sync_rescan">Pindai Ulang</string>
+    <string name="player_sync_reset">Reset</string>
+    <string name="player_sync_fps_label">Tempo / FPS</string>
+    <string name="player_sync_fps_normal">Normal 1.0x</string>
+    <string name="player_sync_fps_25_to_23">25→23.976fps (-4.1%)</string>
+    <string name="player_sync_fps_23_to_25">23.976→25fps (+4.3%)</string>
+    <string name="player_sync_status_locked">Auto-Sync aktif · Terkunci (r=%1$.2f)</string>
+    <string name="player_sync_status_listening">Auto-Sync aktif · Mendengarkan dialog…</string>
+    <string name="player_sync_status_manual">Mode manual (Auto-Sync dijeda di episode ini)</string>
+    <string name="player_sync_status_off">Auto-Sync nonaktif</string>
+    <string name="player_sync_toast_applied">Auto-Sync: %1$s</string>
+    <string name="player_sync_toast_rescan_waiting">Mengumpulkan dialog suara (%1$ds)…</string>
+    <string name="player_sync_toast_rescan_no_match">Belum cukup dialog cocok (r=%1$.2f)</string>
+
+    <!-- Compose UI Dialog String Aliases -->
+    <string name="btn_close">Tutup</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="downloads_title">Unduhan Offline</string>
+    <string name="downloads_status_completed">Offline Siap</string>
+    <string name="downloads_status_paused">Dijeda</string>
+    <string name="downloads_status_failed">Gagal</string>
+    <string name="downloads_status_queued">Mengantre</string>
+    <string name="downloads_action_play">Putar</string>
+    <string name="downloads_action_pause">Jeda</string>
+    <string name="downloads_action_resume">Lanjut</string>
+    <string name="downloads_action_delete">Hapus</string>
+    <string name="surprise_title">Kartu Kejutan</string>
+    <string name="surprise_tap_to_reveal">Ketuk kartu untuk membuka</string>
+    <string name="surprise_reroll">Acak Lagi</string>
+    <string name="surprise_watch">Buka Detail</string>
+    <string name="update_available_title">Pembaruan Tersedia</string>
+    <string name="update_btn_now">Unduh Sekarang</string>
+    <string name="update_btn_later">Nanti</string>
+    <string name="settings_section_layout">TATA LETAK UI</string>
+    <string name="settings_layout_original">Original</string>
+    <string name="settings_layout_editorial">Editorial</string>
+    <string name="settings_layout_compact">Kompak</string>
+    <string name="settings_layout_shelf">Swimlane</string>
+    <string name="settings_section_language">BAHASA ANTARMUKA</string>
+    <string name="settings_section_behavior">PEMUTARAN &amp; KEAMANAN</string>
+    <string name="settings_auto_skip">Auto-Skip OP/ED</string>
+    <string name="settings_auto_next">Auto-Next Episode</string>
+    <string name="settings_safe_mode">Safe Mode (Saring Ecchi)</string>
+    <string name="settings_haptic_label">Getaran Haptic</string>
+    <string name="settings_section_sub_style">TAMPILAN SUBTITLE</string>
+</resources>

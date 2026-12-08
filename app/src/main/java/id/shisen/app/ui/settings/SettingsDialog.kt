@@ -1,0 +1,569 @@
+package id.shisen.app.ui.settings
+
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Coffee
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Key
+import androidx.compose.material.icons.filled.SdStorage
+import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import id.shisen.app.R
+import id.shisen.app.data.db.FeedCache
+import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.download.EpisodeDownloadManager
+import id.shisen.app.data.network.HttpClientProvider
+import id.shisen.app.data.subtitle.AiSubtitleService
+import id.shisen.app.util.AppSettings
+import id.shisen.app.util.DeviceUtils
+import id.shisen.app.util.DownloadStorageHelper
+import id.shisen.app.util.LocaleHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsBottomSheet(
+    onDismiss: () -> Unit,
+    onOpenDownloads: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    onToast: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val settings by AppSettings.state.collectAsState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    var byokKey by remember { mutableStateOf(AiSubtitleService.getKey(context)) }
+    var byokModel by remember { mutableStateOf(AiSubtitleService.getModel(context)) }
+    var byokPrompt by remember { mutableStateOf(AiSubtitleService.getCustomPrompt(context)) }
+    var cacheSizeText by remember {
+        mutableStateOf(DownloadStorageHelper.formatBytes(HttpClientProvider.getDiskCacheSizeBytes()))
+    }
+    var isMigrating by remember { mutableStateOf(false) }
+    var migrateCopied by remember { mutableLongStateOf(0L) }
+    var migrateTotal by remember { mutableLongStateOf(0L) }
+    val hasSd = remember { DownloadStorageHelper.hasAvailableSdCard(context) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_title),
+                    style = MaterialTheme.typography.headlineMedium
+                )
+                IconButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.testTag("settings_close_button")
+                ) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.btn_close))
+                }
+            }
+
+            // 1. Themes (4 Bespoke UI/UX Archetypes)
+            SectionHeader(stringResource(R.string.settings_section_theme))
+            val themes = listOf(
+                Triple(AppSettings.THEME_KUROGANE, "Kurogane // 黒鉄", "Brutalis Studio · Sudut 4dp & Indeks Monospace") to listOf(Color(0xFF0E1014), Color(0xFF15181F), Color(0xFFFF462E)),
+                Triple(AppSettings.THEME_WASHI, "Washi // 和紙", "Editorial Terang · Kertas Kyoto & Serif Klasik") to listOf(Color(0xFFF5F0E6), Color(0xFF264653), Color(0xFFD64527)),
+                Triple(AppSettings.THEME_SHIBUYA99, "Shibuya '99 // 渋谷99", "Kaset CRT '99 · Monitor Scanline & Fosfor Amber") to listOf(Color(0xFF0B0D0A), Color(0xFFFFB000), Color(0xFFA3FF12)),
+                Triple(AppSettings.THEME_YOZORA, "Yozora // 夜空", "Nokturnal Ukiyo-e · Nila Malam & Emas Kinpaku") to listOf(Color(0xFF0A0F1A), Color(0xFF111827), Color(0xFFD9B15F))
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                themes.forEach { (meta, swatches) ->
+                    val (id, name, desc) = meta
+                    val selected = settings.themeId == id
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            )
+                            .border(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable { AppSettings.setTheme(context, id) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("settings_theme_$id"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = desc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            swatches.forEach { swatch ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(swatch)
+                                        .border(0.75.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(4.dp))
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 2. Layouts
+            SectionHeader(stringResource(R.string.settings_section_layout))
+            val layouts = listOf(
+                "original" to R.string.settings_layout_original,
+                "editorial" to R.string.settings_layout_editorial,
+                "compact" to R.string.settings_layout_compact,
+                "shelf" to R.string.settings_layout_shelf
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                layouts.forEach { (id, resId) ->
+                    FilterChip(
+                        selected = settings.layoutMode == id,
+                        onClick = { AppSettings.setLayoutMode(context, id) },
+                        label = { Text(stringResource(resId)) },
+                        modifier = Modifier.testTag("settings_layout_$id")
+                    )
+                }
+            }
+
+            // 3. Language
+            SectionHeader(stringResource(R.string.settings_section_language))
+            val langs = listOf("in" to "Indonesia", "en" to "English", "ja" to "日本語", "es" to "Español")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                langs.forEach { (code, label) ->
+                    FilterChip(
+                        selected = settings.language == code,
+                        onClick = {
+                            if (settings.language != code) {
+                                LocaleHelper.setLocale(context, code)
+                                AppSettings.refresh(context)
+                                (context as? Activity)?.recreate()
+                            }
+                        },
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("settings_lang_$code")
+                    )
+                }
+            }
+
+            // 4. Default Subtitle & Playback Behaviors
+            SectionHeader(stringResource(R.string.settings_section_behavior))
+            val subLangs = listOf("id" to "Indonesia (Smart)", "en" to "English", "ja" to "日本語", "off" to "Off")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                subLangs.forEach { (code, label) ->
+                    FilterChip(
+                        selected = settings.defaultSubLang == code,
+                        onClick = { AppSettings.setDefaultSubLang(context, code) },
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("settings_sub_lang_$code")
+                    )
+                }
+            }
+
+            SettingSwitchRow(
+                title = stringResource(R.string.settings_auto_skip),
+                checked = settings.autoSkip,
+                tag = "settings_switch_auto_skip",
+                onCheckedChange = { AppSettings.setAutoSkipEnabled(context, it) }
+            )
+            SettingSwitchRow(
+                title = stringResource(R.string.settings_auto_next),
+                checked = settings.autoNext,
+                tag = "settings_switch_auto_next",
+                onCheckedChange = { AppSettings.setAutoNextEnabled(context, it) }
+            )
+            SettingSwitchRow(
+                title = stringResource(R.string.settings_safe_mode),
+                checked = settings.safeMode,
+                tag = "settings_switch_safe_mode",
+                onCheckedChange = { AppSettings.setSafeModeEnabled(context, it) }
+            )
+            SettingSwitchRow(
+                title = stringResource(R.string.settings_haptic_label),
+                checked = settings.hapticEnabled,
+                tag = "settings_switch_haptic",
+                onCheckedChange = { AppSettings.setHapticEnabled(context, it) }
+            )
+
+            // 5. Subtitle Appearance Preview
+            SectionHeader(stringResource(R.string.settings_section_sub_style))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF0A0D18))
+                    .padding(16.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Contoh Tampilan Subtitle Anidesu (アニです)",
+                    color = Color(android.graphics.Color.parseColor(settings.subTextColorHex)),
+                    fontSize = androidx.compose.ui.unit.TextUnit(settings.subTextSizeSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                    fontWeight = if (settings.subBold) FontWeight.Bold else FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.Black.copy(alpha = settings.subBgAlpha / 255f))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+            Text("Ukuran Teks: ${settings.subTextSizeSp.toInt()}sp", style = MaterialTheme.typography.bodyMedium)
+            Slider(
+                value = settings.subTextSizeSp,
+                onValueChange = { AppSettings.updateSubtitleStyle(context, sizeSp = it) },
+                valueRange = 12f..32f,
+                modifier = Modifier.testTag("settings_sub_size_slider")
+            )
+            Text("Opasitas Latar: ${(settings.subBgAlpha * 100 / 230)}%", style = MaterialTheme.typography.bodyMedium)
+            Slider(
+                value = settings.subBgAlpha.toFloat(),
+                onValueChange = { AppSettings.updateSubtitleStyle(context, bgAlpha = it.toInt()) },
+                valueRange = 0f..230f,
+                modifier = Modifier.testTag("settings_sub_bg_slider")
+            )
+            val subColors = listOf("#FFFFFF" to "Putih", "#FDE047" to "Kuning", "#38BDF8" to "Biru", "#34D399" to "Hijau")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                subColors.forEach { (hex, name) ->
+                    FilterChip(
+                        selected = settings.subTextColorHex.equals(hex, true),
+                        onClick = { AppSettings.updateSubtitleStyle(context, colorHex = hex) },
+                        label = { Text(name) },
+                        modifier = Modifier.testTag("settings_sub_color_$name")
+                    )
+                }
+            }
+
+            // 6. BYOK AI Subtitle Translation (User's own optional key)
+            HorizontalDivider()
+            SectionHeader("AI Fansub Subtitle (BYOK Opsional)")
+            val detectedProvider = AiSubtitleService.Provider.detect(byokKey)
+            Text(
+                text = "Provider terdeteksi: ${detectedProvider.displayName}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            OutlinedTextField(
+                value = byokKey,
+                onValueChange = { byokKey = it },
+                label = { Text("API Key (${detectedProvider.placeholder})") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_byok_key_input")
+            )
+            OutlinedTextField(
+                value = byokModel,
+                onValueChange = { byokModel = it },
+                label = { Text("Model ID (Opsional, default: ${AiSubtitleService.getDefaultModel(detectedProvider)})") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_byok_model_input")
+            )
+            OutlinedTextField(
+                value = byokPrompt,
+                onValueChange = { byokPrompt = it },
+                label = { Text("Custom Prompt Tambahan (Opsional)") },
+                maxLines = 3,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_byok_prompt_input")
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = {
+                        AiSubtitleService.saveKey(context, byokKey)
+                        AiSubtitleService.saveModel(context, byokModel)
+                        AiSubtitleService.saveCustomPrompt(context, byokPrompt)
+                        onToast("Konfigurasi AI disimpan aman ke SecureStore")
+                    },
+                    modifier = Modifier.testTag("settings_byok_save_button")
+                ) {
+                    Icon(Icons.Filled.Key, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Simpan Kunci")
+                }
+                OutlinedButton(
+                    onClick = {
+                        byokKey = ""
+                        byokModel = ""
+                        byokPrompt = ""
+                        AiSubtitleService.clearKey(context)
+                        AiSubtitleService.saveModel(context, "")
+                        AiSubtitleService.saveCustomPrompt(context, "")
+                        onToast("Kunci AI dihapus")
+                    },
+                    modifier = Modifier.testTag("settings_byok_clear_button")
+                ) {
+                    Text("Hapus")
+                }
+            }
+
+            // 7. Downloads, Storage & Cache
+            HorizontalDivider()
+            SectionHeader(stringResource(R.string.downloads_title))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = {
+                        onDismiss()
+                        onOpenDownloads()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("settings_open_downloads_button")
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.downloads_title))
+                }
+                OutlinedButton(
+                    onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            HttpClientProvider.clearDiskCache()
+                            FeedCache.clearMemory()
+                            ShisenRepository.getInstance(context).clearCacheTable()
+                            val size = DownloadStorageHelper.formatBytes(HttpClientProvider.getDiskCacheSizeBytes())
+                            withContext(Dispatchers.Main) {
+                                cacheSizeText = size
+                                onToast("Cache dibersihkan")
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("settings_clear_cache_button")
+                ) {
+                    Icon(Icons.Filled.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Cache ($cacheSizeText)")
+                }
+            }
+
+            if (hasSd) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Filled.SdStorage, contentDescription = null)
+                    Text("Penyimpanan Unduhan:", style = MaterialTheme.typography.bodyMedium)
+                    FilterChip(
+                        selected = settings.storageType == "internal",
+                        onClick = {
+                            if (!isMigrating && settings.storageType != "internal") {
+                                isMigrating = true
+                                scope.launch(Dispatchers.IO) {
+                                    val dm = EpisodeDownloadManager.getInstance(context)
+                                    dm.releaseForMigration()
+                                    val ok = DownloadStorageHelper.migrateStorage(context, "internal", object : DownloadStorageHelper.MigrationListener {
+                                        override fun onProgress(copiedBytes: Long, totalBytes: Long) {
+                                            migrateCopied = copiedBytes
+                                            migrateTotal = totalBytes
+                                        }
+                                    })
+                                    dm.reinitAfterMigration(if (ok) "internal" else settings.storageType)
+                                    withContext(Dispatchers.Main) {
+                                        isMigrating = false
+                                        onToast(if (ok) "Dipindahkan ke Internal" else "Ruang internal tidak cukup")
+                                    }
+                                }
+                            }
+                        },
+                        label = { Text("Internal") },
+                        modifier = Modifier.testTag("settings_storage_internal")
+                    )
+                    FilterChip(
+                        selected = settings.storageType == "sd",
+                        onClick = {
+                            if (!isMigrating && settings.storageType != "sd") {
+                                isMigrating = true
+                                scope.launch(Dispatchers.IO) {
+                                    val dm = EpisodeDownloadManager.getInstance(context)
+                                    dm.releaseForMigration()
+                                    val ok = DownloadStorageHelper.migrateStorage(context, "sd", object : DownloadStorageHelper.MigrationListener {
+                                        override fun onProgress(copiedBytes: Long, totalBytes: Long) {
+                                            migrateCopied = copiedBytes
+                                            migrateTotal = totalBytes
+                                        }
+                                    })
+                                    dm.reinitAfterMigration(if (ok) "sd" else settings.storageType)
+                                    withContext(Dispatchers.Main) {
+                                        isMigrating = false
+                                        onToast(if (ok) "Dipindahkan ke SD Card" else "Ruang SD Card tidak cukup")
+                                    }
+                                }
+                            }
+                        },
+                        label = { Text("SD Card") },
+                        modifier = Modifier.testTag("settings_storage_sd")
+                    )
+                }
+                if (isMigrating && migrateTotal > 0L) {
+                    LinearProgressIndicator(
+                        progress = { (migrateCopied.toFloat() / migrateTotal.toFloat()).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+
+            // 8. Updates & Support
+            HorizontalDivider()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onCheckUpdate()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("settings_check_update_button")
+                ) {
+                    Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("v${DeviceUtils.getAppVersionName(context)}")
+                }
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://trakteer.id/asfaraguest"))
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("settings_trakteer_button")
+                ) {
+                    Icon(Icons.Filled.Coffee, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Trakteer")
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Bold
+    )
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    checked: Boolean,
+    tag: String,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f)
+        )
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.testTag(tag)
+        )
+    }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Anidesu",
+  "description": "Anidesu anime streaming and tracking Android app with multi-source playback, AniList catalog, offline downloads, and smart bilingual subtitle tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

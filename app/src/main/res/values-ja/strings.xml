@@ -1,0 +1,614 @@
+<resources>
+    <!-- App Branding -->
+    <string name="app_name">Anidesu</string>
+    <string name="app_logo_kanji">アニです</string>
+
+    <!-- Navigation Badges -->
+    <string name="badge_this_season">今期アニメ</string>
+    <string name="badge_airing">放送中</string>
+    <string name="badge_schedule">週間番組表</string>
+    <string name="badge_history">視聴履歴</string>
+    <string name="badge_favorites">お気に入り</string>
+    <string name="badge_catalog">作品目録</string>
+    <string name="season_spring">春</string>
+    <string name="season_summer">夏</string>
+    <string name="season_fall">秋</string>
+    <string name="season_winter">冬</string>
+    <string name="status_airing">放送中</string>
+    <string name="status_finished">完結</string>
+    <string name="badge_genre">ジャンル</string>
+    <string name="badge_search">検索結果</string>
+
+    <!-- Floating Navigation Menu -->
+    <string name="menu_search">検索</string>
+    <string name="menu_this_season">今期</string>
+    <string name="menu_airing">放送中</string>
+    <string name="menu_schedule">番組表</string>
+    <string name="menu_history">履歴</string>
+    <string name="menu_favorites">お気に入り</string>
+    <string name="menu_catalog">目録</string>
+    <string name="menu_genre">ジャンル</string>
+    <string name="menu_settings">設定</string>
+
+    <!-- Search -->
+    <string name="search_capsule">アニメを検索...</string>
+    <string name="search_hint">アニメのタイトルを検索...</string>
+
+    <!-- Airing Lanes -->
+    <string name="lane_all">全枠 (3コース)</string>
+    <string name="lane_cur">今期枠</string>
+    <string name="lane_prev">前期枠</string>
+    <string name="lane_long">長期枠</string>
+
+    <!-- Days of Week -->
+    <string name="day_mon">月曜日</string>
+    <string name="day_tue">火曜日</string>
+    <string name="day_wed">水曜日</string>
+    <string name="day_thu">木曜日</string>
+    <string name="day_fri">金曜日</string>
+    <string name="day_sat">土曜日</string>
+    <string name="day_sun">日曜日</string>
+    <string name="day_today_suffix"> (本日)</string>
+
+    <!-- Pagination -->
+    <string name="page_prev">‹ 前へ</string>
+    <string name="page_next">次へ ›</string>
+    <string name="page_indicator_format">第 %d 頁</string>
+
+    <!-- Hero Card Actions & Badges -->
+    <string name="hero_trending_today">本日のトレンド</string>
+    <string name="hero_play_now">今すぐ再生</string>
+    <string name="hero_info_detail">詳細情報</string>
+
+    <!-- Anime Card Badges & Counters -->
+    <string name="badge_not_yet_aired">未放送</string>
+    <string name="badge_ongoing">放送中</string>
+    <string name="badge_finished">完結</string>
+    <string name="badge_long_running">長期連載</string>
+    <string name="card_last_played">前回再生: 第%d話</string>
+    <string name="card_episodes_format">全%d話</string>
+    <string name="card_episodes_finished_format">全%d話 (完結)</string>
+
+    <!-- Contextual Bar Actions & Labels -->
+    <string name="action_clear_all">全消去</string>
+    <string name="action_reset">初期化</string>
+    <string name="action_filter">絞り込み...</string>
+    <string name="action_select_genre">ジャンル選択...</string>
+    <string name="sort_popular">人気順</string>
+    <string name="sort_score">高評価</string>
+    <string name="sort_recent">新着順</string>
+    <string name="sort_trending">急上昇</string>
+    <string name="sort_alpha">五十音</string>
+    <string name="sort_favorites">お気に入り</string>
+    <string name="label_history_title">視聴履歴 (%d 作品)</string>
+    <string name="label_favorites_title">お気に入り (%d 作品)</string>
+    <string name="label_empty_history_title">視聴履歴がありません</string>
+    <string name="label_empty_history_desc">再生したアニメが自動的にここに保存されます。</string>
+    <string name="label_empty_favorites_title">お気に入りがありません</string>
+    <string name="label_empty_favorites_desc">作品詳細ページの星アイコンをタップして保存できます。</string>
+    <string name="label_search_results_title">検索結果: \"%1$s\"%2$s</string>
+    <string name="label_genre_title">ジャンル: %s</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_header_info">アニメ詳細</string>
+    <string name="detail_synopsis_title">あらすじ</string>
+    <string name="detail_related_seasons_title">関連シリーズ</string>
+    <string name="detail_related_movies_title">劇場版・映画</string>
+    <string name="detail_episodes_title">エピソード一覧</string>
+    <string name="detail_play_ep1">▶ 第1話 再生</string>
+    <string name="detail_resume_format">▶ 第%d話 再生</string>
+    <string name="detail_favorite">+ お気に入り</string>
+    <string name="detail_saved">★ 保存済み</string>
+    <string name="detail_not_aired">未放送</string>
+    <string name="detail_aired_format">%d話放送済み</string>
+    <string name="detail_total_format">(全%d話)</string>
+    <string name="detail_planned_format">(予定 %d話)</string>
+    <string name="detail_episode_word">話</string>
+    <string name="detail_not_available">準備中</string>
+    <string name="detail_read_more">続きを読む ▼</string>
+    <string name="detail_hide">閉じる ▲</string>
+
+    <!-- Player Screen -->
+    <string name="player_skip_op">OP スキップ</string>
+    <string name="player_skip_ed">ED スキップ</string>
+    <string name="player_unlock">ロック解除</string>
+    <string name="player_episodes_title">エピソード一覧</string>
+    <string name="player_quality">画質</string>
+    <string name="player_speed">速度</string>
+    <string name="player_server">サーバー</string>
+    <string name="player_portrait">縦画面</string>
+
+    <string name="action_clear_key">キー削除</string>
+    <string name="action_save_ai">AI設定を保存</string>
+    <string name="action_reset_prompt">初期化</string>
+
+    <!-- Settings Dialog -->
+    <string name="settings_title">設定</string>
+    <string name="settings_subtitle">テーマ、言語、セーフモード、触覚、AI設定</string>
+    <string name="settings_section_theme">テーマ設定</string>
+    <string name="settings_group_appearance">表示・言語</string>
+    <string name="settings_group_playback_sub">再生・字幕</string>
+    <string name="settings_group_storage">ダウンロード・保存先</string>
+    <string name="settings_group_safety_app">セーフモード・アプリ</string>
+    <string name="settings_ai_toggle_desc">個人用 AI 翻訳設定 (BYOK)</string>
+    <string name="settings_system_info_toggle">ℹ️ 端末・システム情報</string>
+    <string name="settings_theme_option_title">表示テーマ</string>
+    <string name="settings_theme_option_desc">アニメインターフェースのテーマ色を選択</string>
+    <string name="settings_theme_picker_title">テーマを選択</string>
+    <string name="settings_layout_option_title">UIレイアウト</string>
+    <string name="settings_layout_option_desc">モバイル版のフィード配置とナビゲーションを選択</string>
+    <string name="settings_layout_picker_title">UIレイアウトを選択</string>
+    <string name="settings_layout_original_title">オリジナル Shisen</string>
+    <string name="settings_layout_original_desc">ヒーロースポットライト、標準2列グリッド、フローティングFABメニュー</string>
+    <string name="settings_layout_editorial_title">エディトリアル詳細</string>
+    <string name="settings_layout_editorial_desc">フルタイトル・あらすじ付きワイドカードと下部ナビドック</string>
+    <string name="settings_layout_compact_title">コンパクトギャラリー</string>
+    <string name="settings_layout_compact_desc">高密度3列ポスター表示と下部ナビドック</string>
+    <string name="settings_layout_shelf_title">スイムレーン</string>
+    <string name="settings_layout_shelf_desc">横スクロールのストリーミング棚表示と下部ナビドック</string>
+    <string name="nav_bottom_season">今期</string>
+    <string name="nav_bottom_schedule">曜日</string>
+    <string name="nav_bottom_catalog">作品一覧</string>
+    <string name="nav_bottom_favorites">お気に入り</string>
+    <string name="nav_bottom_more">その他</string>
+    <string name="swimlane_highlights">今期の注目作</string>
+    <string name="swimlane_top_rated">高評価作品</string>
+    <string name="swimlane_airing_soon">まもなく配信</string>
+    <string name="swimlane_more_season">その他の今期アニメ</string>
+    <string name="settings_section_lang">言語設定</string>
+    <string name="settings_lang_in">🇮🇩 インドネシア語</string>
+    <string name="settings_lang_en">🇬🇧 英語</string>
+    <string name="settings_lang_ja">🇯🇵 日本語</string>
+    <string name="settings_lang_es">🇪🇸 Español</string>
+    <string name="settings_section_subtitle">字幕</string>
+    <string name="settings_default_sub_lang_title">既定の字幕言語</string>
+    <string name="settings_default_sub_lang_desc">動画再生開始時に自動で読み込む字幕言語</string>
+    <string name="settings_default_sub_picker_title">既定の字幕を選択</string>
+    <string name="settings_sub_lang_id">🇮🇩 インドネシア語 (Smart Merge)</string>
+    <string name="settings_sub_lang_en">🇬🇧 英語 (Original)</string>
+    <string name="settings_sub_lang_off">⛔ オフ (無効)</string>
+    <string name="settings_section_safety">安心機能・触覚振動</string>
+    <string name="settings_safemode_title">🛡️ Shisen セーフモード</string>
+    <string name="settings_safemode_desc">成人向け・過激コンテンツをカタログや検索から除外します。(Hentaiは常に完全遮断)。</string>
+    <string name="settings_haptic_title">📳 触覚振動</string>
+    <string name="settings_haptic_desc">メニュー操作、ページ移動、シーク時の微細な振動フィードバック。</string>
+    <string name="settings_section_ai">AI 字幕 (BYOK)</string>
+    <string name="settings_section_system">システム情報</string>
+    <string name="settings_check_update">🔄 最新版を確認</string>
+    <string name="settings_clear_cache">🗑️ アプリのキャッシュを削除</string>
+    <string name="settings_support_trakteer">☕ Trakteerで開発者を支援</string>
+    <string name="settings_support_trakteer_desc">開発者にコーヒーをご馳走し、サーバー運用を支援</string>
+    <string name="settings_cache_cleared">キャッシュを削除しました</string>
+    <string name="settings_app_version">Shisen (視線)</string>
+    <string name="settings_close">閉じる</string>
+
+    <!-- Settings Dialog: テーマカード -->
+    <string name="settings_theme_neon_blue_title">ネオンブルー (標準 SAO)</string>
+    <string name="settings_theme_neon_blue_desc">ダークスチール SAO · エレクトリックブルー</string>
+    <string name="settings_theme_classic_title">Shisen クラシック (初期ビルド)</string>
+    <string name="settings_theme_classic_desc">ノルディックフロスト · 黄昏の空 · 角丸カード</string>
+    <string name="settings_theme_shinkai_title">トワイライト新海 (君の名は)</string>
+    <string name="settings_theme_shinkai_desc">満天の星空 · 氷河シアン · アイリス紫</string>
+    <string name="settings_theme_sakura_title">サクラ・ブロッサム (氷菓)</string>
+    <string name="settings_theme_sakura_desc">真夜中のプラム · 桜ピンク · 花びら色</string>
+    <string name="settings_theme_cyber_title">サイバー・ネオ東京 (攻殻機動隊)</string>
+    <string name="settings_theme_cyber_desc">漆黒の虚無 · エレクトリックシアン · サイバーパープル</string>
+    <string name="settings_theme_ghibli_title">ジブリの森 (もののけ姫)</string>
+    <string name="settings_theme_ghibli_desc">深緑のティール · エメラルドミント · スターゴールド</string>
+    <string name="settings_theme_aincrad_title">アインクラッド (SAO S1)</string>
+    <string name="settings_theme_aincrad_desc">ダークスチール · ゴールデンアンバー · カーディナルUI</string>
+    <string name="settings_theme_tensura_title">転スラ (リムル・スライム)</string>
+    <string name="settings_theme_tensura_desc">蒼氷グラス · 星夜の城 · スライムマスコット</string>
+    <string name="settings_theme_liquid_glass_title">リキッドグラス (Liquid Glass)</string>
+    <string name="settings_theme_liquid_glass_desc">透明クリスタル · スペキュラ反射 · ブラーメニュー</string>
+
+    <!-- Settings Dialog: AI字幕設定 -->
+    <string name="settings_ai_key_label">APIキー / エンドポイントURL</string>
+    <string name="settings_ai_key_hint">AIzaSy... / gsk_... / nvapi-... / sk-or-... / sk-...</string>
+    <string name="settings_ai_model_label">モデル選択</string>
+    <string name="settings_ai_model_desc">推奨モデルを選ぶか、カスタムモデル名を入力してください:</string>
+    <string name="settings_ai_model_hint">モデル名 (例: gemini-3.1-flash-lite)</string>
+    <string name="settings_ai_prompt_label">追加カスタムプロンプト（任意）</string>
+    <string name="settings_ai_prompt_hint">例：RPGスキル名をそのまま残し、親しみやすい口調で翻訳…</string>
+    <string name="settings_ai_badge_none">Gemini / Groq / NVIDIA NIM / OpenRouter / OpenAI</string>
+    <string name="settings_ai_badge_active">有効: %s</string>
+    <string name="settings_ai_badge_detected">検出: %s</string>
+
+    <!-- Settings Dialog: システム情報・フィードバック -->
+    <string name="settings_system_info">⚡ TLS ClientHello Desync DPI-Bypass: 有効\n🛡️ 多層 DoH DNS: Cloudflare + Google\n📦 スタンドアロン Media3 ランタイム (埋め込みサーバーなし)</string>
+    <string name="settings_toast_safe_mode_on">セーフモード ON (過激コンテンツを除外)</string>
+    <string name="settings_toast_safe_mode_off">セーフモード OFF</string>
+    <string name="settings_toast_haptic_on">触覚フィードバック ON</string>
+    <string name="settings_toast_haptic_off">触覚フィードバック OFF</string>
+    <string name="settings_toast_prompt_reset">追加プロンプトをクリアしました（標準プロンプト適用中）</string>
+    <string name="settings_toast_key_required">APIキーを入力してください</string>
+    <string name="settings_toast_ai_saved">AI設定を保存しました (%s)</string>
+    <string name="settings_toast_ai_cleared">APIキーとモデルを削除しました</string>
+
+    <!-- Added UI labels -->
+    <string name="episode_now_playing">再生中</string>
+    <string name="episode_watched">視聴済み</string>
+    <string name="history_start">再生</string>
+    <string name="detail_synopsis_empty">この作品のあらすじはまだありません。</string>
+    <string name="player_fast_forward">2倍速 >></string>
+    <string name="player_rewind">&lt;&lt; 巻き戻し</string>
+    <string name="player_zoom">ズーム</string>
+    <string name="player_fill">フィット</string>
+    <string name="player_fit">全体表示</string>
+    <string name="player_sub_off">字幕: OFF</string>
+    <string name="player_sub_off_short">字幕: OFF</string>
+    <string name="player_provider">プロバイダー: Gemini / Groq / NVIDIA NIM / OpenRouter / OpenAI</string>
+    <string name="player_minimize">最小化</string>
+    <string name="player_fullscreen">全画面</string>
+    <string name="player_server_label">サーバー</string>
+    <string name="main_genre_select">ジャンルを選択...</string>
+
+    <!-- Genre Selector Dialog -->
+    <string name="genre_dialog_title">ジャンルを選択</string>
+    <string name="genre_dialog_hint">ジャンルを検索 (例: Action, Romance, Isekai)...</string>
+    <string name="dialog_close">閉じる</string>
+    <string name="filter_reset">フィルターを解除</string>
+
+    <!-- Catalog Cross-Filter Dialog -->
+    <string name="filter_dialog_title">カタログをフィルター</string>
+    <string name="filter_dialog_subtitle">クロスフィルター: 並び順・年・シーズン・月・タイプ・ステータス</string>
+    <string name="filter_section_sort">並び順</string>
+    <string name="sort_latest">新着順</string>
+    <string name="sort_fav">お気に入り</string>
+    <string name="filter_section_year">放送年</string>
+    <string name="filter_year_all">全ての年</string>
+    <string name="filter_section_season">シーズン</string>
+    <string name="filter_season_all">全てのシーズン</string>
+    <string name="season_spring_full">春 (Spring)</string>
+    <string name="season_summer_full">夏 (Summer)</string>
+    <string name="season_fall_full">秋 (Fall)</string>
+    <string name="season_winter_full">冬 (Winter)</string>
+    <string name="filter_section_month">放送月</string>
+    <string name="filter_month_all">全ての月</string>
+    <string name="month_1">1月 (1)</string>
+    <string name="month_2">2月 (2)</string>
+    <string name="month_3">3月 (3)</string>
+    <string name="month_4">4月 (4)</string>
+    <string name="month_5">5月 (5)</string>
+    <string name="month_6">6月 (6)</string>
+    <string name="month_7">7月 (7)</string>
+    <string name="month_8">8月 (8)</string>
+    <string name="month_9">9月 (9)</string>
+    <string name="month_10">10月 (10)</string>
+    <string name="month_11">11月 (11)</string>
+    <string name="month_12">12月 (12)</string>
+    <string name="filter_section_type">フォーマット / タイプ</string>
+    <string name="filter_type_all">全ての形式</string>
+    <string name="filter_type_tv">TVシリーズ</string>
+    <string name="filter_type_movie">映画</string>
+    <string name="filter_type_special">スペシャル</string>
+    <string name="filter_section_status">放送ステータス</string>
+    <string name="filter_status_all">全ての状態</string>
+    <string name="filter_status_airing">放送中</string>
+    <string name="filter_status_completed">放送終了</string>
+    <string name="filter_apply">適用</string>
+<!-- Dialog General -->
+    <string name="dialog_cancel">キャンセル</string>
+    <string name="dialog_done">完了</string>
+    <string name="dialog_load">読み込む</string>
+    <string name="action_see_all">すべて見る ›</string>
+
+    <!-- Empty States -->
+    <string name="empty_state_title">作品が見つかりません</string>
+    <string name="empty_state_desc">下にスワイプして再読み込み</string>
+
+    <!-- History Confirmation & Errors -->
+    <string name="dialog_clear_history_title">視聴履歴を削除</string>
+    <string name="dialog_clear_history_msg">すべての視聴履歴を削除してもよろしいですか？</string>
+    <string name="toast_history_cleared">視聴履歴が正常に削除されました</string>
+    <string name="toast_last_page">最後のページ</string>
+    <string name="error_load_season">今期アニメの読み込みに失敗しました: %s</string>
+    <string name="error_load_airing">放送中アニメの読み込みに失敗しました</string>
+    <string name="error_load_schedule">アニメスケジュールの読み込みに失敗しました</string>
+    <string name="error_load_catalog">アニメ目録の読み込みに失敗しました</string>
+    <string name="error_load_genre">ジャンル %s の読み込みに失敗しました</string>
+
+    <!-- Detail Screen -->
+    <string name="detail_loading_synopsis">あらすじを読み込み中...</string>
+    <string name="detail_loading_episodes">エピソード一覧を読み込み中...</string>
+    <string name="detail_series_count_format">%d シリーズ</string>
+    <string name="detail_movies_count_format">%d 映画</string>
+
+    <!-- Player Screen & Dialogs -->
+    <string name="player_preparing_stream">配信を準備中...</string>
+    <string name="player_buffering_stream">バッファリング中...</string>
+    <string name="player_loading_video">動画を読み込み中...</string>
+    <string name="player_subtitle_auto">字幕: 自動 (日本語)</string>
+    <string name="player_now_playing_default">第1話を再生中</string>
+    <string name="player_order_asc">順序: 1 - N</string>
+    <string name="player_order_desc">順序: N - 1</string>
+    <string name="player_dialog_quality_title">画質を選択</string>
+    <string name="player_dialog_server_title">サーバーを選択</string>
+    <string name="player_dialog_speed_title">再生速度</string>
+    <string name="player_dialog_sub_title">字幕と翻訳の設定</string>
+    <string name="player_dialog_fansub_title">ファンサブ字幕を選択</string>
+    <string name="player_dialog_custom_sub_title">字幕URLを入力</string>
+    <string name="player_dialog_sub_style_title">字幕の表示設定</string>
+    <string name="player_dialog_sub_pos_title">字幕の位置を選択</string>
+    <string name="player_dialog_sub_bg_title">字幕の背景を選択</string>
+    <string name="player_dialog_sub_size_title">字幕の文字サイズを選択</string>
+    <string name="player_dialog_sub_offset_title">字幕タイミング同期 (オフセット)</string>
+    <string name="player_dialog_main_title">プレーヤー設定</string>
+
+    <!-- Player Toasts -->
+    <string name="player_toast_no_episodes">エピソードデータが見つかりません</string>
+    <string name="player_toast_stream_failed">ストリームの再生に失敗しました: %s</string>
+    <string name="player_toast_offline_failed">オフライン動画の再生に失敗しました: %s</string>
+    <string name="player_toast_pip_failed">PiPモードに入れません: %s</string>
+    <string name="player_toast_auto_op">⚡ オープニングを自動スキップ</string>
+    <string name="player_toast_auto_ed">⚡ エンディングを自動スキップ</string>
+    <string name="player_toast_resumed">%sから再生を再開</string>
+    <string name="player_dialog_resume_title">再生を再開しますか？</string>
+    <string name="player_dialog_resume_message">エピソード %1$d は前回 %2$s まで再生されました。ここから再開しますか、それとも最初から再生しますか？</string>
+    <string name="player_dialog_resume_action_resume">再開 (%s)</string>
+    <string name="player_dialog_resume_action_restart">最初から再生</string>
+    <string name="secure_store_failed">このデバイスではAPIキーを安全に保存できません（Android Keystoreを利用できません）。</string>
+    <string name="player_toast_notification_disabled">通知権限が拒否されました。通知バーのメディアコントロールは無効です。</string>
+    <string name="player_toast_next_ep">次のエピソードを再生中...</string>
+    <string name="player_toast_prev_ep">前のエピソードを再生中...</string>
+    <string name="player_toast_screen_locked">🔒 画面ロック中</string>
+    <string name="player_toast_screen_unlocked">🔓 画面ロック解除</string>
+    <string name="player_toast_lock_fullscreen_only">画面ロックは全画面横向き表示時のみ利用可能です</string>
+    <string name="player_toast_lock_hint">画面がロックされています。「ロック解除」をタップしてください。</string>
+    <string name="player_toast_auto_skip">自動スキップ %s</string>
+    <string name="label_enabled">有効</string>
+    <string name="label_disabled">無効</string>
+    <string name="player_toast_server_switching">%s に切り替え中...</string>
+    <string name="player_toast_quality_changed">画質を %s に変更しました</string>
+    <string name="player_toast_retranslating">最初から字幕を再翻訳しています...</string>
+    <string name="player_toast_searching_subs">AnimeToshoとOpenSubtitlesで字幕を検索中...</string>
+    <string name="player_toast_subs_not_found">このエピソードのファンサブ字幕は見つかりませんでした</string>
+    <string name="player_toast_downloading_sub">字幕 %s をダウンロード中...</string>
+    <string name="player_toast_sub_loaded">字幕を正常に読み込みました (%d 行)</string>
+    <string name="player_toast_sub_empty">字幕ファイルが空か、形式が対応していません</string>
+    <string name="player_toast_sub_style_reset">字幕表示をデフォルトに戻しました</string>
+    <string name="player_toast_offset">字幕オフセット: %s</string>
+
+    <!-- App Update & Downloader -->
+    <string name="update_dialog_title">Shisen (視線) の更新があります</string>
+    <string name="update_new_version_available">新バージョンが利用可能です</string>
+    <string name="update_release_notes_label">リリースノートと更新内容</string>
+    <string name="update_loading_notes">リリースノートを読み込み中...</string>
+    <string name="update_later">あとで</string>
+    <string name="update_now">アップデートをダウンロード</string>
+    <string name="update_browser_fallback">またはブラウザでリリースページを開く</string>
+    <string name="update_downloading_title">Shisen (視線) の更新をダウンロード中</string>
+    <string name="update_connecting">GitHubに接続中...</string>
+    <string name="update_toast_checking">更新を確認中...</string>
+    <string name="update_toast_latest">Shisen は最新バージョンです (v%s)</string>
+    <string name="update_toast_in_progress">ダウンロードが進行中です...</string>
+    <string name="update_toast_cancelled">ダウンロードがキャンセルされました</string>
+    <string name="update_toast_failed">APKのダウンロードに失敗しました: %s</string>
+    <string name="update_permission_title">アプリのインストール許可</string>
+    <string name="update_permission_desc">Shisen は署名済み公式APKから直接更新をインストールする権限が必要です。設定画面で「この提供元のアプリを許可」を有効にしてください。</string>
+    <string name="update_open_settings">設定を開く</string>
+
+    <!-- Theme Dialog -->
+    <string name="theme_dialog_title">アニメテーマと背景</string>
+    <string name="theme_dialog_desc">Shisen のキャンバス背景とカラーパレットを選択してください。</string>
+
+    <!-- AI Subtitle Dialog -->
+    <string name="ai_dialog_title">AI字幕 (BYOK)</string>
+    <string name="ai_dialog_keystore_notice">APIキーは Android Hardware Keystore (AES-256-GCM) に安全に保管され、送信または共有されることはありません。</string>
+    <string name="ai_dialog_prompt_title">追加カスタムAI指示（任意）</string>
+    <string name="ai_dialog_prompt_desc">組み込みマスタープロンプト（スキル/用語保護と自然な口調）は全モデルで常時有効です。さらに細かく調整したい場合のみ追加指示を入力してください。</string>
+    <string name="ai_dialog_save">設定を保存</string>
+    <string name="player_sub_option_ai">[AI] Instant AI インドネシア語字幕</string>
+    <string name="player_sub_toast_instant_ai_start">⚡ GTX+有効！AIがスマートシーン補正を開始しました...</string>
+    <string name="player_sub_toast_instant_ai_done">✨ Instant AI 字幕の補正が完了しました！</string>
+    <string name="player_sub_toast_instant_ai_fallback">⚠️ AI接続エラーのため、GTX+字幕を維持します</string>
+    <string name="player_sub_ai_not_configured">LLM APIキーが設定されていません。先に設定してください。</string>
+    <string name="player_sub_option_refresh_ai">[Refresh] AI字幕を再翻訳 (キャッシュ消去)</string>
+    <string name="player_sub_ai_loading">AIで翻訳中 (%d%%)...</string>
+
+    <!-- 3-Lane Section Headers (Airing) -->
+    <string name="lane_header_current_season">今期アニメ (%1$s %2$d)</string>
+    <string name="lane_tag_current_season">放送中</string>
+    <string name="lane_header_prev_season">前期アニメ (%1$s %2$d)</string>
+    <string name="lane_tag_prev_season">前期枠</string>
+    <string name="lane_header_long_running">長期連載枠</string>
+    <string name="lane_tag_long_running">定番作品</string>
+
+    <!-- Player Subtitle Options & Labels -->
+    <string name="player_badge_active">[有効]</string>
+    <string name="player_sub_option_smart_id">[ID] インドネシア語 (Smart Fansub &amp; Lexicon)</string>
+    <string name="player_sub_option_native_id">[ID] インドネシア語 (オリジナル)</string>
+    <string name="player_sub_option_native_en">[EN] 英語 (オリジナル)</string>
+    <string name="player_sub_option_ai_fmt">✨ AI字幕＆プロンプト設定 [%s]</string>
+    <string name="player_sub_option_ai_default">✨ AI字幕設定 (Gemini / Groq / NVIDIA NIM)...</string>
+    <string name="player_sub_option_refresh_gtx">[更新] 字幕を再翻訳 (キャッシュ消去)</string>
+    <string name="player_sub_option_search_online">[+] インドネシア語字幕を検索 (AnimeTosho &amp; OpenSubtitles)...</string>
+    <string name="player_sub_option_pick_local">[+] ローカル字幕ファイルを選択 (.srt / .vtt / .ass)...</string>
+    <string name="player_sub_option_custom_url">[+] カスタム字幕URLを入力...</string>
+    <string name="player_sub_option_sync_offset">[同期] 字幕時間同期 (%s)...</string>
+    <string name="player_sub_option_appearance">外観設定 (位置、背景、サイズ)...</string>
+    <string name="player_sub_option_disable">字幕をオフにする</string>
+    <string name="player_sub_status_lines">%1$s (%2$d 行)</string>
+    <string name="player_speed_normal_item">1.0x (標準)</string>
+
+    <!-- Player Quality Dialog Items -->
+    <string name="player_quality_auto_item">Auto (最適)</string>
+    <string name="player_quality_auto_active_item">Auto (現在: %dp)</string>
+    <string name="player_quality_single_item">%dp (サーバー固定画質)</string>
+    <string name="player_quality_1080_item">1080p Full HD</string>
+    <string name="player_quality_720_item">720p HD</string>
+    <string name="player_quality_480_item">480p SD</string>
+    <string name="player_quality_360_item">360p 節約</string>
+
+    <!-- Player Server Dialog Items -->
+    <string name="player_server_hianimes_se_item">HiAnimes.se (Direct MAL · 多言語字幕)</string>
+    <string name="player_server_hianime_item">HiAnime (メイン · マルチ音声・HD字幕)</string>
+    <string name="player_server_anichan_item">AniChan (高速 · Direct HLS Stream)</string>
+    <string name="player_server_otakudesu_item">Otakudesu (予備 · インドネシア語字幕付き)</string>
+    <string name="player_server_archive_item">Archive.org (日本語RAW音声 + 外部字幕)</string>
+
+    <!-- Player Unified Settings Menu -->
+    <string name="player_settings_item_sub">字幕と翻訳の選択 (%s)</string>
+    <string name="player_settings_item_style">字幕の外観設定</string>
+    <string name="player_settings_item_offset">字幕時間同期 (オフセット)</string>
+    <string name="player_settings_item_quality">動画の画質 (%s)</string>
+    <string name="player_settings_item_server">サーバー / ソースの選択 (%s)</string>
+    <string name="player_settings_item_autoskip">OP/ED自動スキップ (%s)</string>
+    <string name="player_settings_item_speed">再生速度 (%s)</string>
+    <string name="player_settings_item_aspect">画面アスペクト比 (%s)</string>
+    <string name="player_settings_item_lock">画面ロック (%s)</string>
+    <string name="player_settings_item_pip">ピクチャー・イン・ピクチャー (PiP)</string>
+    <string name="player_status_disabled">オフ</string>
+    <string name="player_status_locked">ロック中</string>
+    <string name="player_status_unlocked">解除</string>
+
+    <!-- Player Subtitle Style & Offset Options -->
+    <string name="player_sub_style_pos_fmt">字幕の位置: %s</string>
+    <string name="player_sub_style_bg_fmt">背景: %s</string>
+    <string name="player_sub_style_size_fmt">フォントサイズ: %s</string>
+    <string name="player_sub_style_offset_fmt">時間同期 (オフセット): %s</string>
+    <string name="player_sub_reset_default">デフォルトに戻す</string>
+    <string name="player_sub_pos_low">下部 (22dp) [最適]</string>
+    <string name="player_sub_pos_mid">中間 (36dp)</string>
+    <string name="player_sub_pos_high">上部 (54dp)</string>
+    <string name="player_sub_bg_transparent">透明 (ボックスなし)</string>
+    <string name="player_sub_bg_subtle">薄い (30%)</string>
+    <string name="player_sub_bg_medium">中間 (55%)</string>
+    <string name="player_sub_bg_dark">濃い (80%)</string>
+    <string name="player_sub_size_small">小 (14sp)</string>
+    <string name="player_sub_size_medium">標準 (17sp) [標準]</string>
+    <string name="player_sub_size_large">大 (21sp)</string>
+    <string name="player_sub_size_xlarge">特大 (25sp)</string>
+    <string name="player_tv_sub_size_small">小 (18sp)</string>
+    <string name="player_tv_sub_size_medium">標準 (22sp)</string>
+    <string name="player_tv_sub_size_large">大 (26sp) [TV標準]</string>
+    <string name="player_tv_sub_size_xlarge">特大 (30sp)</string>
+    <string name="player_tv_sub_size_xxlarge">超特大 (34sp) [遠距離]</string>
+    <string name="player_tv_sub_size_jumbo">ジャンボ (38sp) [大画面]</string>
+    <string name="player_tv_sub_size_max">最大 (42sp)</string>
+
+    <string name="player_sub_offset_earlier_2s">-2.0s (2秒早く)</string>
+    <string name="player_sub_offset_earlier_1s">-1.0s (1秒早く)</string>
+    <string name="player_sub_offset_earlier_05s">-0.5s (0.5秒早く)</string>
+    <string name="player_sub_offset_earlier_025s">-0.25s (0.25秒早く)</string>
+    <string name="player_sub_offset_synced">0.0s (標準 / 同期)</string>
+    <string name="player_sub_offset_later_025s">+0.25s (0.25秒遅く)</string>
+    <string name="player_sub_offset_later_05s">+0.5s (0.5秒遅く)</string>
+    <string name="player_sub_offset_later_1s">+1.0s (1秒遅く)</string>
+    <string name="player_sub_offset_later_2s">+2.0s (2秒遅く)</string>
+
+    <!-- Player Aspect Ratio Toasts -->
+    <string name="player_toast_aspect_zoom">モード: ズーム (全画面)</string>
+    <string name="player_toast_aspect_fill">モード: 画面いっぱいに拡大</string>
+    <string name="player_toast_aspect_fit">モード: フィット (オリジナル 16:9)</string>
+
+    <!-- Relation Badges & Empty States -->
+    <string name="relation_prequel">前日譚</string>
+    <string name="relation_sequel">続編</string>
+    <string name="relation_parent">本編</string>
+    <string name="relation_special">スペシャル</string>
+    <string name="relation_related">関連作品</string>
+    <string name="relation_prequel_movie">前日譚映画</string>
+    <string name="relation_sequel_movie">続編映画</string>
+    <string name="empty_no_data_title">データなし</string>
+    <string name="empty_no_data_desc">このカテゴリのコンテンツはまだありません。</string>
+    <string name="empty_blocked_title">コンテンツ制限</string>
+    <string name="empty_blocked_desc">成人向けジャンルはアプリポリシーによりブロックされています。</string>
+    <string name="empty_safemode_title">セーフモード有効</string>
+    <string name="empty_safemode_desc">成人向け検索はセーフモードで制限されています。設定で変更できます。</string>
+    <string name="error_search_failed">検索に失敗しました</string>
+
+    <!-- Airing Schedule Info -->
+    <string name="schedule_today_format">本日 %1$s</string>
+    <string name="schedule_tomorrow_format">明日 %1$s</string>
+    <string name="detail_airing_schedule_format">📅 放送予定: 第%1$d話 %2$s</string>
+    <string name="detail_airing_schedule_no_ep_format">📅 放送予定: %1$s</string>
+
+    <!-- Episode Downloads & Storage Redirection -->
+    <string name="download_channel_name">エピソードのダウンロード</string>
+    <string name="download_channel_desc">オフライン再生用アニメのダウンロード進行状況</string>
+    <string name="downloads_manager_title">ダウンロード管理</string>
+    <string name="downloads_empty">ダウンロード済みのエピソードはありません。\n詳細画面でエピソードを長押ししてダウンロードできます。</string>
+    <string name="download_action_download">オフライン保存</string>
+    <string name="download_action_pause">一時停止</string>
+    <string name="download_action_resume">再開</string>
+    <string name="download_action_delete">削除</string>
+    <string name="download_action_play">オフライン再生</string>
+    <string name="download_batch_button">保存</string>
+    <string name="download_quality_picker_title">保存画質を選択</string>
+    <string name="download_quality_single_title">第%1$d話を保存</string>
+    <string name="download_batch_title">エピソード一括保存</string>
+    <string name="download_batch_scope_label">保存範囲</string>
+    <string name="download_batch_scope_next5">次の5話 (%1$d話)</string>
+    <string name="download_batch_scope_next10">次の10話 (%1$d話)</string>
+    <string name="download_batch_scope_range">選択中タブ: %1$s (%2$d話)</string>
+    <string name="download_batch_scope_all">未保存のすべて (%1$d話)</string>
+    <string name="download_batch_scope_custom">範囲指定 (開始 – 終了)</string>
+    <string name="download_batch_from_hint">開始話</string>
+    <string name="download_batch_to_hint">終了話</string>
+    <string name="download_quality_label">動画解像度</string>
+    <string name="download_quality_auto_opt">最高画質 (自動)</string>
+    <string name="download_quality_1080_opt">1080p (フルHD)</string>
+    <string name="download_quality_720_opt">720p (HD)</string>
+    <string name="download_quality_480_opt">480p (SD・通信節約)</string>
+    <string name="download_quality_360_opt">360p (超節約)</string>
+    <string name="download_quality_fallback_note">単一解像度ソース (Archive等) では利用可能なオリジナル画質が使用されます。</string>
+    <string name="download_batch_confirm_format">保存 (%1$d話)</string>
+    <string name="download_batch_toast_started">%1$d話をキューに追加しました (%2$s)…</string>
+    <string name="download_batch_empty_notice">この範囲に保存できる新しいエピソードはありません。</string>
+    <string name="download_status_queued">待機中…</string>
+    <string name="download_status_downloading">ダウンロード中 %1$d%%</string>
+    <string name="download_status_paused">一時停止 (%1$d%%)</string>
+    <string name="download_status_completed">オフライン再生可能</string>
+    <string name="download_status_failed">ダウンロード失敗</string>
+    <string name="download_toast_started">第%1$d話のダウンロードを開始します…</string>
+    <string name="download_toast_deleted">第%1$d話のダウンロードを削除しました</string>
+    <string name="storage_title">保存先ストレージ</string>
+    <string name="storage_internal">内部ストレージ</string>
+    <string name="storage_sdcard">外部 SD カード</string>
+    <string name="storage_sdcard_unavailable">外部 SD カード (未検出)</string>
+    <string name="storage_free_format">空き: %1$s · 使用中: %2$s</string>
+    <string name="storage_migrate_title">データを移動しますか？</string>
+    <string name="storage_migrate_message">%1$s のデータがあります。%2$s へ移動しますか？</string>
+    <string name="storage_migrate_now">移動する</string>
+    <string name="storage_migrate_progress">データを移動中 (%1$d%%)…</string>
+    <string name="storage_migrate_success">保存先を %1$s に変更しました</string>
+    <string name="storage_migrate_failed">移動に失敗しました: %1$s</string>
+    <string name="settings_manage_downloads">オフラインダウンロード管理</string>
+    <string name="settings_autoskip_title">OP/ED 自動スキップ (AniSkip v2)</string>
+    <string name="settings_autoskip_desc">オープニングとエンディングを自動でスキップします</string>
+    <string name="settings_autonext_title">次の話を自動再生</string>
+    <string name="settings_autonext_desc">再生終了後に次のエピソードを自動で再生します</string>
+    <string name="player_qs_auto_next">次の話を自動再生</string>
+    <string name="player_toast_auto_next">次の話を自動再生 %s</string>
+    <string name="settings_sub_style_title">字幕の表示スタイル</string>
+    <string name="player_quick_settings_title">再生コントロール</string>
+    <string name="player_qs_sub_track">字幕と翻訳</string>
+    <string name="player_qs_sub_offset">字幕タイミング調整</string>
+    <string name="player_qs_quality">画質設定</string>
+    <string name="player_qs_server">配信サーバー</string>
+    <string name="player_qs_speed">再生速度</string>
+    <string name="player_qs_aspect">画面比率</string>
+    <string name="player_qs_episodes">エピソード選択</string>
+    <string name="player_qs_pip">ピクチャー・イン・ピクチャー</string>
+    <string name="surprise_card_title">サプライズカード</string>
+    <string name="surprise_card_shuffling">カードをシャッフル中...</string>
+    <string name="surprise_card_draw_again">もう一回</string>
+    <string name="surprise_card_detail">詳細</string>
+    <string name="surprise_card_watch">視聴する</string>
+    <string name="surprise_card_empty">抽選できるアニメがありません</string>
+    <string name="player_sync_auto_title">音声自動同期 (VAD)</string>
+    <string name="player_sync_rescan">再スキャン</string>
+    <string name="player_sync_reset">リセット</string>
+    <string name="player_sync_fps_label">再生速度 / FPS</string>
+    <string name="player_sync_fps_normal">標準 1.0x</string>
+    <string name="player_sync_fps_25_to_23">25→23.976fps (-4.1%)</string>
+    <string name="player_sync_fps_23_to_25">23.976→25fps (+4.3%)</string>
+    <string name="player_sync_status_locked">自動同期有効 · 固定 (r=%1$.2f)</string>
+    <string name="player_sync_status_listening">自動同期有効 · 会話を解析中…</string>
+    <string name="player_sync_status_manual">手動モード (この話では自動同期を一時停止)</string>
+    <string name="player_sync_status_off">自動同期オフ</string>
+    <string name="player_sync_toast_applied">自動同期: %1$s</string>
+    <string name="player_sync_toast_rescan_waiting">音声ダイアログを収集中 (%1$ds)…</string>
+    <string name="player_sync_toast_rescan_no_match">一致する会話がまだ不足しています (r=%1$.2f)</string>
+</resources>
