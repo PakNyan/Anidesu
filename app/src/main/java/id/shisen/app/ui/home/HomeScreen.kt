@@ -3,6 +3,7 @@ package id.shisen.app.ui.home
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,9 +50,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import id.shisen.app.util.ImageAmbientExtractor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -94,6 +98,24 @@ fun HomeScreen(
         else -> 2
     }
 
+    var ambientHeaderColor by remember { mutableStateOf<Color?>(null) }
+    val targetAmbient = if (uiState.selectedTab == HomeTab.BERANDA) ambientHeaderColor else null
+    val animatedAmbient by androidx.compose.animation.animateColorAsState(
+        targetValue = targetAmbient ?: MaterialTheme.colorScheme.background,
+        animationSpec = androidx.compose.animation.core.tween(320),
+        label = "ambientHeader"
+    )
+    val activeAmbientColor = if (targetAmbient != null) animatedAmbient else null
+    val scope = rememberCoroutineScope()
+    val berandaListState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val isBerandaScrolled by remember {
+        androidx.compose.runtime.derivedStateOf {
+            berandaListState.firstVisibleItemIndex > 0 || berandaListState.firstVisibleItemScrollOffset > 90
+        }
+    }
+    val hasHeroItems = uiState.recommendedAnime.isNotEmpty() || uiState.homeSections["trending"].orEmpty().isNotEmpty()
+    val bottomSpace = if (widthSizeClass == WindowWidthSizeClass.Compact) 96.dp else 20.dp
+
     Row(modifier = Modifier.fillMaxSize()) {
         if (widthSizeClass != WindowWidthSizeClass.Compact) {
             ShisenNavigationRail(
@@ -103,71 +125,98 @@ fun HomeScreen(
         }
 
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-            Column(modifier = Modifier.fillMaxSize()) {
+            if (uiState.selectedTab == HomeTab.BERANDA) {
+                BerandaContent(
+                    uiState = uiState,
+                    layoutMode = settings.layoutMode,
+                    gridColumns = gridColumns,
+                    history = history,
+                    bottomSpacer = bottomSpace,
+                    listState = berandaListState,
+                    ambientColor = activeAmbientColor,
+                    onAnimeClick = onAnimeClick,
+                    onWatchNow = onWatchNow,
+                    onSeeCatalog = { viewModel.selectTab(HomeTab.KATALOG) },
+                    onRefresh = { viewModel.loadHomeData(forceRefresh = true) },
+                    onActiveAnimeChanged = { anime ->
+                        scope.launch {
+                            ImageAmbientExtractor.extractAmbientColor(context, anime.bestCoverOrBanner())?.let {
+                                ambientHeaderColor = it
+                            }
+                        }
+                    }
+                )
                 ShisenHeaderBar(
                     searchQuery = uiState.searchQuery,
                     activeDownloadCount = activeDownloadCount,
                     themeId = settings.themeId,
+                    ambientColor = activeAmbientColor,
+                    overlayOnHero = !uiState.isLoadingHome && hasHeroItems,
+                    isScrolled = isBerandaScrolled,
                     onSearchChanged = viewModel::onSearchQueryChanged,
                     onOpenSurprise = viewModel::openSurpriseCard,
                     onOpenDownloads = onOpenDownloads,
-                    onOpenSettings = onOpenSettings
+                    onOpenSettings = onOpenSettings,
+                    modifier = Modifier.align(Alignment.TopCenter)
                 )
+            } else {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    ShisenHeaderBar(
+                        searchQuery = uiState.searchQuery,
+                        activeDownloadCount = activeDownloadCount,
+                        themeId = settings.themeId,
+                        ambientColor = null,
+                        overlayOnHero = false,
+                        isScrolled = false,
+                        onSearchChanged = viewModel::onSearchQueryChanged,
+                        onOpenSurprise = viewModel::openSurpriseCard,
+                        onOpenDownloads = onOpenDownloads,
+                        onOpenSettings = onOpenSettings
+                    )
 
-                val bottomSpace = if (widthSizeClass == WindowWidthSizeClass.Compact) 96.dp else 20.dp
-
-                when (uiState.selectedTab) {
-                    HomeTab.BERANDA -> BerandaContent(
-                        uiState = uiState,
-                        layoutMode = settings.layoutMode,
-                        gridColumns = gridColumns,
-                        history = history,
-                        bottomSpacer = bottomSpace,
-                        onAnimeClick = onAnimeClick,
-                        onWatchNow = onWatchNow,
-                        onSeeCatalog = { viewModel.selectTab(HomeTab.KATALOG) },
-                        onRefresh = { viewModel.loadHomeData(forceRefresh = true) }
-                    )
-                    HomeTab.TAYANG -> TayangContent(
-                        uiState = uiState,
-                        gridColumns = gridColumns,
-                        bottomSpacer = bottomSpace,
-                        onFilterChanged = viewModel::setOngoingFilter,
-                        onAnimeClick = onAnimeClick,
-                        onRefresh = { viewModel.loadOngoing(force = true) }
-                    )
-                    HomeTab.JADWAL -> JadwalContent(
-                        uiState = uiState,
-                        bottomSpacer = bottomSpace,
-                        onDaySelected = viewModel::selectScheduleDay,
-                        onAnimeClick = onAnimeClick,
-                        onRefresh = viewModel::loadSchedule
-                    )
-                    HomeTab.KATALOG -> KatalogContent(
-                        uiState = uiState,
-                        gridColumns = gridColumns,
-                        bottomSpacer = bottomSpace,
-                        onOpenFilters = { showFilterSheet = true },
-                        onResetFilters = viewModel::resetFilters,
-                        onPageChange = viewModel::loadCatalog,
-                        onAnimeClick = onAnimeClick
-                    )
-                    HomeTab.GENRE -> GenreContent(
-                        selectedGenres = uiState.selectedGenres,
-                        bottomSpacer = bottomSpace,
-                        onGenreClick = viewModel::applySingleGenreAndBrowse,
-                        onToggleGenre = viewModel::toggleGenreFilter
-                    )
-                    HomeTab.FAVORIT -> FavoritContent(
-                        bookmarks = bookmarks,
-                        history = history,
-                        gridColumns = gridColumns,
-                        bottomSpacer = bottomSpace,
-                        onAnimeClick = onAnimeClick,
-                        onClearHistory = viewModel::clearAllHistory,
-                        onExportBackup = { uri -> viewModel.exportBackupJson(context, uri) },
-                        onImportBackup = { uri -> viewModel.importBackupJson(context, uri) }
-                    )
+                    when (uiState.selectedTab) {
+                        HomeTab.TAYANG -> TayangContent(
+                            uiState = uiState,
+                            gridColumns = gridColumns,
+                            bottomSpacer = bottomSpace,
+                            onFilterChanged = viewModel::setOngoingFilter,
+                            onAnimeClick = onAnimeClick,
+                            onRefresh = { viewModel.loadOngoing(force = true) }
+                        )
+                        HomeTab.JADWAL -> JadwalContent(
+                            uiState = uiState,
+                            bottomSpacer = bottomSpace,
+                            onDaySelected = viewModel::selectScheduleDay,
+                            onAnimeClick = onAnimeClick,
+                            onRefresh = viewModel::loadSchedule
+                        )
+                        HomeTab.KATALOG -> KatalogContent(
+                            uiState = uiState,
+                            gridColumns = gridColumns,
+                            bottomSpacer = bottomSpace,
+                            onOpenFilters = { showFilterSheet = true },
+                            onResetFilters = viewModel::resetFilters,
+                            onPageChange = viewModel::loadCatalog,
+                            onAnimeClick = onAnimeClick
+                        )
+                        HomeTab.GENRE -> GenreContent(
+                            selectedGenres = uiState.selectedGenres,
+                            bottomSpacer = bottomSpace,
+                            onGenreClick = viewModel::applySingleGenreAndBrowse,
+                            onToggleGenre = viewModel::toggleGenreFilter
+                        )
+                        HomeTab.FAVORIT -> FavoritContent(
+                            bookmarks = bookmarks,
+                            history = history,
+                            gridColumns = gridColumns,
+                            bottomSpacer = bottomSpace,
+                            onAnimeClick = onAnimeClick,
+                            onClearHistory = viewModel::clearAllHistory,
+                            onExportBackup = { uri -> viewModel.exportBackupJson(context, uri) },
+                            onImportBackup = { uri -> viewModel.importBackupJson(context, uri) }
+                        )
+                        HomeTab.BERANDA -> Unit
+                    }
                 }
             }
 
@@ -214,36 +263,76 @@ private fun BerandaContent(
     gridColumns: Int,
     history: List<Anime>,
     bottomSpacer: androidx.compose.ui.unit.Dp,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    ambientColor: Color? = null,
     onAnimeClick: (Anime) -> Unit,
     onWatchNow: (Anime) -> Unit,
     onSeeCatalog: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onActiveAnimeChanged: ((Anime) -> Unit)? = null
 ) {
     val trending = uiState.homeSections["trending"].orEmpty()
+    val heroItems = uiState.recommendedAnime.ifEmpty { trending }
     val seasonal = uiState.homeSections["seasonal"].orEmpty()
     val popular = uiState.homeSections["popular"].orEmpty()
     val topRated = uiState.homeSections["topRated"].orEmpty()
     val movies = uiState.homeSections["movies"].orEmpty()
 
-    if (uiState.isLoadingHome && trending.isEmpty() && seasonal.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    if (uiState.isLoadingHome && heroItems.isEmpty() && seasonal.isEmpty()) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
             CircularProgressIndicator()
+            Spacer(Modifier.height(14.dp))
+            Text(
+                text = "Memuat katalog Anidesu...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
+        return
+    }
+
+    if (heroItems.isEmpty() && seasonal.isEmpty() && popular.isEmpty() && history.isEmpty()) {
+        EmptyCenterNotice(
+            title = if (uiState.homeError) "Katalog Tidak Terhubung" else stringResource(R.string.empty_state_title),
+            subtitle = "Periksa koneksi internet Anda lalu ketuk Muat Ulang untuk mengambil daftar anime terbaru.",
+            actionLabel = "Muat Ulang",
+            onAction = onRefresh
+        )
         return
     }
 
     if (layoutMode == "editorial") {
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomSpacer),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (trending.isNotEmpty()) {
-                item { HeroSpotlightCarousel(items = trending, onAnimeClick = onAnimeClick, onWatchNow = onWatchNow) }
+            if (heroItems.isNotEmpty()) {
+                item {
+                    HeroSpotlightCarousel(
+                        items = heroItems,
+                        isPersonalized = uiState.isPersonalizedRecommendations,
+                        ambientColor = ambientColor,
+                        onAnimeClick = onAnimeClick,
+                        onWatchNow = onWatchNow,
+                        onActiveAnimeChanged = onActiveAnimeChanged
+                    )
+                }
+            } else {
+                item { Spacer(Modifier.height(92.dp)) }
             }
             if (history.isNotEmpty()) {
                 item {
-                    HistoryStripSection(history = history, onAnimeClick = onAnimeClick)
+                    HistoryStripSection(
+                        history = history,
+                        onAnimeClick = onAnimeClick,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
             }
             item {
@@ -272,15 +361,33 @@ private fun BerandaContent(
             stringResource(R.string.filter_type_movie) to movies
         )
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = bottomSpacer),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (trending.isNotEmpty()) {
-                item { HeroSpotlightCarousel(items = trending, onAnimeClick = onAnimeClick, onWatchNow = onWatchNow) }
+            if (heroItems.isNotEmpty()) {
+                item {
+                    HeroSpotlightCarousel(
+                        items = heroItems,
+                        isPersonalized = uiState.isPersonalizedRecommendations,
+                        ambientColor = ambientColor,
+                        onAnimeClick = onAnimeClick,
+                        onWatchNow = onWatchNow,
+                        onActiveAnimeChanged = onActiveAnimeChanged
+                    )
+                }
+            } else {
+                item { Spacer(Modifier.height(92.dp)) }
             }
             if (history.isNotEmpty()) {
-                item { HistoryStripSection(history = history, onAnimeClick = onAnimeClick) }
+                item {
+                    HistoryStripSection(
+                        history = history,
+                        onAnimeClick = onAnimeClick,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
             shelfLanes.forEach { (title, list) ->
                 if (list.isNotEmpty()) {
@@ -306,32 +413,44 @@ private fun BerandaContent(
         return
     }
 
-    // Default "original" and "compact" grid feeds
-    LazyVerticalGrid(
-        columns = GridCells.Fixed(gridColumns),
+    // Default "original" and "compact" feeds with full-bleed frameless recommendation hero on top
+    val seasonalRows = seasonal.chunked(gridColumns)
+    val popularRows = popular.take(12).chunked(gridColumns)
+
+    LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomSpacer),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(bottom = bottomSpacer),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        if (trending.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+        if (heroItems.isNotEmpty()) {
+            item {
                 HeroSpotlightCarousel(
-                    items = trending,
+                    items = heroItems,
+                    isPersonalized = uiState.isPersonalizedRecommendations,
+                    ambientColor = ambientColor,
                     onAnimeClick = onAnimeClick,
                     onWatchNow = onWatchNow,
-                    modifier = Modifier.padding(horizontal = 0.dp)
+                    onActiveAnimeChanged = onActiveAnimeChanged
+                )
+            }
+        } else {
+            item { Spacer(Modifier.height(92.dp)) }
+        }
+        if (history.isNotEmpty()) {
+            item {
+                HistoryStripSection(
+                    history = history,
+                    onAnimeClick = onAnimeClick,
+                    modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
         }
-        if (history.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                HistoryStripSection(history = history, onAnimeClick = onAnimeClick)
-            }
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) {
+        item {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -347,20 +466,52 @@ private fun BerandaContent(
                 }
             }
         }
-        items(seasonal, key = { "s_${it.slug}" }) { anime ->
-            AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+        items(seasonalRows, key = { row -> "sr_${row.first().slug}" }) { row ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                row.forEach { anime ->
+                    AnimePosterCard(
+                        anime = anime,
+                        onClick = { onAnimeClick(anime) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                repeat((gridColumns - row.size).coerceAtLeast(0)) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
         }
-        if (popular.isNotEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+        if (popularRows.isNotEmpty()) {
+            item {
                 Text(
                     text = stringResource(R.string.sort_popular),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 6.dp)
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)
                 )
             }
-            items(popular.take(12), key = { "p_${it.slug}" }) { anime ->
-                AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+            items(popularRows, key = { row -> "pr_${row.first().slug}" }) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    row.forEach { anime ->
+                        AnimePosterCard(
+                            anime = anime,
+                            onClick = { onAnimeClick(anime) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat((gridColumns - row.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
@@ -369,9 +520,10 @@ private fun BerandaContent(
 @Composable
 private fun HistoryStripSection(
     history: List<Anime>,
-    onAnimeClick: (Anime) -> Unit
+    onAnimeClick: (Anime) -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.badge_history),
             style = MaterialTheme.typography.titleMedium,
@@ -535,7 +687,7 @@ private fun JadwalContent(
 }
 
 @Composable
-private fun KatalogContent(
+internal fun KatalogContent(
     uiState: HomeUiState,
     gridColumns: Int,
     bottomSpacer: androidx.compose.ui.unit.Dp,
@@ -556,7 +708,8 @@ private fun KatalogContent(
                 uiState.filterFormat.takeIf { it != "ALL" },
                 uiState.filterStatus.takeIf { it != "ALL" },
                 uiState.filterSeason.takeIf { it != "ALL" },
-                uiState.filterYear.takeIf { it > 0 }?.toString()
+                uiState.filterYear.takeIf { it > 0 }?.toString(),
+                uiState.filterSort.takeIf { it != "POPULARITY_DESC" }
             ).size + uiState.selectedGenres.size
 
             OutlinedButton(
@@ -569,8 +722,49 @@ private fun KatalogContent(
             }
 
             if (activeCount > 0 || uiState.searchQuery.isNotBlank()) {
-                TextButton(onClick = onResetFilters, modifier = Modifier.height(48.dp)) {
+                TextButton(
+                    onClick = onResetFilters,
+                    modifier = Modifier.height(48.dp).testTag("catalog_reset_button")
+                ) {
                     Text(stringResource(R.string.action_reset))
+                }
+            }
+        }
+
+        val activeSortLabel = when (uiState.filterSort) {
+            "SCORE_DESC" -> stringResource(R.string.sort_score)
+            "TRENDING_DESC" -> stringResource(R.string.sort_trending)
+            "START_DATE_DESC" -> stringResource(R.string.sort_recent)
+            "START_DATE" -> stringResource(R.string.sort_oldest)
+            "FAVOURITES_DESC" -> stringResource(R.string.sort_favorites)
+            "TITLE_ROMAJI" -> stringResource(R.string.sort_alpha)
+            else -> null
+        }
+
+        if (uiState.searchQuery.isNotBlank() || activeSortLabel != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (uiState.searchQuery.isNotBlank()) {
+                    Text(
+                        text = stringResource(R.string.catalog_search_results_label, uiState.searchQuery),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f, fill = false).testTag("catalog_search_label")
+                    )
+                }
+                if (activeSortLabel != null) {
+                    Text(
+                        text = activeSortLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.testTag("catalog_active_sort_label")
+                    )
                 }
             }
         }
@@ -597,7 +791,11 @@ private fun KatalogContent(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 items(uiState.catalogItems, key = { "cat_${it.slug}_${it.id}" }) { anime ->
-                    AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+                    AnimePosterCard(
+                        anime = anime,
+                        showReleaseYear = true,
+                        onClick = { onAnimeClick(anime) }
+                    )
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(

@@ -10,6 +10,7 @@ import id.shisen.app.data.db.FeedCache
 import id.shisen.app.data.db.ShisenRepository
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.service.AniListClient
+import id.shisen.app.util.AnimeRecommender
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.AppUpdateManager
 import id.shisen.app.util.SurpriseAnimePicker
@@ -36,7 +37,10 @@ enum class HomeTab {
 data class HomeUiState(
     val selectedTab: HomeTab = HomeTab.BERANDA,
     val isLoadingHome: Boolean = true,
+    val homeError: Boolean = false,
     val homeSections: Map<String, List<Anime>> = emptyMap(),
+    val recommendedAnime: List<Anime> = emptyList(),
+    val isPersonalizedRecommendations: Boolean = false,
     val seasonLabel: String = AniListClient.getCurrentSeasonLabel(),
     // Ongoing 3-lane
     val isLoadingOngoing: Boolean = false,
@@ -84,10 +88,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private var searchJob: Job? = null
+    private var recommendationJob: Job? = null
 
     init {
         loadHomeData()
-        checkForUpdateSilently()
+        viewModelScope.launch {
+            historyFlow.collect { history ->
+                refreshRecommendations(history)
+            }
+        }
     }
 
     fun selectTab(tab: HomeTab) {
@@ -102,18 +111,19 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadHomeData(forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoadingHome = it.homeSections.isEmpty()) }
+            _uiState.update { it.copy(isLoadingHome = it.homeSections.isEmpty(), homeError = false) }
             val safe = AppSettings.isSafeModeEnabled(appCtx)
             if (!forceRefresh) {
-                val cachedTrending = FeedCache.get(appCtx, "trending_$safe")
-                val cachedSeasonal = FeedCache.get(appCtx, "seasonal_$safe")
-                val cachedPopular = FeedCache.get(appCtx, "popular_$safe")
-                val cachedTop = FeedCache.get(appCtx, "topRated_$safe")
-                val cachedMovies = FeedCache.get(appCtx, "movies_$safe")
+                val cachedTrending = runCatching { FeedCache.get(appCtx, "trending_$safe") }.getOrNull()
+                val cachedSeasonal = runCatching { FeedCache.get(appCtx, "seasonal_$safe") }.getOrNull()
+                val cachedPopular = runCatching { FeedCache.get(appCtx, "popular_$safe") }.getOrNull()
+                val cachedTop = runCatching { FeedCache.get(appCtx, "topRated_$safe") }.getOrNull()
+                val cachedMovies = runCatching { FeedCache.get(appCtx, "movies_$safe") }.getOrNull()
                 if (!cachedTrending.isNullOrEmpty() && !cachedSeasonal.isNullOrEmpty()) {
                     _uiState.update {
                         it.copy(
                             isLoadingHome = false,
+                            homeError = false,
                             homeSections = mapOf(
                                 "trending" to cachedTrending,
                                 "seasonal" to cachedSeasonal,
@@ -126,12 +136,141 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
 
-            val fresh = withContext(Dispatchers.IO) { AniListClient.fetchHomeData(safe) }
+            val fresh = withContext(Dispatchers.IO) {
+                runCatching { AniListClient.fetchHomeData(safe) }.getOrDefault(emptyMap())
+            }
             if (fresh.isNotEmpty()) {
                 fresh.forEach { (k, v) -> FeedCache.put(appCtx, "${k}_$safe", v) }
-                _uiState.update { it.copy(isLoadingHome = false, homeSections = fresh) }
+                _uiState.update { it.copy(isLoadingHome = false, homeError = false, homeSections = fresh) }
+                refreshRecommendations(historyFlow.value)
             } else {
-                _uiState.update { it.copy(isLoadingHome = false) }
+                _uiState.update { st ->
+                    st.copy(
+                        isLoadingHome = false,
+                        homeError = st.homeSections.values.all { it.isEmpty() }
+                    )
+                }
+                refreshRecommendations(historyFlow.value)
+            }
+        }
+    }
+
+    private fun refreshRecommendations(history: List<Anime>) {
+        recommendationJob?.cancel()
+        if (history.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    recommendedAnime = emptyList(),
+                    isPersonalizedRecommendations = false
+                )
+            }
+            return
+        }
+
+        recommendationJob = viewModelScope.launch {
+            val safe = AppSettings.isSafeModeEnabled(appCtx)
+            val localPool = _uiState.value.homeSections.values.flatten()
+            var effectiveHistory = history
+            var profile = AnimeRecommender.buildProfile(effectiveHistory, localPool)
+
+            if (localPool.isNotEmpty() && profile.topGenres.isNotEmpty()) {
+                val quickRanked = AnimeRecommender.rankRecommendations(localPool, profile, safe, limit = 8)
+                if (quickRanked.isNotEmpty()) {
+                    _uiState.update {
+                        it.copy(
+                            recommendedAnime = quickRanked,
+                            isPersonalizedRecommendations = true
+                        )
+                    }
+                }
+            }
+
+            // Enrich metadata for recent watched entries missing genres/year in local DB
+            val missingMeta = effectiveHistory.take(4).filter { it.genres.isEmpty() || it.seasonYear <= 0 }
+            if (missingMeta.isNotEmpty()) {
+                val enrichedList = withContext(Dispatchers.IO) {
+                    effectiveHistory.mapIndexed { index, item ->
+                        if (index >= 4 || (item.genres.isNotEmpty() && item.seasonYear > 0)) {
+                            item
+                        } else {
+                            val aid = item.anilistId.takeIf { it > 0 }
+                                ?: item.slug.substringAfterLast('-').toIntOrNull()
+                                ?: 0
+                            val fetched = runCatching {
+                                AniListClient.fetchRelationsAndDetails(aid, item.displayTitle(), safe).first
+                            }.getOrNull()
+                            if (fetched != null) {
+                                repo.updateHistoryMetadata(
+                                    slug = item.slug,
+                                    anilistId = fetched.anilistId,
+                                    malId = fetched.idMal,
+                                    genres = fetched.genres,
+                                    seasonYear = fetched.seasonYear
+                                )
+                                item.copy(
+                                    anilistId = fetched.anilistId.takeIf { it > 0 } ?: item.anilistId,
+                                    idMal = fetched.idMal.takeIf { it > 0 } ?: item.idMal,
+                                    genres = fetched.genres.ifEmpty { item.genres },
+                                    seasonYear = fetched.seasonYear.takeIf { it > 0 } ?: item.seasonYear
+                                )
+                            } else item
+                        }
+                    }
+                }
+                effectiveHistory = enrichedList
+                profile = AnimeRecommender.buildProfile(effectiveHistory, localPool)
+            }
+
+            val remoteCandidates = withContext(Dispatchers.IO) {
+                buildList {
+                    if (profile.topGenres.isNotEmpty()) {
+                        runCatching {
+                            addAll(
+                                AniListClient.fetchCatalog(
+                                    genres = profile.topGenres.take(2),
+                                    sort = "SCORE_DESC",
+                                    perPage = 24,
+                                    safeMode = safe
+                                ).items
+                            )
+                        }
+                    }
+                    if (profile.targetYear > 0 && profile.topGenres.isNotEmpty()) {
+                        runCatching {
+                            addAll(
+                                AniListClient.fetchCatalog(
+                                    genres = profile.topGenres.take(1),
+                                    year = profile.targetYear,
+                                    sort = "POPULARITY_DESC",
+                                    perPage = 12,
+                                    safeMode = safe
+                                ).items
+                            )
+                        }
+                    } else if (profile.targetYear > 0) {
+                        runCatching {
+                            addAll(
+                                AniListClient.fetchCatalog(
+                                    year = profile.targetYear,
+                                    sort = "SCORE_DESC",
+                                    perPage = 16,
+                                    safeMode = safe
+                                ).items
+                            )
+                        }
+                    }
+                }
+            }
+
+            val combinedPool = remoteCandidates + localPool
+            val ranked = AnimeRecommender.rankRecommendations(combinedPool, profile, safe, limit = 8)
+            if (ranked.isNotEmpty()) {
+                _uiState.update {
+                    it.copy(
+                        recommendedAnime = ranked,
+                        isPersonalizedRecommendations = profile.topGenres.isNotEmpty() || profile.targetYear > 0
+                    )
+                }
             }
         }
     }
@@ -404,13 +543,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             if (manual && info == null) {
                 showToast("Aplikasi sudah versi terbaru")
             }
-        }
-    }
-
-    private fun checkForUpdateSilently() {
-        viewModelScope.launch {
-            val info = AppUpdateManager.checkForUpdate(appCtx)
-            if (info != null) _uiState.update { it.copy(pendingUpdate = info) }
         }
     }
 

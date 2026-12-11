@@ -57,6 +57,7 @@
 
     <!-- Hero Card Actions & Badges -->
     <string name="hero_trending_today">TREN HARI INI</string>
+    <string name="hero_recommended_for_you">REKOMENDASI UNTUKMU</string>
     <string name="hero_play_now">Putar Sekarang</string>
     <string name="hero_info_detail">Info Detail</string>
 
@@ -77,9 +78,11 @@
     <string name="sort_popular">Terpopuler</string>
     <string name="sort_score">Skor Tertinggi</string>
     <string name="sort_recent">Terbaru</string>
+    <string name="sort_oldest">Terlama ke Terbaru</string>
     <string name="sort_trending">Trending</string>
     <string name="sort_alpha">A-Z</string>
     <string name="sort_favorites">Favorit</string>
+    <string name="catalog_search_results_label">Hasil pencarian: \"%s\"</string>
     <string name="label_history_title">Riwayat Tontonan (%d)</string>
     <string name="label_favorites_title">Anime Favorit (%d)</string>
     <string name="label_empty_history_title">Riwayat Tontonan Kosong</string>
@@ -623,4 +626,19 @@
     <string name="settings_safe_mode">Safe Mode (Saring Ecchi)</string>
     <string name="settings_haptic_label">Getaran Haptic</string>
     <string name="settings_section_sub_style">TAMPILAN SUBTITLE</string>
+
+    <!-- Sleep Timer & Auto-Off -->
+    <string name="player_sleep_timer">Timer Tidur</string>
+    <string name="player_sleep_off">Nonaktif</string>
+    <string name="player_sleep_desc">Matikan pemutaran video dan tutup aplikasi otomatis</string>
+    <string name="player_sleep_by_time">Waktu (Menit / Jam)</string>
+    <string name="player_sleep_by_episodes">Jumlah Episode</string>
+    <string name="player_sleep_custom_hours">Jam</string>
+    <string name="player_sleep_custom_minutes">Menit</string>
+    <string name="player_sleep_custom_episodes">Jumlah Episode</string>
+    <string name="player_sleep_apply">Aktifkan</string>
+    <string name="player_sleep_cancel">Matikan Timer</string>
+    <string name="player_sleep_active_time">Aktif · Berhenti dalam %1$s</string>
+    <string name="player_sleep_active_episodes">Aktif · Berhenti setelah %1$d episode selesai</string>
+    <string name="player_sleep_inactivity_note">Pengaman otomatis: jika tidak ada sentuhan ke layar lebih dari 15 menit, pemutar video berhenti, aplikasi ditutup, dan layar perangkat diizinkan mati.</string>
 </resources>

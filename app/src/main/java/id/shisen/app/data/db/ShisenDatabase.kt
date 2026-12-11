@@ -5,6 +5,9 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
 @Database(
     entities = [
         HistoryEntity::class,
@@ -14,7 +17,7 @@ import androidx.room.RoomDatabase
         WatchProgressEntity::class,
         DownloadEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class ShisenDatabase : RoomDatabase() {
@@ -22,6 +25,15 @@ abstract class ShisenDatabase : RoomDatabase() {
 
     companion object {
         private const val DB_NAME = "shisen_room.db"
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE history ADD COLUMN anilist_id INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE history ADD COLUMN mal_id INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE history ADD COLUMN genres TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE history ADD COLUMN season_year INTEGER NOT NULL DEFAULT 0")
+            }
+        }
 
         @Volatile
         private var instance: ShisenDatabase? = null
@@ -33,6 +45,7 @@ abstract class ShisenDatabase : RoomDatabase() {
                     ShisenDatabase::class.java,
                     DB_NAME
                 )
+                    .addMigrations(MIGRATION_1_2)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { instance = it }

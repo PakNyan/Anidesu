@@ -2,10 +2,8 @@ package id.shisen.app.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,7 +38,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -53,13 +49,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -73,7 +69,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -114,6 +109,9 @@ fun ShisenHeaderBar(
     searchQuery: String,
     activeDownloadCount: Int,
     themeId: String,
+    ambientColor: Color? = null,
+    overlayOnHero: Boolean = false,
+    isScrolled: Boolean = false,
     onSearchChanged: (String) -> Unit,
     onOpenSurprise: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -124,13 +122,50 @@ fun ShisenHeaderBar(
     val ext = LocalShisenColors.current
     val corner = ext.cornerRadiusDp.dp
     var showSearchField by remember { mutableStateOf(searchQuery.isNotEmpty()) }
+    val searchOpen = showSearchField || searchQuery.isNotEmpty()
+
+    val bgBrush = when {
+        overlayOnHero && !isScrolled && !searchOpen -> {
+            val tint = ambientColor ?: Color.Black
+            Brush.verticalGradient(
+                0.0f to tint.copy(alpha = 0.65f),
+                0.70f to tint.copy(alpha = 0.22f),
+                1.0f to Color.Transparent
+            )
+        }
+        overlayOnHero -> {
+            val solid = ambientColor ?: MaterialTheme.colorScheme.background
+            Brush.verticalGradient(
+                0.0f to solid.copy(alpha = 0.96f),
+                0.85f to solid.copy(alpha = 0.90f),
+                1.0f to solid.copy(alpha = 0.0f)
+            )
+        }
+        else -> {
+            Brush.verticalGradient(
+                listOf(MaterialTheme.colorScheme.background, MaterialTheme.colorScheme.background)
+            )
+        }
+    }
+
+    val iconTint = if (overlayOnHero && !isScrolled) Color.White.copy(alpha = 0.92f)
+        else MaterialTheme.colorScheme.onSurfaceVariant
+    val titleTint = if (overlayOnHero && !isScrolled) Color.White
+        else MaterialTheme.colorScheme.onBackground
+    val subtitleTint = if (overlayOnHero && !isScrolled) Color.White.copy(alpha = 0.78f)
+        else MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .background(bgBrush)
             .windowInsetsPadding(WindowInsets.statusBars)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 8.dp,
+                bottom = if (overlayOnHero && !searchOpen) 10.dp else 8.dp
+            )
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -144,59 +179,50 @@ fun ShisenHeaderBar(
                 Image(
                     painter = painterResource(id = R.drawable.ic_launcher_foreground_img),
                     contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Crop,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(32.dp)
                         .clip(RoundedCornerShape(corner))
-                        .border(ext.borderWidthDp.dp, ext.cardBorder, RoundedCornerShape(corner))
+                        .background(Color.White)
                 )
-                Column {
-                    val heading = when (ext.archetype) {
-                        AnidesuUiArchetype.STUDIO_BRUTALISM -> "ANIDESU"
-                        AnidesuUiArchetype.EDITORIAL_PAPER -> "Anidesu"
-                        AnidesuUiArchetype.CASSETTE_CRT -> "[CH:01] ANIDESU"
-                        AnidesuUiArchetype.UKIYOE_NOCTURNE -> "Anidesu"
-                    }
-                    val sub = when (ext.archetype) {
-                        AnidesuUiArchetype.STUDIO_BRUTALISM -> "00 // STUDIO STREAM"
-                        AnidesuUiArchetype.EDITORIAL_PAPER -> "Editorial · アニです"
-                        AnidesuUiArchetype.CASSETTE_CRT -> "● REC · 24FPS DIRECT"
-                        AnidesuUiArchetype.UKIYOE_NOCTURNE -> "アニです · Nocturne"
-                    }
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text(
-                        text = heading,
+                        text = stringResource(R.string.app_name),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        fontWeight = FontWeight.Bold,
+                        color = titleTint
                     )
                     Text(
-                        text = sub,
+                        text = "アニです",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (ext.archetype == AnidesuUiArchetype.CASSETTE_CRT) MaterialTheme.colorScheme.secondary
-                        else MaterialTheme.colorScheme.primary
+                        color = subtitleTint,
+                        modifier = Modifier.padding(bottom = 3.dp)
                     )
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 HeaderActionIcon(
                     icon = if (showSearchField) Icons.Rounded.Close else Icons.Rounded.Search,
                     contentDescription = stringResource(R.string.menu_search),
                     onClick = { showSearchField = !showSearchField },
-                    testTag = "header_search_button"
+                    testTag = "header_search_button",
+                    tint = iconTint
                 )
                 HeaderActionIcon(
                     icon = Icons.Rounded.AutoAwesome,
                     contentDescription = stringResource(R.string.surprise_card_title),
-                    tint = ext.accentGold,
                     onClick = onOpenSurprise,
-                    testTag = "header_surprise_button"
+                    testTag = "header_surprise_button",
+                    tint = iconTint
                 )
                 IconButton(
                     onClick = onOpenDownloads,
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(corner))
                         .testTag("header_downloads_button")
                 ) {
                     BadgedBox(
@@ -207,7 +233,7 @@ fun ShisenHeaderBar(
                         Icon(
                             imageVector = Icons.Rounded.Download,
                             contentDescription = stringResource(R.string.downloads_manager_title),
-                            tint = MaterialTheme.colorScheme.onSurface
+                            tint = iconTint
                         )
                     }
                 }
@@ -215,40 +241,49 @@ fun ShisenHeaderBar(
                     icon = Icons.Rounded.Settings,
                     contentDescription = stringResource(R.string.menu_settings),
                     onClick = onOpenSettings,
-                    testTag = "header_settings_button"
+                    testTag = "header_settings_button",
+                    tint = iconTint
                 )
             }
         }
 
-        if (ext.archetype == AnidesuUiArchetype.EDITORIAL_PAPER || ext.archetype == AnidesuUiArchetype.STUDIO_BRUTALISM) {
-            HorizontalDivider(thickness = 1.dp, color = ext.cardBorder)
+        if (!overlayOnHero &&
+            (ext.archetype == AnidesuUiArchetype.EDITORIAL_INK || ext.archetype == AnidesuUiArchetype.MATTE_MINIMAL)
+        ) {
+            Spacer(Modifier.height(6.dp))
+            HorizontalDivider(thickness = 0.5.dp, color = ext.cardBorder)
         }
 
-        AnimatedVisibility(visible = showSearchField || searchQuery.isNotEmpty()) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchChanged,
-                placeholder = { Text(stringResource(R.string.search_hint)) },
-                leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { onSearchChanged("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.dialog_close))
+        AnimatedVisibility(visible = searchOpen) {
+            Column {
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChanged,
+                    placeholder = { Text(stringResource(R.string.search_hint)) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChanged("") }) {
+                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.dialog_close))
+                            }
                         }
-                    }
-                },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                shape = RoundedCornerShape(corner),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surface,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surface
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("header_search_input")
-            )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+                    shape = RoundedCornerShape(corner),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedBorderColor = ext.cardBorder,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("header_search_input")
+                )
+            }
         }
     }
 }
@@ -259,23 +294,12 @@ private fun HeaderActionIcon(
     contentDescription: String,
     onClick: () -> Unit,
     testTag: String,
-    tint: Color = MaterialTheme.colorScheme.onSurface
+    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
-    val ext = LocalShisenColors.current
-    val framed = ext.archetype == AnidesuUiArchetype.STUDIO_BRUTALISM || ext.archetype == AnidesuUiArchetype.CASSETTE_CRT
-    val shape = RoundedCornerShape(ext.cornerRadiusDp.dp)
     IconButton(
         onClick = onClick,
         modifier = Modifier
             .size(48.dp)
-            .padding(2.dp)
-            .clip(shape)
-            .then(
-                if (framed) Modifier
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(ext.borderWidthDp.dp, ext.cardBorder, shape)
-                else Modifier
-            )
             .testTag(testTag)
     ) {
         Icon(imageVector = icon, contentDescription = contentDescription, tint = tint)
@@ -287,27 +311,41 @@ fun HeroSpotlightCarousel(
     items: List<Anime>,
     onAnimeClick: (Anime) -> Unit,
     onWatchNow: (Anime) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isPersonalized: Boolean = false,
+    ambientColor: Color? = null,
+    onActiveAnimeChanged: ((Anime) -> Unit)? = null
 ) {
     if (items.isEmpty()) return
-    val pagerItems = items.take(6)
+    val pagerItems = items.take(8)
     val pagerState = rememberPagerState(pageCount = { pagerItems.size })
-    val ext = LocalShisenColors.current
 
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    androidx.compose.runtime.LaunchedEffect(pagerState.currentPage, pagerItems.firstOrNull()?.slug) {
+        val cur = pagerItems.getOrNull(pagerState.currentPage)
+        if (cur != null) onActiveAnimeChanged?.invoke(cur)
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("hero_recommendation_carousel"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
         HorizontalPager(
             state = pagerState,
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            pageSpacing = 12.dp,
-            modifier = Modifier.fillMaxWidth()
+            contentPadding = PaddingValues(0.dp),
+            pageSpacing = 0.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(372.dp)
         ) { page ->
-            val anime = pagerItems[page]
-            when (ext.archetype) {
-                AnidesuUiArchetype.STUDIO_BRUTALISM -> HeroKuroganeCard(anime, page, onAnimeClick, onWatchNow)
-                AnidesuUiArchetype.EDITORIAL_PAPER -> HeroWashiCard(anime, page, onAnimeClick, onWatchNow)
-                AnidesuUiArchetype.CASSETTE_CRT -> HeroShibuyaCrtCard(anime, page, onAnimeClick, onWatchNow)
-                AnidesuUiArchetype.UKIYOE_NOCTURNE -> HeroYozoraCard(anime, page, onAnimeClick, onWatchNow)
-            }
+            FramelessHeroSlide(
+                anime = pagerItems[page],
+                page = page,
+                isPersonalized = isPersonalized,
+                onAnimeClick = onAnimeClick,
+                onWatchNow = onWatchNow
+            )
         }
 
         Row(
@@ -317,16 +355,15 @@ fun HeroSpotlightCarousel(
         ) {
             repeat(pagerItems.size) { index ->
                 val selected = pagerState.currentPage == index
-                val indicatorShape = RoundedCornerShape(if (ext.archetype == AnidesuUiArchetype.UKIYOE_NOCTURNE) 50 else 0)
                 Box(
                     modifier = Modifier
                         .padding(horizontal = 3.dp)
                         .height(4.dp)
-                        .width(if (selected) 22.dp else 6.dp)
-                        .clip(indicatorShape)
+                        .width(if (selected) 20.dp else 5.dp)
+                        .clip(CircleShape)
                         .background(
                             if (selected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
                         )
                 )
             }
@@ -335,368 +372,104 @@ fun HeroSpotlightCarousel(
 }
 
 @Composable
-private fun HeroKuroganeCard(
+private fun FramelessHeroSlide(
     anime: Anime,
     page: Int,
+    isPersonalized: Boolean,
     onAnimeClick: (Anime) -> Unit,
     onWatchNow: (Anime) -> Unit
 ) {
     val ext = LocalShisenColors.current
-    val shape = RoundedCornerShape(4.dp)
-    Card(
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, ext.cardBorder),
+    val pillShape = RoundedCornerShape(ext.cornerRadiusDp.dp)
+    val metaLine = buildList {
+        if (anime.score > 0.0) add("★ ${String.format(Locale.US, "%.1f", anime.score)}")
+        if (anime.seasonYear > 0) add(anime.seasonYear.toString())
+        anime.genres.take(2).forEach { add(it) }
+    }.joinToString(" · ")
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(216.dp)
+            .height(372.dp)
             .clickable { onAnimeClick(anime) }
             .testTag("hero_card_$page")
     ) {
-        Row(modifier = Modifier.fillMaxSize()) {
-            AsyncImage(
-                model = anime.poster.ifBlank { anime.bannerImage },
-                contentDescription = anime.displayTitle(),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .width(142.dp)
-                    .fillMaxHeight()
+        AsyncImage(
+            model = anime.bestCoverOrBanner(),
+            contentDescription = anime.displayTitle(),
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color.Black.copy(alpha = 0.35f),
+                        0.32f to Color.Transparent,
+                        0.66f to MaterialTheme.colorScheme.background.copy(alpha = 0.68f),
+                        1.0f to MaterialTheme.colorScheme.background
+                    )
+                )
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = stringResource(
+                    if (isPersonalized) R.string.hero_recommended_for_you else R.string.hero_trending_today
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.testTag("hero_recommendation_label")
             )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = String.format(Locale.US, "%02d // TREND", page + 1),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        if (anime.score > 0.0) {
-                            Text(
-                                text = "★ ${String.format(Locale.US, "%.1f", anime.score)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ext.accentGold
-                            )
-                        }
-                    }
-                    Text(
-                        text = anime.displayTitle(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = listOfNotNull(
-                            anime.format.takeIf { it.isNotBlank() },
-                            anime.epsCounter.takeIf { it.isNotBlank() && it != "-" },
-                            anime.genres.firstOrNull()
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { onWatchNow(anime) },
-                        shape = shape,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.weight(1f).height(48.dp).testTag("hero_play_button_$page")
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("PUTAR", maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = { onAnimeClick(anime) },
-                        shape = shape,
-                        border = BorderStroke(1.dp, ext.cardBorder),
-                        contentPadding = PaddingValues(horizontal = 10.dp),
-                        modifier = Modifier.height(48.dp).testTag("hero_info_button_$page")
-                    ) {
-                        Icon(Icons.Rounded.Info, contentDescription = stringResource(R.string.hero_info_detail), modifier = Modifier.size(18.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroWashiCard(
-    anime: Anime,
-    page: Int,
-    onAnimeClick: (Anime) -> Unit,
-    onWatchNow: (Anime) -> Unit
-) {
-    val ext = LocalShisenColors.current
-    val shape = RoundedCornerShape(8.dp)
-    Card(
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, ext.cardBorder),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onAnimeClick(anime) }
-            .testTag("hero_card_$page")
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(142.dp)
-                    .clip(RoundedCornerShape(4.dp))
-            ) {
-                AsyncImage(
-                    model = anime.bestCoverOrBanner(),
-                    contentDescription = anime.displayTitle(),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+            Text(
+                text = anime.displayTitle(),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (metaLine.isNotBlank()) {
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Surface(
-                    color = MaterialTheme.colorScheme.primary,
-                    shape = RoundedCornerShape(4.dp),
-                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
-                ) {
-                    Text(
-                        text = "PILIHAN REDAKSI",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
             }
-
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = anime.displayTitle(),
-                        style = MaterialTheme.typography.titleLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${anime.genres.take(2).joinToString(" · ")}  ·  ★ ${String.format(Locale.US, "%.1f", anime.score)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        maxLines = 1
-                    )
-                }
                 Button(
                     onClick = { onWatchNow(anime) },
-                    shape = RoundedCornerShape(6.dp),
+                    shape = pillShape,
+                    contentPadding = PaddingValues(horizontal = 16.dp),
                     modifier = Modifier.height(48.dp).testTag("hero_play_button_$page")
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Tonton")
+                    Text(stringResource(R.string.hero_play_now))
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroShibuyaCrtCard(
-    anime: Anime,
-    page: Int,
-    onAnimeClick: (Anime) -> Unit,
-    onWatchNow: (Anime) -> Unit
-) {
-    val ext = LocalShisenColors.current
-    val shape = RoundedCornerShape(2.dp)
-    Card(
-        shape = shape,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(228.dp)
-            .clickable { onAnimeClick(anime) }
-            .testTag("hero_card_$page")
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            AsyncImage(
-                model = anime.bestCoverOrBanner(),
-                contentDescription = anime.displayTitle(),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            // CRT monitor scanlines overlay
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                var y = 0f
-                while (y < size.height) {
-                    drawLine(Color.Black.copy(alpha = 0.28f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
-                    y += 4.dp.toPx()
-                }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.90f))
-                        )
-                    )
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Surface(color = MaterialTheme.colorScheme.primary, shape = shape) {
-                        Text(
-                            text = "[ON AIR · CH.${page + 1}]",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                        )
-                    }
-                    if (anime.score > 0.0) {
-                        Surface(color = Color.Black.copy(alpha = 0.75f), border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary), shape = shape) {
-                            Text(
-                                text = "[★${String.format(Locale.US, "%.1f", anime.score)}]",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = anime.displayTitle().uppercase(Locale.US),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { onWatchNow(anime) },
-                        shape = shape,
-                        modifier = Modifier.height(48.dp).testTag("hero_play_button_$page")
-                    ) {
-                        Text("▶ PLAY TAPE")
-                    }
-                    OutlinedButton(
-                        onClick = { onAnimeClick(anime) },
-                        shape = shape,
-                        border = BorderStroke(1.dp, ext.cardBorder),
-                        modifier = Modifier.height(48.dp).testTag("hero_info_button_$page")
-                    ) {
-                        Text("[INFO]", color = MaterialTheme.colorScheme.onBackground)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun HeroYozoraCard(
-    anime: Anime,
-    page: Int,
-    onAnimeClick: (Anime) -> Unit,
-    onWatchNow: (Anime) -> Unit
-) {
-    val ext = LocalShisenColors.current
-    val shape = RoundedCornerShape(22.dp)
-    Card(
-        shape = shape,
-        border = BorderStroke(0.75.dp, ext.cardBorder),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(236.dp)
-            .clickable { onAnimeClick(anime) }
-            .testTag("hero_card_$page")
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            AsyncImage(
-                model = anime.bestCoverOrBanner(),
-                contentDescription = anime.displayTitle(),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF0A0F1A).copy(alpha = 0.14f),
-                                Color(0xFF0A0F1A).copy(alpha = 0.62f),
-                                Color(0xFF0A0F1A).copy(alpha = 0.94f)
-                            )
-                        )
-                    )
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
-                        Text(
-                            text = "☾ Sorotan Malam",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    if (anime.score > 0.0) {
-                        Text(
-                            text = "★ ${String.format(Locale.US, "%.1f", anime.score)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ext.accentGold
-                        )
-                    }
-                }
-                Text(
-                    text = anime.displayTitle(),
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    Button(
-                        onClick = { onWatchNow(anime) },
-                        shape = CircleShape,
-                        modifier = Modifier.height(48.dp).testTag("hero_play_button_$page")
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.hero_play_now))
-                    }
-                    OutlinedButton(
-                        onClick = { onAnimeClick(anime) },
-                        shape = CircleShape,
-                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onBackground),
-                        modifier = Modifier.height(48.dp).testTag("hero_info_button_$page")
-                    ) {
-                        Text(stringResource(R.string.hero_info_detail))
-                    }
+                FilledTonalButton(
+                    onClick = { onAnimeClick(anime) },
+                    shape = pillShape,
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    modifier = Modifier.height(48.dp).testTag("hero_info_button_$page")
+                ) {
+                    Text(stringResource(R.string.hero_info_detail))
                 }
             }
         }
@@ -708,122 +481,119 @@ fun AnimePosterCard(
     anime: Anime,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    showLastPlayedBadge: Boolean = false
+    showLastPlayedBadge: Boolean = false,
+    showReleaseYear: Boolean = false
 ) {
     val ext = LocalShisenColors.current
     val corner = ext.cornerRadiusDp.dp
     val shape = RoundedCornerShape(corner)
-    val bottomBadge = when {
+    val epOrFormat = when {
         showLastPlayedBadge && anime.lastPlayedEp > 0 -> "Ep ${anime.lastPlayedEp}"
         anime.epsCounter.isNotBlank() && anime.epsCounter != "-" -> anime.epsCounter
         anime.totalEpisodes > 0 -> "${anime.totalEpisodes} Ep"
         else -> anime.format
     }
+    val metaText = buildList {
+        if (anime.score > 0.0) add("★ ${String.format(Locale.US, "%.1f", anime.score)}")
+        if (epOrFormat.isNotBlank()) add(epOrFormat)
+    }.joinToString(" · ")
 
-    Card(
-        shape = shape,
-        colors = CardDefaults.cardColors(
-            containerColor = if (ext.archetype == AnidesuUiArchetype.UKIYOE_NOCTURNE) Color.Transparent
-            else MaterialTheme.colorScheme.surface
-        ),
-        border = if (ext.archetype != AnidesuUiArchetype.UKIYOE_NOCTURNE) {
-            BorderStroke(ext.borderWidthDp.dp, ext.cardBorder)
-        } else null,
+    val isFramedSurface = ext.archetype == AnidesuUiArchetype.MIDNIGHT_VELVET ||
+        ext.archetype == AnidesuUiArchetype.EDITORIAL_INK
+
+    Column(
         modifier = modifier
             .clip(shape)
-            .clickable(onClick = onClick)
-            .testTag("anime_card_${anime.slug}")
+            .then(
+                if (isFramedSurface) {
+                    Modifier
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable(onClick = onClick)
+                        .padding(bottom = 8.dp)
+                } else {
+                    Modifier.clickable(onClick = onClick)
+                }
+            )
+            .testTag("anime_card_${anime.slug}"),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Column {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (ext.archetype == AnidesuUiArchetype.EDITORIAL_PAPER) Modifier.padding(6.dp) else Modifier)
-                    .aspectRatio(0.70f)
-                    .clip(RoundedCornerShape(if (ext.archetype == AnidesuUiArchetype.EDITORIAL_PAPER) 4.dp else corner))
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                AsyncImage(
-                    model = anime.poster.ifBlank { anime.bannerImage },
-                    contentDescription = anime.displayTitle(),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-
-                if (ext.archetype == AnidesuUiArchetype.UKIYOE_NOCTURNE) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .border(0.75.dp, ext.cardBorder, RoundedCornerShape(corner))
-                    )
-                }
-
-                if (anime.score > 0.0 && ext.archetype != AnidesuUiArchetype.STUDIO_BRUTALISM) {
-                    Surface(
-                        color = if (ext.archetype == AnidesuUiArchetype.EDITORIAL_PAPER) MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
-                        else Color.Black.copy(alpha = 0.78f),
-                        shape = RoundedCornerShape(if (ext.archetype == AnidesuUiArchetype.CASSETTE_CRT) 2.dp else 8.dp),
-                        modifier = Modifier.align(Alignment.TopStart).padding(6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Icon(Icons.Rounded.Star, contentDescription = null, tint = ext.accentGold, modifier = Modifier.size(11.dp))
-                            Text(
-                                text = String.format(Locale.US, "%.1f", anime.score),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (ext.archetype == AnidesuUiArchetype.EDITORIAL_PAPER) MaterialTheme.colorScheme.onSurface else Color.White
-                            )
-                        }
-                    }
-                }
-
-                if (anime.status.equals("RELEASING", true)) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedCornerShape(if (ext.archetype == AnidesuUiArchetype.CASSETTE_CRT) 2.dp else 6.dp),
-                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)
-                    ) {
-                        Text(
-                            text = if (ext.archetype == AnidesuUiArchetype.CASSETTE_CRT) "ON AIR" else "LIVE",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
-                        )
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier.padding(
-                    horizontal = if (ext.archetype == AnidesuUiArchetype.UKIYOE_NOCTURNE) 4.dp else 8.dp,
-                    vertical = 7.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = anime.displayTitle(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                val metaText = buildList {
-                    if (ext.archetype == AnidesuUiArchetype.STUDIO_BRUTALISM && anime.score > 0.0) {
-                        add("★${String.format(Locale.US, "%.1f", anime.score)}")
-                    }
-                    if (bottomBadge.isNotBlank()) add(bottomBadge)
-                }.joinToString(" · ")
-                if (metaText.isNotBlank()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(0.70f)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            AsyncImage(
+                model = anime.poster.ifBlank { anime.bannerImage },
+                contentDescription = anime.displayTitle(),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize()
+            )
+            if (ext.archetype == AnidesuUiArchetype.SAGE_CALM && epOrFormat.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.background.copy(alpha = 0.82f))
+                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                ) {
                     Text(
-                        text = metaText,
+                        text = epOrFormat,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primary,
                         maxLines = 1
                     )
                 }
+            }
+        }
+
+        Column(
+            modifier = Modifier.padding(horizontal = if (isFramedSurface) 8.dp else 2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = anime.displayTitle(),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (showReleaseYear && anime.seasonYear > 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = anime.seasonYear.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        modifier = Modifier.testTag("anime_year_${anime.slug}")
+                    )
+                    if (metaText.isNotBlank()) {
+                        Text(
+                            text = metaText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (ext.archetype == AnidesuUiArchetype.MIDNIGHT_VELVET) ext.goldAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                    }
+                }
+            } else if (metaText.isNotBlank()) {
+                Text(
+                    text = metaText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (ext.archetype == AnidesuUiArchetype.MIDNIGHT_VELVET) ext.goldAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
@@ -840,21 +610,21 @@ fun AnimeEditorialWideCard(
     Card(
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(ext.borderWidthDp.dp, ext.cardBorder),
+        border = if (ext.isLight) BorderStroke(0.5.dp, ext.cardBorder) else null,
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("editorial_card_${anime.slug}")
     ) {
-        Row(modifier = Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             AsyncImage(
                 model = anime.poster.ifBlank { anime.bannerImage },
                 contentDescription = anime.displayTitle(),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .width(92.dp)
-                    .height(132.dp)
-                    .clip(shape)
+                    .width(88.dp)
+                    .height(126.dp)
+                    .clip(RoundedCornerShape((ext.cornerRadiusDp - 2).coerceAtLeast(4).dp))
             )
             Column(
                 modifier = Modifier.weight(1f),
@@ -868,20 +638,23 @@ fun AnimeEditorialWideCard(
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (anime.score > 0.0) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                             Icon(Icons.Rounded.Star, contentDescription = null, tint = ext.accentGold, modifier = Modifier.size(14.dp))
                             Text(String.format(Locale.US, "%.1f", anime.score), style = MaterialTheme.typography.labelMedium)
                         }
                     }
                     Text(
-                        text = listOfNotNull(anime.format.takeIf { it.isNotBlank() }, anime.epsCounter.takeIf { it.isNotBlank() && it != "-" }).joinToString(" · "),
+                        text = listOfNotNull(
+                            anime.format.takeIf { it.isNotBlank() },
+                            anime.epsCounter.takeIf { it.isNotBlank() && it != "-" }
+                        ).joinToString(" · "),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
                 if (anime.genres.isNotEmpty()) {
                     Text(
-                        text = anime.genres.take(3).joinToString(", "),
+                        text = anime.genres.take(3).joinToString(" · "),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -893,7 +666,7 @@ fun AnimeEditorialWideCard(
                         text = anime.synopsis,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 3,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
@@ -913,14 +686,14 @@ fun ScheduleRowCard(
     Card(
         shape = shape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(ext.borderWidthDp.dp, ext.cardBorder),
+        border = if (ext.isLight) BorderStroke(0.5.dp, ext.cardBorder) else null,
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .testTag("schedule_card_${anime.slug}")
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -929,9 +702,9 @@ fun ScheduleRowCard(
                 contentDescription = anime.displayTitle(),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .width(64.dp)
-                    .height(90.dp)
-                    .clip(shape)
+                    .width(60.dp)
+                    .height(84.dp)
+                    .clip(RoundedCornerShape((ext.cornerRadiusDp - 2).coerceAtLeast(4).dp))
             )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -944,25 +717,20 @@ fun ScheduleRowCard(
                     text = anime.genres.take(3).joinToString(" · ").ifBlank { anime.format },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(if (ext.archetype == AnidesuUiArchetype.UKIYOE_NOCTURNE) 12.dp else 4.dp)
-                    ) {
-                        Text(
-                            text = anime.airingScheduleTime.ifBlank { "WIB" },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
-                    }
+                    Text(
+                        text = anime.airingScheduleTime.ifBlank { "WIB" },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     if (anime.nextAiringEpisode > 0) {
                         Text(
-                            text = "Ep ${anime.nextAiringEpisode}",
+                            text = "· Ep ${anime.nextAiringEpisode}",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -993,7 +761,7 @@ fun ShisenSectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f)
         )
         if (actionLabel != null && onActionClick != null) {
@@ -1014,8 +782,8 @@ fun ShisenFloatingDock(
     val items = remember { homeTabItems() }
 
     when (ext.archetype) {
-        // Kurogane: Flush bottom architectural bar with top hairline & active top vermilion bar
-        AnidesuUiArchetype.STUDIO_BRUTALISM -> {
+        // Kurogane: Flush matte obsidian bar with sharp 2dp top indicator accent
+        AnidesuUiArchetype.MATTE_MINIMAL -> {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 modifier = modifier
@@ -1023,8 +791,13 @@ fun ShisenFloatingDock(
                     .windowInsetsPadding(WindowInsets.navigationBars)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(thickness = 1.dp, color = ext.cardBorder)
-                    Row(modifier = Modifier.fillMaxWidth().height(60.dp)) {
+                    HorizontalDivider(thickness = 0.5.dp, color = ext.cardBorder)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
                         items.forEach { item ->
                             val active = item.tab == selectedTab
                             Column(
@@ -1032,30 +805,33 @@ fun ShisenFloatingDock(
                                 verticalArrangement = Arrangement.Center,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
+                                    .height(52.dp)
+                                    .clip(RoundedCornerShape(6.dp))
                                     .clickable { onSelectTab(item.tab) }
                                     .testTag(item.testTag)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(3.dp)
+                                        .width(20.dp)
+                                        .height(2.dp)
+                                        .clip(CircleShape)
                                         .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
                                 )
-                                Spacer(Modifier.weight(1f))
+                                Spacer(Modifier.height(4.dp))
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = item.label,
                                     tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(19.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = item.label.uppercase(Locale.US),
+                                    text = item.label,
                                     style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (active) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
                                 )
-                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -1063,8 +839,8 @@ fun ShisenFloatingDock(
             }
         }
 
-        // Washi: Minimalist warm editorial paper bottom bar with crisp ink underline
-        AnidesuUiArchetype.EDITORIAL_PAPER -> {
+        // Sumi: Editorial ink dock with subtle bottom dot indicator
+        AnidesuUiArchetype.EDITORIAL_INK -> {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
                 modifier = modifier
@@ -1072,11 +848,11 @@ fun ShisenFloatingDock(
                     .windowInsetsPadding(WindowInsets.navigationBars)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(thickness = 1.dp, color = ext.cardBorder)
+                    HorizontalDivider(thickness = 0.5.dp, color = ext.cardBorder)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
                         items.forEach { item ->
@@ -1095,8 +871,9 @@ fun ShisenFloatingDock(
                                     imageVector = item.icon,
                                     contentDescription = item.label,
                                     tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(19.dp)
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Text(
                                     text = item.label,
                                     style = MaterialTheme.typography.labelSmall,
@@ -1104,11 +881,12 @@ fun ShisenFloatingDock(
                                     color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1
                                 )
+                                Spacer(Modifier.height(2.dp))
                                 Box(
                                     modifier = Modifier
-                                        .padding(top = 2.dp)
-                                        .size(width = if (active) 16.dp else 0.dp, height = 2.dp)
-                                        .background(MaterialTheme.colorScheme.primary)
+                                        .size(3.5.dp)
+                                        .clip(CircleShape)
+                                        .background(if (active) MaterialTheme.colorScheme.secondary else Color.Transparent)
                                 )
                             }
                         }
@@ -1117,62 +895,13 @@ fun ShisenFloatingDock(
             }
         }
 
-        // Shibuya '99: Tactile CRT hardware deck keys with active amber phosphor block
-        AnidesuUiArchetype.CASSETTE_CRT -> {
+        // Matcha: Floating calm celadon dock with soft translucent active pill
+        AnidesuUiArchetype.SAGE_CALM -> {
             Surface(
-                color = MaterialTheme.colorScheme.background,
-                border = BorderStroke(1.5.dp, ext.cardBorder),
-                shape = RoundedCornerShape(2.dp),
-                modifier = modifier
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-                    .fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    items.forEach { item ->
-                        val active = item.tab == selectedTab
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
-                                .border(1.dp, if (active) MaterialTheme.colorScheme.primary else ext.cardBorder, RoundedCornerShape(2.dp))
-                                .clickable { onSelectTab(item.tab) }
-                                .testTag(item.testTag)
-                        ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.label,
-                                tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = item.label.take(6).uppercase(Locale.US),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // Yozora: Serene floating midnight-silk capsule with gold-leaf border
-        AnidesuUiArchetype.UKIYOE_NOCTURNE -> {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(22.dp),
                 color = ext.dockSurface,
-                border = BorderStroke(0.75.dp, ext.cardBorder),
-                shadowElevation = 10.dp,
+                border = BorderStroke(0.5.dp, ext.cardBorder),
+                shadowElevation = 4.dp,
                 modifier = modifier
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -1192,10 +921,10 @@ fun ShisenFloatingDock(
                             verticalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
-                                .clip(RoundedCornerShape(20.dp))
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(16.dp))
                                 .background(
-                                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
                                     else Color.Transparent
                                 )
                                 .clickable { onSelectTab(item.tab) }
@@ -1218,6 +947,60 @@ fun ShisenFloatingDock(
                 }
             }
         }
+
+        // Yozora: Sleek full-capsule midnight dock with champagne gold accent
+        AnidesuUiArchetype.MIDNIGHT_VELVET -> {
+            Surface(
+                shape = CircleShape,
+                color = ext.dockSurface,
+                border = BorderStroke(0.75.dp, ext.cardBorder),
+                shadowElevation = 6.dp,
+                modifier = modifier
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEach { item ->
+                        val active = item.tab == selectedTab
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    else Color.Transparent
+                                )
+                                .clickable { onSelectTab(item.tab) }
+                                .testTag(item.testTag)
+                        ) {
+                            Icon(
+                                imageVector = item.icon,
+                                contentDescription = item.label,
+                                tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = item.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1229,7 +1012,7 @@ fun ShisenNavigationRail(
 ) {
     val items = remember { homeTabItems() }
     NavigationRail(
-        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        containerColor = MaterialTheme.colorScheme.surface,
         modifier = modifier
     ) {
         Spacer(Modifier.height(12.dp))

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
@@ -117,7 +118,7 @@ fun DetailScreen(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
                     .padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(18.dp)
             ) {
@@ -131,6 +132,7 @@ fun DetailScreen(
                             anime = anime,
                             uiState = uiState,
                             isBookmarked = isBookmarked,
+                            applyTopStatusPadding = false,
                             onBack = onBack,
                             onPlayResume = {
                                 val targetEp = if (uiState.lastWatchedEp > 0) {
@@ -261,6 +263,7 @@ private fun DetailHeroAndInfo(
     anime: Anime,
     uiState: DetailUiState,
     isBookmarked: Boolean,
+    applyTopStatusPadding: Boolean = true,
     onBack: () -> Unit,
     onPlayResume: () -> Unit,
     onToggleBookmark: () -> Unit,
@@ -295,7 +298,7 @@ private fun DetailHeroAndInfo(
             IconButton(
                 onClick = onBack,
                 modifier = Modifier
-                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .then(if (applyTopStatusPadding) Modifier.windowInsetsPadding(WindowInsets.statusBars) else Modifier)
                     .padding(10.dp)
                     .size(48.dp)
                     .clip(CircleShape)
@@ -424,9 +427,9 @@ private fun DetailHeroAndInfo(
             anime.synopsis.ifBlank { stringResource(R.string.detail_synopsis_empty) }
         }
         Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
-            border = BorderStroke(1.dp, ext.cardBorder),
+            shape = RoundedCornerShape(ext.cornerRadiusDp.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            border = if (ext.isLight) BorderStroke(0.5.dp, ext.cardBorder) else null,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
@@ -641,15 +644,16 @@ private fun EpisodeGridCard(
         (progress.progressMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
+    val cardShape = RoundedCornerShape(ext.cornerRadiusDp.dp)
     Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)),
+        shape = cardShape,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            1.dp,
-            if (isWatched) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else ext.cardBorder
+            0.5.dp,
+            if (isWatched) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else ext.cardBorder
         ),
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(cardShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("episode_card_${episode.number}")
     ) {
@@ -662,7 +666,7 @@ private fun EpisodeGridCard(
                 Text(
                     text = "Episode ${episode.number}",
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Medium
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (download?.status == DownloadEntity.STATUS_COMPLETED) {
@@ -680,17 +684,12 @@ private fun EpisodeGridCard(
                         )
                     }
                     if (isWatched) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = "✓",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
-                            )
-                        }
+                        Icon(
+                            Icons.Rounded.CheckCircle,
+                            contentDescription = "Ditonton",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp)
+                        )
                     }
                 }
             }

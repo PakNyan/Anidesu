@@ -42,8 +42,15 @@ data class Anime(
     var sourceUrl: String = "",
     var streamingEpisodesCount: Int = 0
 ) {
-    fun bestCoverOrBanner(): String =
-        bannerImage.ifBlank { trailerThumbnail.ifBlank { poster } }
+    fun bestCoverOrBanner(): String {
+        val raw = bannerImage.ifBlank { trailerThumbnail.ifBlank { poster } }
+        return if (raw.contains("ytimg.com/vi/", ignoreCase = true)) {
+            raw.replace("/hqdefault.jpg", "/mqdefault.jpg")
+                .replace("/sddefault.jpg", "/mqdefault.jpg")
+        } else {
+            raw
+        }
+    }
 
     fun displayTitle(): String =
         title.ifBlank { englishTitle.ifBlank { romajiTitle.ifBlank { slug } } }
@@ -116,7 +123,8 @@ data class StreamServerOption(
     val quality: String = "HD",
     val category: String = "sub",
     val headers: Map<String, String> = emptyMap(),
-    val isHls: Boolean = true
+    val isHls: Boolean = true,
+    val isWebEmbed: Boolean = false
 )
 
 data class StreamSource(
@@ -131,7 +139,8 @@ data class StreamSource(
     val outroStartSec: Double = -1.0,
     val outroEndSec: Double = -1.0,
     val alternateServers: List<StreamServerOption> = emptyList(),
-    val tierLabel: String = ""
+    val tierLabel: String = "",
+    val isWebEmbed: Boolean = false
 )
 
 @Serializable

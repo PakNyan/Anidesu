@@ -15,6 +15,9 @@ interface ShisenDao {
     @Query("SELECT * FROM history ORDER BY updated_at DESC LIMIT 50")
     suspend fun getHistoryList(): List<HistoryEntity>
 
+    @Query("SELECT * FROM history WHERE slug = :slug LIMIT 1")
+    suspend fun getHistoryBySlug(slug: String): HistoryEntity?
+
     @Query("SELECT last_ep FROM history WHERE slug = :slug LIMIT 1")
     suspend fun getLastWatchedEpisode(slug: String): Int?
 

@@ -128,13 +128,13 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // 1. Themes (4 Bespoke UI/UX Archetypes)
+            // 1. Themes (4 Dark Minimalist UI/UX Styles)
             SectionHeader(stringResource(R.string.settings_section_theme))
             val themes = listOf(
-                Triple(AppSettings.THEME_KUROGANE, "Kurogane // 黒鉄", "Brutalis Studio · Sudut 4dp & Indeks Monospace") to listOf(Color(0xFF0E1014), Color(0xFF15181F), Color(0xFFFF462E)),
-                Triple(AppSettings.THEME_WASHI, "Washi // 和紙", "Editorial Terang · Kertas Kyoto & Serif Klasik") to listOf(Color(0xFFF5F0E6), Color(0xFF264653), Color(0xFFD64527)),
-                Triple(AppSettings.THEME_SHIBUYA99, "Shibuya '99 // 渋谷99", "Kaset CRT '99 · Monitor Scanline & Fosfor Amber") to listOf(Color(0xFF0B0D0A), Color(0xFFFFB000), Color(0xFFA3FF12)),
-                Triple(AppSettings.THEME_YOZORA, "Yozora // 夜空", "Nokturnal Ukiyo-e · Nila Malam & Emas Kinpaku") to listOf(Color(0xFF0A0F1A), Color(0xFF111827), Color(0xFFD9B15F))
+                Triple(AppSettings.THEME_KUROGANE, "Kurogane · 黒鉄", "Obsidian matte & koral, split hero arsitektural") to listOf(Color(0xFF0C0D10), Color(0xFF14161B), Color(0xFFE06D58)),
+                Triple(AppSettings.THEME_SUMI, "Sumi · 墨", "Tinta arang gelap & gading hangat, galeri serif editorial") to listOf(Color(0xFF0E0D0C), Color(0xFF161413), Color(0xFFE4DDD1)),
+                Triple(AppSettings.THEME_MATCHA, "Matcha · 抹茶", "Malam pinus gelap & sage lembut, kartu inset tenang") to listOf(Color(0xFF090F0D), Color(0xFF111A16), Color(0xFF84B894)),
+                Triple(AppSettings.THEME_YOZORA, "Yozora · 夜空", "Nila tengah malam & emas champagne, kapsul sinematik") to listOf(Color(0xFF080B14), Color(0xFF101624), Color(0xFFD4B97E))
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 themes.forEach { (meta, swatches) ->
@@ -190,19 +190,47 @@ fun SettingsBottomSheet(
             // 2. Layouts
             SectionHeader(stringResource(R.string.settings_section_layout))
             val layouts = listOf(
-                "original" to R.string.settings_layout_original,
-                "editorial" to R.string.settings_layout_editorial,
-                "compact" to R.string.settings_layout_compact,
-                "shelf" to R.string.settings_layout_shelf
+                Triple("original", "Klasik 2 Kolom", "Spotlight hero atas, grid 2 kolom & dock navigasi bawah"),
+                Triple("editorial", "Majalah Detail", "Kartu lebar berdetail sinopsis penuh, judul & gambar besar"),
+                Triple("compact", "Galeri Padat 3 Kolom", "Grid poster rapat 3 kolom untuk ruang muat maksimal"),
+                Triple("shelf", "Rak Streaming", "Rak horizontal OTT swimlane ala TV & platform video")
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                layouts.forEach { (id, resId) ->
-                    FilterChip(
-                        selected = settings.layoutMode == id,
-                        onClick = { AppSettings.setLayoutMode(context, id) },
-                        label = { Text(stringResource(resId)) },
-                        modifier = Modifier.testTag("settings_layout_$id")
-                    )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                layouts.forEach { (id, name, desc) ->
+                    val selected = settings.layoutMode == id
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            )
+                            .border(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable { AppSettings.setLayoutMode(context, id) }
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                            .testTag("settings_layout_$id"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = name,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = desc,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
 

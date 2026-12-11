@@ -140,19 +140,33 @@ object DeepTranslateClient {
             .header("Referer", "https://deeptranslate.ai/translate")
             .header("Origin", "https://deeptranslate.ai")
             .build()
-        HTTP_CLIENT.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful || resp.body == null) throw IOException("HTTP error: ${resp.code}")
-            val translationText = JSONObject(resp.body!!.string()).optString("translation", "")
-            if (translationText.isEmpty()) throw IOException("Empty translation output")
-            val parsed = parseSrtTranslation(batch, translationText) ?: return null
-            val untranslated = batch.indices.count {
-                SmartLexicon.isLikelyUntranslatedEnglish(batch[it].text, parsed[it].text)
+        try {
+            HTTP_CLIENT.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful && resp.body != null) {
+                    val rawStr = resp.body!!.string()
+                    val translationText = runCatching { JSONObject(rawStr).optString("translation", "") }.getOrDefault("")
+                    if (translationText.isNotBlank()) {
+                        val parsed = parseSrtTranslation(batch, translationText)
+                        if (parsed != null && parsed.size == batch.size) {
+                            return parsed
+                        }
+                    }
+                }
             }
-            if (batch.isNotEmpty() && untranslated * 100 / batch.size > 50) {
-                throw IOException("DeepTranslate mengembalikan teks bahasa Inggris tanpa terjemahan")
-            }
-            return parsed
+        } catch (_: Exception) {
+            // Fall through to GTX+ & SmartLexicon fallback
         }
+
+        // Resilient fallback: Google GTX + SmartLexicon fansub post-processing
+        val gtxTexts = runCatching { GtxTranslator.translateBatchSync(batch) }.getOrNull()
+        if (gtxTexts != null && gtxTexts.size == batch.size) {
+            return batch.indices.map { i ->
+                val tr = gtxTexts[i]
+                val sanitized = SmartLexicon.sanitizeFansubId(tr.ifBlank { batch[i].text }, false)
+                SubtitleCue(batch[i].startMs, batch[i].endMs, sanitized)
+            }
+        }
+        return batch.map { SubtitleCue(it.startMs, it.endMs, SmartLexicon.applyUniversalLexicon(it.text)) }
     }
 
     private fun buildSrtString(cues: List<SubtitleCue>, startIndex: Int): String {

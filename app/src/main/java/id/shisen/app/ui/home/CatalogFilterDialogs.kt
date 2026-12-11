@@ -82,13 +82,15 @@ fun CatalogFilterBottomSheet(
                     "SCORE_DESC" to stringResource(R.string.sort_score),
                     "TRENDING_DESC" to stringResource(R.string.sort_trending),
                     "START_DATE_DESC" to stringResource(R.string.sort_recent),
+                    "START_DATE" to stringResource(R.string.sort_oldest),
                     "FAVOURITES_DESC" to stringResource(R.string.sort_favorites),
                     "TITLE_ROMAJI" to stringResource(R.string.sort_alpha)
                 ).forEach { (key, label) ->
                     FilterChip(
                         selected = sort == key,
                         onClick = { sort = key },
-                        label = { Text(label) }
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("filter_sort_${key.lowercase()}")
                     )
                 }
             }

@@ -88,13 +88,13 @@ object HttpClientProvider {
                 }
                 val host = orig.url.host.lowercase(Locale.US)
                 if (NetworkConfig.isMegaCdnHost(host)) {
-                    if (orig.header("Referer").isNullOrBlank()) {
-                        val ref = NetworkConfig.resolveAppropriateReferer(host, null, orig.url.toString())
-                        reqBuilder.header("Referer", ref)
+                    val resolvedRef = orig.header("Referer")
+                        ?: NetworkConfig.resolveAppropriateReferer(host, null, orig.url.toString())
+                    if (orig.header("Referer").isNullOrBlank() && resolvedRef.isNotBlank()) {
+                        reqBuilder.header("Referer", resolvedRef)
                     }
-                    if (orig.header("Origin").isNullOrBlank()) {
-                        val ref = orig.header("Referer") ?: NetworkConfig.resolveAppropriateReferer(host, null, orig.url.toString())
-                        reqBuilder.header("Origin", ref.trimEnd('/'))
+                    if (orig.header("Origin").isNullOrBlank() && resolvedRef.isNotBlank()) {
+                        reqBuilder.header("Origin", resolvedRef.trimEnd('/'))
                     }
                 }
                 val resp: Response = chain.proceed(reqBuilder.build())

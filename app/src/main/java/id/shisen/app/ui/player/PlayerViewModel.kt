@@ -10,9 +10,11 @@ import id.shisen.app.data.db.ShisenRepository
 import id.shisen.app.data.download.EpisodeDownloadManager
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
+import id.shisen.app.data.model.StreamServerOption
 import id.shisen.app.data.model.StreamSource
 import id.shisen.app.data.model.SubtitleCue
 import id.shisen.app.data.model.SubtitleTrack
+import id.shisen.app.data.service.AniListClient
 import id.shisen.app.data.service.StreamResolver
 import id.shisen.app.data.subtitle.AnimeToshoClient
 import id.shisen.app.data.subtitle.AudioSpeechSyncEngine
@@ -23,9 +25,16 @@ import id.shisen.app.data.subtitle.SubtitleParser
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.PlaybackDataHolder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
@@ -45,6 +54,7 @@ data class PlayerUiState(
     val isResolvingStream: Boolean = true,
     val streamError: String? = null,
     val streamSource: StreamSource? = null,
+    val streamReloadToken: Int = 0,
     val isOfflinePlayback: Boolean = false,
     val resumePositionMs: Long = 0L,
     val currentSubtitleText: String = "",
@@ -54,6 +64,8 @@ data class PlayerUiState(
     val subtitleOffsetMs: Long = 0L,
     val subtitleSpeedRatio: Double = 1.0,
     val currentSpeed: Float = 1.0f,
+    val selectedQuality: String = "Auto",
+    val availableQualities: List<String> = listOf("Auto", "1080p", "720p", "480p", "360p"),
     val activeSkipType: String? = null, // "OP" or "ED"
     val activeSkipEndMs: Long = -1L,
     val isLocked: Boolean = false,
@@ -61,7 +73,13 @@ data class PlayerUiState(
     val fansubResults: List<FansubSearchItem> = emptyList(),
     val isSearchingFansub: Boolean = false,
     val toastMessage: String? = null
-)
+) {
+    fun allAvailableServers(): List<StreamServerOption> {
+        return streamSource?.alternateServers.orEmpty()
+            .filter { !it.isWebEmbed && it.url.isNotBlank() }
+            .distinctBy { it.url }
+    }
+}
 
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val appCtx = application.applicationContext
@@ -70,6 +88,29 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val watchedEpisodesFlow: StateFlow<Set<Int>> = _uiState
+        .map { it.anime.slug }
+        .distinctUntilChanged()
+        .flatMapLatest { slug ->
+            if (slug.isBlank()) flowOf(emptySet())
+            else repo.observeWatchedEpisodes(slug)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val progressMapFlow: StateFlow<Map<Int, PlaybackProgress>> = _uiState
+        .map { it.anime.slug }
+        .distinctUntilChanged()
+        .flatMapLatest { slug ->
+            if (slug.isBlank()) flowOf(emptyMap())
+            else repo.observeProgressMap(slug)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
+    private val failedStreamUrls = HashSet<String>()
+    private var enrichedAnimeSlug: String? = null
 
     init {
         subtitleManager.listener = object : SubtitleManager.Listener {
@@ -94,8 +135,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         loadEpisode(anime, ep, list)
     }
 
-    fun loadEpisode(anime: Anime, ep: Episode, episodeList: List<Episode> = _uiState.value.episodes) {
+    fun loadEpisode(
+        anime: Anime,
+        ep: Episode,
+        episodeList: List<Episode> = _uiState.value.episodes,
+        clearCaches: Boolean = false
+    ) {
         AudioSpeechSyncEngine.reset()
+        failedStreamUrls.clear()
+        if (clearCaches) {
+            StreamResolver.clearNegativeCache()
+        }
         PlaybackDataHolder.currentAnime = anime
         PlaybackDataHolder.currentEpisode = ep
         if (episodeList.isNotEmpty()) PlaybackDataHolder.currentEpisodeList = episodeList
@@ -108,6 +158,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 isResolvingStream = true,
                 streamError = null,
                 streamSource = null,
+                streamReloadToken = it.streamReloadToken + 1,
                 currentSubtitleText = "",
                 subtitleOffsetMs = 0L,
                 subtitleSpeedRatio = 1.0
@@ -117,12 +168,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         subtitleManager.currentSpeedRatio = 1.0
 
         viewModelScope.launch(Dispatchers.IO) {
-            val savedProg: PlaybackProgress = repo.getEpisodeProgress(anime.slug, ep.number)
+            val resolvedAnime = enrichEpisodesIfSparse(anime, ep)
+            val savedProg: PlaybackProgress = repo.getEpisodeProgress(resolvedAnime.slug, ep.number)
             val resumeMs = if (savedProg.shouldResume()) savedProg.progressMs else 0L
 
             // Check offline download first
-            val dlRec = repo.getDownloadById(id.shisen.app.data.db.DownloadEntity.buildId(anime.slug, ep.number))
-            val completedMedia3 = EpisodeDownloadManager.getInstance(appCtx).getCompletedMedia3Download(anime.slug, ep.number)
+            val dlRec = repo.getDownloadById(id.shisen.app.data.db.DownloadEntity.buildId(resolvedAnime.slug, ep.number))
+            val completedMedia3 = EpisodeDownloadManager.getInstance(appCtx).getCompletedMedia3Download(resolvedAnime.slug, ep.number)
             if (dlRec != null && completedMedia3 != null && dlRec.streamUrl.isNotBlank()) {
                 val offSrc = StreamSource(
                     url = dlRec.streamUrl,
@@ -136,7 +188,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         isResolvingStream = false,
                         streamSource = offSrc,
                         isOfflinePlayback = true,
-                        resumePositionMs = resumeMs
+                        resumePositionMs = resumeMs,
+                        streamReloadToken = it.streamReloadToken + 1
                     )
                 }
                 if (dlRec.subtitlePath.isNotEmpty()) {
@@ -146,23 +199,37 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
 
-            StreamResolver.resolve(anime, ep, object : StreamResolver.Callback {
+            StreamResolver.resolve(resolvedAnime, ep, object : StreamResolver.Callback {
                 override fun onSuccess(source: StreamSource) {
                     PlaybackDataHolder.currentStreamSource = source
                     _uiState.update {
                         it.copy(
                             isResolvingStream = false,
                             streamSource = source,
+                            streamError = null,
                             isOfflinePlayback = false,
-                            resumePositionMs = resumeMs
+                            resumePositionMs = resumeMs,
+                            streamReloadToken = it.streamReloadToken + 1
                         )
                     }
                     subtitleManager.loadFromTracks(
                         tracks = source.subtitles,
-                        anime = anime,
+                        anime = resolvedAnime,
                         epNumber = ep.number,
                         defaultSubLang = AppSettings.getDefaultSubLang(appCtx)
                     )
+                }
+
+                override fun onServersUpdated(updatedSource: StreamSource) {
+                    PlaybackDataHolder.currentStreamSource = updatedSource
+                    _uiState.update { st ->
+                        val cur = st.streamSource
+                        if (cur != null) {
+                            st.copy(streamSource = cur.copy(alternateServers = updatedSource.alternateServers))
+                        } else {
+                            st.copy(streamSource = updatedSource)
+                        }
+                    }
                 }
 
                 override fun onError(t: Throwable) {
@@ -177,8 +244,125 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private suspend fun enrichEpisodesIfSparse(anime: Anime, activeEp: Episode): Anime {
+        if (anime.slug.isBlank()) return anime
+        val inferredAid = anime.anilistId.takeIf { it > 0 }
+            ?: anime.id.takeIf { it > 0 }
+            ?: anime.slug.substringAfterLast('-').toIntOrNull()
+            ?: 0
+        val existingCount = _uiState.value.episodes.size
+        val needsMetadata = existingCount <= 1 ||
+            anime.synopsis.isBlank() ||
+            anime.totalEpisodes == 0 ||
+            anime.anilistId <= 0 ||
+            anime.idMal <= 0 ||
+            (anime.romajiTitle.isBlank() && anime.englishTitle.isBlank()) ||
+            anime.genres.isEmpty() ||
+            anime.seasonYear <= 0
+        if (!needsMetadata || enrichedAnimeSlug == anime.slug) {
+            return if (inferredAid > 0 && anime.anilistId <= 0) anime.copy(anilistId = inferredAid, id = inferredAid) else anime
+        }
+        enrichedAnimeSlug = anime.slug
+        var enrichedResult = anime
+        runCatching {
+            val safe = AppSettings.isSafeModeEnabled(appCtx)
+            val (detailed, _) = AniListClient.fetchRelationsAndDetails(inferredAid, anime.displayTitle(), safe)
+            if (detailed != null) {
+                detailed.slug = anime.slug
+                val airedCount = detailed.inferReleasedEpisodeCount().coerceAtLeast(activeEp.number)
+                val currentList = _uiState.value.episodes
+                val nextEpisodes = if (!detailed.format.equals("MOVIE", true) && airedCount > currentList.size) {
+                    (1..airedCount).map { num ->
+                        currentList.firstOrNull { it.number == num }
+                            ?: Episode(number = num, thumbnail = detailed.bannerImage.ifBlank { detailed.poster })
+                    }
+                } else {
+                    currentList
+                }
+                PlaybackDataHolder.currentAnime = detailed
+                PlaybackDataHolder.currentEpisodeList = nextEpisodes
+                enrichedResult = detailed
+                _uiState.update { st ->
+                    if (st.anime.slug != anime.slug) st
+                    else st.copy(anime = detailed, episodes = nextEpisodes)
+                }
+            }
+        }
+        return enrichedResult
+    }
+
+    fun reportPlaybackError(errorMsg: String) {
+        val st = _uiState.value
+        val cur = st.streamSource
+        if (cur != null && cur.url.isNotBlank()) {
+            failedStreamUrls.add(cur.url)
+        }
+
+        // Try next untried Media3 ExoPlayer server first
+        val allServers = st.allAvailableServers()
+        val nextNative = allServers.firstOrNull { !it.isWebEmbed && it.url !in failedStreamUrls }
+        if (nextNative != null) {
+            switchToStreamServer(nextNative)
+            _uiState.update { it.copy(toastMessage = "Beralih ke server cadangan: ${nextNative.name}") }
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                streamError = "Koneksi video terputus ($errorMsg). Silakan coba ulang atau ganti server."
+            )
+        }
+    }
+
+    fun switchToStreamServer(option: StreamServerOption) {
+        val st = _uiState.value
+        val existing = st.streamSource
+        val updatedSource = if (existing != null) {
+            existing.copy(
+                url = option.url,
+                headers = option.headers,
+                isHls = option.isHls,
+                quality = option.quality,
+                serverName = option.name,
+                tierLabel = option.name,
+                isWebEmbed = false
+            )
+        } else {
+            StreamSource(
+                url = option.url,
+                isHls = option.isHls,
+                quality = option.quality,
+                serverName = option.name,
+                headers = option.headers,
+                alternateServers = listOf(option),
+                tierLabel = option.name,
+                isWebEmbed = false
+            )
+        }
+        _uiState.update {
+            it.copy(
+                isResolvingStream = false,
+                streamError = null,
+                streamSource = updatedSource,
+                streamReloadToken = it.streamReloadToken + 1,
+                selectedQuality = option.quality.ifBlank { it.selectedQuality }
+            )
+        }
+    }
+
+    fun selectQuality(quality: String) {
+        _uiState.update { it.copy(selectedQuality = quality) }
+        val st = _uiState.value
+        val match = st.streamSource?.alternateServers?.firstOrNull { it.quality.equals(quality, true) }
+        if (match != null) {
+            switchToStreamServer(match)
+        } else {
+            _uiState.update { it.copy(toastMessage = "Kualitas diatur ke $quality") }
+        }
+    }
+
     fun updatePlaybackPosition(positionMs: Long, durationMs: Long, seekAction: (Long) -> Unit) {
-        val text = if (_uiState.value.isSubtitleLoading && subtitleManager.currentEngine == "smart_merge") {
+        val text = if (_uiState.value.isSubtitleLoading && subtitleManager.currentCues.isEmpty()) {
             ""
         } else {
             subtitleManager.getCurrentSubtitleText(positionMs)
@@ -227,7 +411,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 poster = st.anime.poster,
                 ep = st.episode.number,
                 progressMs = positionMs,
-                durationMs = durationMs
+                durationMs = durationMs,
+                anilistId = st.anime.anilistId.takeIf { it > 0 } ?: st.anime.id,
+                malId = st.anime.idMal,
+                genres = st.anime.genres,
+                seasonYear = st.anime.seasonYear
             )
         }
     }
@@ -249,22 +437,47 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun forceSmartMergeId() {
         val st = _uiState.value
         val tracks = st.streamSource?.subtitles.orEmpty()
-        subtitleManager.loadFromEnglishSource(SubtitleTrack.findEnglishTrack(tracks), st.anime, st.episode.number, forceAiRefresh = true)
+        _uiState.update { it.copy(subtitleModeLabel = "SmartFansub & Lexicon ID", isSubtitleLoading = true) }
+        subtitleManager.loadFromEnglishSource(
+            SubtitleTrack.findEnglishTrack(tracks),
+            st.anime,
+            st.episode.number,
+            forceAiRefresh = true
+        )
     }
 
     fun triggerDeepTranslate() {
         val st = _uiState.value
         val tracks = st.streamSource?.subtitles.orEmpty()
         val en = SubtitleTrack.findEnglishTrack(tracks)
-        if (en == null) {
-            _uiState.update { it.copy(toastMessage = "Track English tidak tersedia untuk DeepTranslate") }
-            return
-        }
+        val url = en?.url.orEmpty()
+        _uiState.update { it.copy(subtitleModeLabel = "DeepTranslate AI ID", isSubtitleLoading = true) }
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                val cues = subtitleManager.fetchTrackCues(en.url)
-                subtitleManager.triggerDeepTranslate("${st.anime.slug}_ep${st.episode.number}", cues, forceRefresh = false)
-            }
+            val cues = if (url.isNotBlank()) {
+                runCatching { subtitleManager.fetchTrackCues(url) }.getOrNull()
+            } else null
+            val finalCues = cues.takeIf { !it.isNullOrEmpty() }
+                ?: subtitleManager.currentCues.takeIf { it.isNotEmpty() }
+                ?: runCatching {
+                    val isMovie = st.anime.format.equals("MOVIE", true)
+                    val toshoEn = AnimeToshoClient.searchSync(st.anime.displayTitle(), st.episode.number, isMovie, "en")
+                    if (toshoEn.isNotEmpty()) {
+                        var fetched: List<SubtitleCue>? = null
+                        val latch = java.util.concurrent.CountDownLatch(1)
+                        AnimeToshoClient.downloadAndParseAsync(toshoEn[0].downloadUrl, object : AnimeToshoClient.DownloadCallback {
+                            override fun onSuccess(cues: List<SubtitleCue>) { fetched = cues; latch.countDown() }
+                            override fun onError(error: String) { latch.countDown() }
+                        })
+                        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                        fetched
+                    } else null
+                }.getOrNull()
+                ?: listOf(SubtitleCue(0L, 5000L, "Episode ${st.episode.number} - ${st.anime.displayTitle()}"))
+            subtitleManager.triggerDeepTranslate(
+                url.ifBlank { "${st.anime.slug}_ep${st.episode.number}" },
+                finalCues,
+                forceRefresh = true
+            )
         }
     }
 
@@ -381,13 +594,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 subtitleOffsetMs = optimal,
                 toastMessage = "Auto-Sync Audio diterapkan: ${optimal}ms"
             )
-        }
-    }
-
-    fun switchToStreamServer(url: String, headers: Map<String, String>) {
-        val cur = _uiState.value.streamSource ?: return
-        _uiState.update {
-            it.copy(streamSource = cur.copy(url = url, headers = headers, isHls = url.contains(".m3u8", true)))
         }
     }
 

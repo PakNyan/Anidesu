@@ -45,8 +45,9 @@ object AppSettings {
     private const val KEY_STORAGE_TYPE = "download_storage_type"
 
     const val THEME_KUROGANE = "kurogane"
-    const val THEME_WASHI = "washi"
-    const val THEME_SHIBUYA99 = "shibuya99"
+    const val THEME_SUMI = "sumi"
+    const val THEME_WASHI = THEME_SUMI
+    const val THEME_MATCHA = "matcha"
     const val THEME_YOZORA = "yozora"
 
     private val _state = MutableStateFlow(SettingsSnapshot())
@@ -89,8 +90,8 @@ object AppSettings {
     }
 
     fun normalizeTheme(raw: String?): String = when (raw?.lowercase(Locale.US)) {
-        THEME_WASHI -> THEME_WASHI
-        THEME_SHIBUYA99 -> THEME_SHIBUYA99
+        "sumi", "washi" -> THEME_SUMI
+        THEME_MATCHA -> THEME_MATCHA
         THEME_YOZORA -> THEME_YOZORA
         else -> THEME_KUROGANE
     }

@@ -3,6 +3,7 @@ package id.shisen.app
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
@@ -10,10 +11,16 @@ import android.os.Bundle
 import android.provider.Settings
 import android.util.Base64
 import android.util.Rational
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -46,16 +53,23 @@ import id.shisen.app.ui.home.HomeViewModel
 import id.shisen.app.ui.navigation.DetailRoute
 import id.shisen.app.ui.navigation.HomeRoute
 import id.shisen.app.ui.navigation.PlayerRoute
+import id.shisen.app.ui.player.PlaybackService
 import id.shisen.app.ui.player.PlayerScreen
 import id.shisen.app.ui.player.PlayerViewModel
 import id.shisen.app.ui.settings.AppUpdateDialogs
 import id.shisen.app.ui.settings.SettingsBottomSheet
+import id.shisen.app.ui.theme.AnidesuBootOverlay
 import id.shisen.app.ui.theme.ShisenAtmosphericBackdrop
 import id.shisen.app.ui.theme.ShisenTheme
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.AppUpdateManager
 import id.shisen.app.util.LocaleHelper
 import id.shisen.app.util.PlaybackDataHolder
+import id.shisen.app.util.SleepAndIdleManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -87,16 +101,45 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by AppSettings.state.collectAsStateWithLifecycle()
+            val sleepState by SleepAndIdleManager.state.collectAsStateWithLifecycle()
+            val lifecycleOwner = LocalLifecycleOwner.current
             val widthSizeClass = calculateWindowSizeClass(this).widthSizeClass
             val navController = rememberNavController()
             val homeViewModel: HomeViewModel = viewModel()
             val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
             val downloads by homeViewModel.downloadsFlow.collectAsStateWithLifecycle()
 
+            var showBootSplash by remember { mutableStateOf(true) }
             var showSettingsSheet by remember { mutableStateOf(false) }
             var showDownloadsSheet by remember { mutableStateOf(false) }
             val snackbarHostState = remember { SnackbarHostState() }
 
+            LaunchedEffect(lifecycleOwner) {
+                SleepAndIdleManager.recordInteraction()
+                lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        delay(1000L)
+                        SleepAndIdleManager.tick()
+                    }
+                }
+            }
+
+            LaunchedEffect(sleepState.shutdownReason) {
+                if (sleepState.shutdownReason != null) {
+                    stopService(Intent(this@MainActivity, PlaybackService::class.java))
+                    PlaybackDataHolder.clearPlayback()
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    window.attributes = window.attributes.apply {
+                        screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                    }
+                    SleepAndIdleManager.consumeShutdown()
+                    if (!isFinishing && !isDestroyed) {
+                        finishAndRemoveTask()
+                    }
+                }
+            }
+
+            var wasPlayerActive by remember { mutableStateOf(false) }
             val backStackEntry by navController.currentBackStackEntryAsState()
             LaunchedEffect(backStackEntry) {
                 val route = backStackEntry?.destination?.route.orEmpty()
@@ -109,12 +152,22 @@ class MainActivity : ComponentActivity() {
                 homeViewModel.consumeToast()
             }
 
-            val isLightTheme = settings.themeId == AppSettings.THEME_WASHI
-            LaunchedEffect(isLightTheme, isPlayerDestinationActive) {
+            LaunchedEffect(isPlayerDestinationActive) {
                 val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-                val useDarkIcons = isLightTheme && !isPlayerDestinationActive
-                controller.isAppearanceLightStatusBars = useDarkIcons
-                controller.isAppearanceLightNavigationBars = useDarkIcons
+                controller.isAppearanceLightStatusBars = false
+                controller.isAppearanceLightNavigationBars = false
+                if (isPlayerDestinationActive) {
+                    wasPlayerActive = true
+                } else {
+                    controller.systemBarsBehavior =
+                        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+                    controller.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    if (wasPlayerActive && resources.configuration.smallestScreenWidthDp < 600) {
+                        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    }
+                    wasPlayerActive = false
+                    window.decorView.requestApplyInsets()
+                }
             }
 
             ShisenTheme(themeId = settings.themeId) {
@@ -178,7 +231,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                composable<PlayerRoute> {
+                                composable<PlayerRoute>(
+                                    enterTransition = { fadeIn(tween(150)) },
+                                    exitTransition = { ExitTransition.None },
+                                    popExitTransition = { ExitTransition.None }
+                                ) {
                                     val playerVm: PlayerViewModel = viewModel()
                                     PlayerScreen(
                                         viewModel = playerVm,
@@ -241,16 +298,42 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+
+                    if (showBootSplash) {
+                        AnidesuBootOverlay(
+                            onFinished = { showBootSplash = false }
+                        )
+                    }
                 }
             }
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        SleepAndIdleManager.recordInteraction()
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        SleepAndIdleManager.recordInteraction()
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+        if (ev != null && (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE)) {
+            SleepAndIdleManager.recordInteraction()
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        SleepAndIdleManager.recordInteraction()
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (isPlayerDestinationActive) {
-            enterPlayerPip()
-        }
+        // Do not auto-enter Picture-in-Picture on Home button press; PlayerScreen pauses playback on ON_PAUSE/ON_STOP.
     }
 
     override fun onPictureInPictureModeChanged(

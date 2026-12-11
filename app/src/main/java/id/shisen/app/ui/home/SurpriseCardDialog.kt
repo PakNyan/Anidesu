@@ -103,8 +103,8 @@ fun SurpriseCardDialog(
                         rotationY = rotation
                         cameraDistance = 12f * density
                     }
-                    .clip(RoundedCornerShape(24.dp))
-                    .border(2.dp, ext.glowPrimary, RoundedCornerShape(24.dp))
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(1.dp, ext.cardBorder, RoundedCornerShape(20.dp))
                     .testTag("surprise_card_surface")
                     .clickable { revealed = !revealed }
             ) {
@@ -136,7 +136,7 @@ fun SurpriseCardDialog(
                             )
                             Spacer(Modifier.height(16.dp))
                             Text(
-                                text = "アニです • ANIDESU",
+                                text = "Anidesu",
                                 style = MaterialTheme.typography.titleLarge,
                                 color = MaterialTheme.colorScheme.onSurface
                             )

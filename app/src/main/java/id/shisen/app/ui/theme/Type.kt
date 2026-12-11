@@ -13,38 +13,36 @@ val PlusJakartaSansFamily = FontFamily(Font(R.font.plus_jakarta_sans, FontWeight
 val SpaceGroteskFamily = FontFamily(Font(R.font.space_grotesk, FontWeight.Bold))
 val JetBrainsMonoFamily = FontFamily(Font(R.font.jetbrains_mono, FontWeight.Medium))
 val PlayfairDisplayFamily = FontFamily(Font(R.font.playfair_display, FontWeight.Bold))
-val ChakraPetchFamily = FontFamily(Font(R.font.chakra_petch, FontWeight.Bold))
 val NewsreaderFamily = FontFamily(Font(R.font.newsreader, FontWeight.SemiBold))
 
 fun anidesuTypographyFor(themeId: String): Typography {
-    val (displayFamily, labelFamily, tracking) = when (themeId) {
-        AppSettings.THEME_WASHI -> Triple(PlayfairDisplayFamily, PlusJakartaSansFamily, (-0.3).sp)
-        AppSettings.THEME_SHIBUYA99 -> Triple(ChakraPetchFamily, JetBrainsMonoFamily, 0.4.sp)
-        AppSettings.THEME_YOZORA -> Triple(NewsreaderFamily, PlusJakartaSansFamily, (-0.1).sp)
-        else -> Triple(SpaceGroteskFamily, JetBrainsMonoFamily, (-0.4).sp) // KUROGANE
+    val displayFamily = when (themeId) {
+        AppSettings.THEME_SUMI -> PlayfairDisplayFamily
+        AppSettings.THEME_YOZORA -> NewsreaderFamily
+        AppSettings.THEME_MATCHA -> PlusJakartaSansFamily
+        else -> SpaceGroteskFamily
     }
 
     return Typography(
         displaySmall = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 28.sp,
-            lineHeight = 34.sp,
-            letterSpacing = tracking
+            fontSize = 26.sp,
+            lineHeight = 32.sp,
+            letterSpacing = (-0.3).sp
         ),
         headlineMedium = TextStyle(
             fontFamily = displayFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 22.sp,
             lineHeight = 28.sp,
-            letterSpacing = tracking
+            letterSpacing = (-0.2).sp
         ),
         titleLarge = TextStyle(
             fontFamily = displayFamily,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 19.sp,
-            lineHeight = 25.sp,
-            letterSpacing = tracking
+            lineHeight = 25.sp
         ),
         titleMedium = TextStyle(
             fontFamily = displayFamily,
@@ -77,23 +75,22 @@ fun anidesuTypographyFor(themeId: String): Typography {
             lineHeight = 17.sp
         ),
         labelLarge = TextStyle(
-            fontFamily = labelFamily,
+            fontFamily = PlusJakartaSansFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp,
             lineHeight = 18.sp
         ),
         labelMedium = TextStyle(
-            fontFamily = labelFamily,
+            fontFamily = PlusJakartaSansFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 12.sp,
             lineHeight = 16.sp
         ),
         labelSmall = TextStyle(
-            fontFamily = labelFamily,
+            fontFamily = PlusJakartaSansFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 11.sp,
-            lineHeight = 15.sp,
-            letterSpacing = 0.35.sp
+            lineHeight = 15.sp
         )
     )
 }

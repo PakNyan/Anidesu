@@ -238,12 +238,11 @@ class SubtitleManager(private val context: Context) {
         val seq = loadSeq.incrementAndGet()
         setMode("id", "smart_merge")
         isSyncingOrTranslating = true
-        currentCues = emptyList()
         listener?.onSubtitleStatusChanged("Mencari subtitle Indonesia & fansub...", true)
 
         Thread {
             try {
-                val builtinEnCues = if (enTrack != null && enTrack.url.isNotBlank()) {
+                var baseEnCues = if (enTrack != null && enTrack.url.isNotBlank()) {
                     runCatching { fetchTrackCues(enTrack.url) }.getOrElse { emptyList() }
                 } else emptyList()
 
@@ -262,16 +261,16 @@ class SubtitleManager(private val context: Context) {
                         override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
                         override fun onError(error: String) { latch.countDown() }
                     })
-                    latch.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                    latch.await(6, java.util.concurrent.TimeUnit.SECONDS)
                     if (seq != loadSeq.get()) return@Thread
                     val extCues = loaded
                     if (!extCues.isNullOrEmpty()) {
-                        val merged = mergeFansubWithGapsIfValid(builtinEnCues, extCues)
+                        val merged = mergeFansubWithGapsIfValid(baseEnCues, extCues)
                         if (merged != null) {
                             currentCues = merged
                             isSyncingOrTranslating = false
                             listener?.onSubtitleStatusChanged(null, false)
-                            listener?.onCuesReady(merged, "Fansub ID (Smart Merge)")
+                            listener?.onCuesReady(merged, "SmartFansub & Lexicon ID")
                             return@Thread
                         }
                     }
@@ -288,24 +287,65 @@ class SubtitleManager(private val context: Context) {
                         override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
                         override fun onError(error: String) { latch.countDown() }
                     })
-                    latch.await(10, java.util.concurrent.TimeUnit.SECONDS)
+                    latch.await(6, java.util.concurrent.TimeUnit.SECONDS)
                     if (seq != loadSeq.get()) return@Thread
                     val extCues = loaded
                     if (!extCues.isNullOrEmpty()) {
                         val normalized = SmartLexicon.automateOpenSubtitlesPronouns(extCues)
-                        val merged = mergeFansubWithGapsIfValid(builtinEnCues, normalized)
+                        val merged = mergeFansubWithGapsIfValid(baseEnCues, normalized)
                         if (merged != null) {
                             currentCues = merged
                             isSyncingOrTranslating = false
                             listener?.onSubtitleStatusChanged(null, false)
-                            listener?.onCuesReady(merged, "OpenSubtitles ID")
+                            listener?.onCuesReady(merged, "SmartFansub & Lexicon ID")
                             return@Thread
                         }
                     }
                 }
 
-                // 3. Fallback Terjemahan GTX+ -> Optional BYOK AI TLC Refinement (TANPA tampilkan English mentah)
-                if (builtinEnCues.isEmpty()) {
+                // 3. Fallback: Cari English cues jika baseEnCues kosong agar terjemahan GTX+ / AI tetap berjalan
+                if (baseEnCues.isEmpty()) {
+                    val toshoEn = runCatching {
+                        AnimeToshoClient.searchSync(anime.displayTitle(), epNumber, isMovie, "en")
+                    }.getOrElse { emptyList() }
+                    for (cand in toshoEn.take(2)) {
+                        var loaded: List<SubtitleCue>? = null
+                        val latch = java.util.concurrent.CountDownLatch(1)
+                        AnimeToshoClient.downloadAndParseAsync(cand.downloadUrl, object : AnimeToshoClient.DownloadCallback {
+                            override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
+                            override fun onError(error: String) { latch.countDown() }
+                        })
+                        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                        if (!loaded.isNullOrEmpty()) {
+                            baseEnCues = loaded!!
+                            break
+                        }
+                    }
+                }
+                if (baseEnCues.isEmpty()) {
+                    val openSubsEn = runCatching {
+                        OpenSubtitlesClient.searchSync(anime.displayTitle(), epNumber, isMovie, "en")
+                    }.getOrElse { emptyList() }
+                    for (cand in openSubsEn.take(2)) {
+                        var loaded: List<SubtitleCue>? = null
+                        val latch = java.util.concurrent.CountDownLatch(1)
+                        OpenSubtitlesClient.downloadAndParseAsync(cand.downloadUrl, object : OpenSubtitlesClient.DownloadCallback {
+                            override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
+                            override fun onError(error: String) { latch.countDown() }
+                        })
+                        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
+                        if (!loaded.isNullOrEmpty()) {
+                            baseEnCues = loaded!!
+                            break
+                        }
+                    }
+                }
+
+                if (baseEnCues.isEmpty() && currentCues.isNotEmpty()) {
+                    baseEnCues = currentCues
+                }
+
+                if (baseEnCues.isEmpty()) {
                     if (seq == loadSeq.get()) {
                         isSyncingOrTranslating = false
                         listener?.onSubtitleStatusChanged(null, false)
@@ -322,7 +362,7 @@ class SubtitleManager(private val context: Context) {
                         context = context,
                         sourceIdentifier = sourceId,
                         animeTitle = anime.displayTitle(),
-                        enCues = builtinEnCues,
+                        enCues = baseEnCues,
                         forceRefresh = forceAiRefresh,
                         isCancelled = { seq != loadSeq.get() }
                     )
@@ -334,7 +374,7 @@ class SubtitleManager(private val context: Context) {
                 GtxTranslator.translateAsync(
                     context = context,
                     sourceIdentifier = sourceId,
-                    cues = builtinEnCues,
+                    cues = baseEnCues,
                     protectedTerms = protectedGlossary,
                     sourceLang = "en",
                     forceRefresh = forceAiRefresh,
@@ -348,26 +388,27 @@ class SubtitleManager(private val context: Context) {
                         override fun onPartialSuccess(partialCues: List<SubtitleCue>) {
                             if (seq == loadSeq.get()) {
                                 currentCues = partialCues
-                                listener?.onCuesReady(partialCues, "ID (GTX+)")
+                                listener?.onCuesReady(partialCues, "SmartFansub & Lexicon ID")
                             }
                         }
 
                         override fun onSuccess(translatedCues: List<SubtitleCue>) {
                             if (seq != loadSeq.get()) return
-                            currentCues = translatedCues
+                            val sanitized = SmartLexicon.sanitizeCuesWithContext(translatedCues, "fansub", 3, 15.0)
+                            currentCues = sanitized
                             if (!hasAiKey) {
                                 isSyncingOrTranslating = false
                                 listener?.onSubtitleStatusChanged(null, false)
-                                listener?.onCuesReady(translatedCues, "ID (GTX+)")
+                                listener?.onCuesReady(sanitized, "SmartFansub & Lexicon ID")
                                 return
                             }
-                            listener?.onCuesReady(translatedCues, "ID (GTX+)")
+                            listener?.onCuesReady(sanitized, "SmartFansub & Lexicon ID")
                             listener?.onSubtitleStatusChanged("Menghaluskan dialog AI (TLC)...", true)
                             aiService.refineWithTlcAsync(
                                 context = context,
                                 sourceIdentifier = sourceId,
-                                enCues = builtinEnCues,
-                                draftCues = translatedCues,
+                                enCues = baseEnCues,
+                                draftCues = sanitized,
                                 episodeGlossary = protectedGlossary,
                                 forceRefresh = forceAiRefresh,
                                 isCancelled = { seq != loadSeq.get() },
@@ -448,7 +489,7 @@ class SubtitleManager(private val context: Context) {
                     currentCues = translatedCues
                     isSyncingOrTranslating = false
                     listener?.onSubtitleStatusChanged(null, false)
-                    listener?.onCuesReady(translatedCues, "DeepTranslate AI")
+                    listener?.onCuesReady(translatedCues, "DeepTranslate AI ID")
                 }
 
                 override fun onError(error: String) {

@@ -3,9 +3,12 @@ package id.shisen.app.ui.player
 import android.app.Activity
 import android.content.Context
 import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.Uri
+import android.provider.Settings
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
@@ -20,20 +23,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.List
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Pause
@@ -49,7 +57,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -63,6 +73,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +81,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -82,8 +94,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -106,10 +122,17 @@ import id.shisen.app.data.network.HttpClientProvider
 import id.shisen.app.data.network.NetworkConfig
 import id.shisen.app.data.subtitle.AudioSpeechSyncEngine
 import id.shisen.app.util.AppSettings
+import id.shisen.app.util.EpisodeEndAction
 import id.shisen.app.util.HapticHelper
+import id.shisen.app.util.SettingsSnapshot
+import id.shisen.app.util.SleepAndIdleManager
+import id.shisen.app.util.SleepShutdownReason
+import id.shisen.app.util.SleepTimerState
 import kotlinx.coroutines.delay
 import java.nio.ByteBuffer
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.roundToInt
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -121,48 +144,92 @@ fun PlayerScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
+    val config = LocalConfiguration.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val watchedEpisodes by viewModel.watchedEpisodesFlow.collectAsStateWithLifecycle()
+    val progressMap by viewModel.progressMapFlow.collectAsStateWithLifecycle()
     val settings by AppSettings.state.collectAsStateWithLifecycle()
+    val sleepState by SleepAndIdleManager.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.startFromHolder()
     }
 
-    // Immersive landscape lifecycle management
-    DisposableEffect(activity) {
-        val window = activity?.window
-        val previousOrientation = activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        if (window != null) {
-            val controller = WindowCompat.getInsetsController(window, window.decorView)
-            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-        }
-        onDispose {
-            activity?.requestedOrientation = previousOrientation
-            if (window != null) {
-                WindowCompat.getInsetsController(window, window.decorView)
-                    .show(WindowInsetsCompat.Type.systemBars())
+    // Default to portrait watch view; user can toggle fullscreen landscape explicitly.
+    var isFullscreen by rememberSaveable { mutableStateOf(false) }
+
+    val isTablet = remember(config) { config.smallestScreenWidthDp >= 600 }
+    val previousOrientation = remember(activity) {
+        activity?.requestedOrientation ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+    val wasPortrait = remember(activity) {
+        (activity?.resources?.configuration?.orientation ?: Configuration.ORIENTATION_PORTRAIT) == Configuration.ORIENTATION_PORTRAIT
+    }
+
+    val restoreOrientationAndBars = remember(activity, isTablet, wasPortrait, previousOrientation) {
+        {
+            val win = activity?.window
+            if (win != null) {
+                win.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                win.attributes = win.attributes.apply {
+                    screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                }
+                val controller = WindowCompat.getInsetsController(win, win.decorView)
+                controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+                controller.show(WindowInsetsCompat.Type.systemBars())
+                win.decorView.requestApplyInsets()
+            }
+            activity?.requestedOrientation = when {
+                !isTablet -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                wasPortrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                else -> previousOrientation
             }
         }
     }
 
+    DisposableEffect(activity) {
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            restoreOrientationAndBars()
+        }
+    }
+
+    LaunchedEffect(isFullscreen, isInPictureInPicture, activity) {
+        val window = activity?.window ?: return@LaunchedEffect
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        if (isFullscreen && !isInPictureInPicture) {
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            activity.requestedOrientation = if (!isTablet) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else previousOrientation
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = false
+            window.decorView.requestApplyInsets()
+        }
+    }
+
     var isPlaying by remember { mutableStateOf(false) }
-    var isBuffering by remember { mutableStateOf(true) }
+    var isBuffering by remember { mutableStateOf(false) }
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var aspectMode by remember { mutableIntStateOf(0) } // 0=FIT, 1=ZOOM, 2=FILL
     var gestureHudText by remember { mutableStateOf<String?>(null) }
+    var gestureHudProgress by remember { mutableStateOf<Float?>(null) }
 
     var showSubtitleSheet by remember { mutableStateOf(false) }
     var showFansubSearch by remember { mutableStateOf(false) }
     var showSyncDialog by remember { mutableStateOf(false) }
     var showStyleDialog by remember { mutableStateOf(false) }
     var showServerSpeedSheet by remember { mutableStateOf(false) }
+    var showQualitySheet by remember { mutableStateOf(false) }
     var showEpisodesDrawer by remember { mutableStateOf(false) }
+    var showSleepSheet by remember { mutableStateOf(false) }
 
-    // Create ExoPlayer with custom TeeAudioProcessor -> AudioSpeechSyncEngine + offline CacheDataSource + custom Referer headers
-    var dynamicHeaders by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    val dynamicHeadersRef = remember { AtomicReference<Map<String, String>>(emptyMap()) }
+    val playerViewRef = remember { AtomicReference<PlayerView?>(null) }
 
     val exoPlayer = remember(context) {
         val vadProcessor = TeeAudioProcessor(object : TeeAudioProcessor.AudioBufferSink {
@@ -196,10 +263,11 @@ fun PlayerScreen(
                 override fun addTransferListener(tl: TransferListener) = upstream.addTransferListener(tl)
                 override fun open(dataSpec: DataSpec): Long {
                     val merged = HashMap(dataSpec.httpRequestHeaders)
-                    dynamicHeaders.forEach { (k, v) -> merged[k] = v }
+                    dynamicHeadersRef.get().forEach { (k, v) -> merged[k] = v }
                     if ("Referer" !in merged) {
                         val host = dataSpec.uri.host.orEmpty()
-                        merged["Referer"] = NetworkConfig.resolveAppropriateReferer(host, "", dataSpec.uri.toString())
+                        val ref = NetworkConfig.resolveAppropriateReferer(host, "", dataSpec.uri.toString())
+                        if (ref.isNotBlank()) merged["Referer"] = ref
                     }
                     return upstream.open(dataSpec.buildUpon().setHttpRequestHeaders(merged).build())
                 }
@@ -222,32 +290,86 @@ fun PlayerScreen(
     }
 
     DisposableEffect(exoPlayer) {
+        val cleanupHook: () -> Unit = {
+            viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+            exoPlayer.playWhenReady = false
+            exoPlayer.pause()
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+            playerViewRef.get()?.keepScreenOn = false
+            restoreOrientationAndBars()
+        }
+        SleepAndIdleManager.registerPlayerCleanup(cleanupHook)
+
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
                 isBuffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_ENDED && AppSettings.isAutoNextEnabled(context)) {
+                if (playbackState == Player.STATE_ENDED) {
                     viewModel.saveProgress(exoPlayer.duration, exoPlayer.duration)
-                    viewModel.playNextEpisode()
+                    when (SleepAndIdleManager.onEpisodeCompleted()) {
+                        EpisodeEndAction.TRIGGER_SLEEP_SHUTDOWN -> Unit
+                        EpisodeEndAction.ADVANCE_NEXT_EPISODE -> {
+                            if (!viewModel.playNextEpisode()) {
+                                SleepAndIdleManager.triggerShutdown(SleepShutdownReason.EPISODE_TIMER)
+                            }
+                        }
+                        EpisodeEndAction.NONE -> {
+                            if (AppSettings.isAutoNextEnabled(context)) {
+                                viewModel.playNextEpisode()
+                            }
+                        }
+                    }
                 }
             }
 
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
             }
+
+            override fun onPlayerError(error: PlaybackException) {
+                isBuffering = false
+                viewModel.reportPlaybackError(error.errorCodeName)
+            }
         }
         exoPlayer.addListener(listener)
         onDispose {
+            SleepAndIdleManager.unregisterPlayerCleanup(cleanupHook)
             viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
             exoPlayer.removeListener(listener)
             exoPlayer.release()
         }
     }
 
-    // Load new stream URL whenever streamSource changes
-    val streamUrl = uiState.streamSource?.url
-    LaunchedEffect(streamUrl) {
-        val src = uiState.streamSource ?: return@LaunchedEffect
-        dynamicHeaders = src.headers
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, exoPlayer, activity) {
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            val inPip = isInPictureInPicture || (activity?.isInPictureInPictureMode == true)
+            if ((event == Lifecycle.Event.ON_PAUSE && !inPip) || event == Lifecycle.Event.ON_STOP) {
+                viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+                if (exoPlayer.isPlaying || exoPlayer.playWhenReady) {
+                    exoPlayer.playWhenReady = false
+                    exoPlayer.pause()
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+        }
+    }
+
+    val activeSource = uiState.streamSource
+
+    LaunchedEffect(activeSource?.url, uiState.streamReloadToken) {
+        val src = activeSource
+        if (src == null) {
+            isBuffering = false
+            exoPlayer.stop()
+            exoPlayer.clearMediaItems()
+            return@LaunchedEffect
+        }
+        dynamicHeadersRef.set(src.headers)
+        isBuffering = true
         val item = MediaItem.Builder()
             .setUri(src.url)
             .build()
@@ -259,13 +381,11 @@ fun PlayerScreen(
         exoPlayer.playWhenReady = true
     }
 
-    // Playback speed sync
     LaunchedEffect(uiState.currentSpeed) {
         exoPlayer.playbackParameters = PlaybackParameters(uiState.currentSpeed)
     }
 
-    // Position ticker (200ms) for subtitles + AniSkip + periodic history save
-    LaunchedEffect(exoPlayer, streamUrl) {
+    LaunchedEffect(exoPlayer, activeSource?.url) {
         var tick = 0
         while (true) {
             val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
@@ -282,7 +402,6 @@ fun PlayerScreen(
         }
     }
 
-    // Auto-hide HUD after 4 seconds
     LaunchedEffect(uiState.showControls, isPlaying) {
         if (uiState.showControls && isPlaying && !uiState.isLocked) {
             delay(4000L)
@@ -290,395 +409,178 @@ fun PlayerScreen(
         }
     }
 
-    // Clear gesture HUD banner cleanly
     LaunchedEffect(gestureHudText) {
         if (gestureHudText != null) {
             delay(1100L)
             gestureHudText = null
+            gestureHudProgress = null
         }
     }
 
-    BackHandler {
+    val exitPlayerCleanly = {
         viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+        restoreOrientationAndBars()
         onBack()
     }
 
-    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    var brightnessFrac by remember { mutableFloatStateOf(0.5f) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.Black)
-            .pointerInput(uiState.isLocked) {
-                detectTapGestures(
-                    onTap = { viewModel.toggleControls() },
-                    onDoubleTap = { offset ->
-                        if (uiState.isLocked) return@detectTapGestures
-                        val leftSide = offset.x < size.width / 2f
-                        val delta = if (leftSide) -10_000L else 10_000L
-                        val target = (exoPlayer.currentPosition + delta).coerceIn(0L, exoPlayer.duration.coerceAtLeast(0L))
-                        exoPlayer.seekTo(target)
-                        gestureHudText = if (leftSide) "-10s" else "+10s"
-                        if (AppSettings.isHapticEnabled(context)) {
-                            activity?.window?.decorView?.let { HapticHelper.light(context, it) }
-                        }
-                    },
-                    onLongPress = {
-                        if (uiState.isLocked) return@detectTapGestures
-                        val nextSpd = if (uiState.currentSpeed >= 1.9f) 1.0f else 2.0f
-                        viewModel.setPlaybackSpeed(nextSpd)
-                        gestureHudText = "${nextSpd}x Speed"
-                    }
-                )
-            }
-            .pointerInput(uiState.isLocked) {
-                detectVerticalDragGestures { change, dragAmount ->
-                    if (uiState.isLocked) return@detectVerticalDragGestures
-                    change.consume()
-                    val isLeft = change.position.x < size.width / 2f
-                    val step = -dragAmount / (size.height.coerceAtLeast(300) * 0.7f)
-                    if (isLeft) {
-                        brightnessFrac = (brightnessFrac + step).coerceIn(0.05f, 1f)
-                        activity?.window?.attributes = activity?.window?.attributes?.apply {
-                            screenBrightness = brightnessFrac
-                        }
-                        gestureHudText = "Kecerahan ${(brightnessFrac * 100).toInt()}%"
-                    } else {
-                        val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                        val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                        if (kotlin.math.abs(dragAmount) > 12f) {
-                            val dir = if (dragAmount < 0) 1 else -1
-                            val next = (curVol + dir).coerceIn(0, maxVol)
-                            audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
-                            gestureHudText = "Volume ${(next * 100 / maxVol)}%"
-                        }
-                    }
-                }
-            }
-    ) {
-        AndroidView(
-            factory = { ctx ->
-                PlayerView(ctx).apply {
-                    useController = false
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                }
-            },
-            update = { playerView ->
-                playerView.player = exoPlayer
-                playerView.resizeMode = when (aspectMode) {
-                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // Styled Subtitle Overlay
-        val subColor = remember(settings.subTextColorHex) {
-            runCatching { Color(android.graphics.Color.parseColor(settings.subTextColorHex)) }.getOrElse { Color.White }
+    BackHandler {
+        if (isFullscreen) {
+            isFullscreen = false
+        } else {
+            exitPlayerCleanly()
         }
-        val displayedSub = uiState.currentSubtitleText
-        if (displayedSub.isNotBlank() || (uiState.isSubtitleLoading && uiState.subtitleStatusText != null)) {
+    }
+
+    val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    var brightnessFrac by remember {
+        val winBright = activity?.window?.attributes?.screenBrightness ?: -1f
+        val init = if (winBright in 0f..1f) winBright else {
+            runCatching {
+                Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255f
+            }.getOrDefault(0.5f).coerceIn(0.05f, 1f)
+        }
+        mutableFloatStateOf(init)
+    }
+
+    val playerSurface: @Composable (Modifier) -> Unit = { surfaceModifier ->
+        VideoPlayerSurface(
+            modifier = surfaceModifier,
+            exoPlayer = exoPlayer,
+            playerViewRef = playerViewRef,
+            uiState = uiState,
+            settings = settings,
+            sleepState = sleepState,
+            isPlaying = isPlaying,
+            isBuffering = isBuffering,
+            currentPosMs = currentPosMs,
+            durationMs = durationMs,
+            aspectMode = aspectMode,
+            isFullscreen = isFullscreen,
+            isInPictureInPicture = isInPictureInPicture,
+            gestureHudText = gestureHudText,
+            gestureHudProgress = gestureHudProgress,
+            onToggleControls = viewModel::toggleControls,
+            onDoubleTapSeek = { leftSide ->
+                val delta = if (leftSide) -10_000L else 10_000L
+                val maxDur = exoPlayer.duration.coerceAtLeast(0L)
+                val basePos = exoPlayer.currentPosition.coerceAtLeast(0L)
+                val target = if (maxDur > 0L) (basePos + delta).coerceIn(0L, maxDur)
+                else (basePos + delta).coerceAtLeast(0L)
+                exoPlayer.seekTo(target)
+                currentPosMs = target
+                gestureHudProgress = null
+                gestureHudText = if (leftSide) "⏪ -10 detik" else "⏩ +10 detik"
+                if (AppSettings.isHapticEnabled(context)) {
+                    activity?.window?.decorView?.let { HapticHelper.light(context, it) }
+                }
+            },
+            onLongPressSpeed = {
+                val nextSpd = if (uiState.currentSpeed >= 1.9f) 1.0f else 2.0f
+                viewModel.setPlaybackSpeed(nextSpd)
+                gestureHudProgress = null
+                gestureHudText = "${nextSpd}x Kecepatan"
+            },
+            onAdjustBrightness = { delta ->
+                brightnessFrac = (brightnessFrac + delta).coerceIn(0.02f, 1f)
+                activity?.window?.attributes = activity?.window?.attributes?.apply {
+                    screenBrightness = brightnessFrac
+                }
+                gestureHudProgress = brightnessFrac
+                gestureHudText = "Kecerahan ${(brightnessFrac * 100).roundToInt()}%"
+            },
+            onAdjustVolume = { nextFrac ->
+                val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val nextVol = (nextFrac * maxVol).roundToInt().coerceIn(0, maxVol)
+                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVol, 0)
+                gestureHudProgress = nextFrac
+                gestureHudText = "Volume ${(nextFrac * 100).roundToInt()}%"
+            },
+            readCurrentVolumeFraction = {
+                val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                val curVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                curVol.toFloat() / maxVol.toFloat()
+            },
+            onBackClick = {
+                if (isFullscreen) isFullscreen = false else exitPlayerCleanly()
+            },
+            onEnterPip = onEnterPip,
+            onOpenSubtitleSheet = { showSubtitleSheet = true },
+            onOpenServerSpeedSheet = { showServerSpeedSheet = true },
+            onOpenSleepSheet = { showSleepSheet = true },
+            onOpenEpisodesDrawer = { showEpisodesDrawer = true },
+            onToggleFullscreen = { isFullscreen = !isFullscreen },
+            onToggleLock = viewModel::toggleLock,
+            onPlayPrevious = {
+                viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+                viewModel.playPreviousEpisode()
+            },
+            onPlayNext = {
+                viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+                viewModel.playNextEpisode()
+            },
+            onRetryStream = {
+                viewModel.loadEpisode(uiState.anime, uiState.episode, uiState.episodes, clearCaches = true)
+            }
+        )
+    }
+
+    if (isFullscreen || isInPictureInPicture) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .testTag("player_fullscreen_container")
+        ) {
+            playerSurface(Modifier.fillMaxSize())
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .testTag("player_portrait_container")
+        ) {
+            // Black safe status bar zone above the 16:9 portrait video player
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(horizontal = 24.dp)
-                    .padding(bottom = (if (uiState.showControls && !isInPictureInPicture) 92 else settings.subBottomPaddingDp).dp)
-            ) {
-                Surface(
-                    color = Color.Black.copy(alpha = settings.subBgAlpha / 255f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = displayedSub.ifBlank { uiState.subtitleStatusText.orEmpty() },
-                        color = subColor,
-                        fontSize = settings.subTextSizeSp.sp,
-                        fontWeight = if (settings.subBold) FontWeight.Bold else FontWeight.Medium,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-        }
+                    .fillMaxWidth()
+                    .background(Color.Black)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+            )
 
-        // Loading / Stream Error center state
-        if (uiState.isResolvingStream || isBuffering) {
-            Column(
-                modifier = Modifier.align(Alignment.Center),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                if (uiState.isResolvingStream) {
-                    Text(
-                        text = stringResource(R.string.player_preparing_stream),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-            }
-        } else if (uiState.streamError != null) {
-            Surface(
-                color = Color.Black.copy(alpha = 0.8f),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.align(Alignment.Center).padding(24.dp)
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(uiState.streamError ?: "Error", color = Color.White, textAlign = TextAlign.Center)
-                    Button(onClick = { viewModel.loadEpisode(uiState.anime, uiState.episode, uiState.episodes) }) {
-                        Text("Coba Lagi")
+            playerSurface(
+                Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .testTag("player_portrait_video_box")
+            )
+
+            PortraitWatchContent(
+                uiState = uiState,
+                watchedEpisodes = watchedEpisodes,
+                progressMap = progressMap,
+                sleepState = sleepState,
+                onSelectEpisode = { ep ->
+                    if (ep.number != uiState.episode.number) {
+                        viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+                        viewModel.loadEpisode(uiState.anime, ep, uiState.episodes)
                     }
-                }
-            }
-        }
-
-        // Gesture feedback pill
-        gestureHudText?.let { msg ->
-            Surface(
-                color = Color.Black.copy(alpha = 0.75f),
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.align(Alignment.Center)
-            ) {
-                Text(
-                    text = msg,
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
-                )
-            }
-        }
-
-        // AniSkip Floating OP/ED Pill
-        if (!isInPictureInPicture && uiState.activeSkipType != null && uiState.activeSkipEndMs > currentPosMs) {
-            Button(
-                onClick = { exoPlayer.seekTo(uiState.activeSkipEndMs) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 24.dp, bottom = if (uiState.showControls) 96.dp else 32.dp)
-                    .height(48.dp)
-                    .testTag("player_skip_op_ed_button")
-            ) {
-                Text(
-                    if (uiState.activeSkipType == "OP") stringResource(R.string.player_skip_op)
-                    else stringResource(R.string.player_skip_ed)
-                )
-            }
-        }
-
-        // Controls HUD (hidden in PiP)
-        AnimatedVisibility(
-            visible = uiState.showControls && !isInPictureInPicture,
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            if (uiState.isLocked) {
-                Box(modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                    IconButton(
-                        onClick = viewModel::toggleLock,
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(16.dp)
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.6f))
-                            .testTag("player_unlock_button")
-                    ) {
-                        Icon(Icons.Rounded.Lock, contentDescription = stringResource(R.string.player_unlock), tint = Color.White)
-                    }
-                }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Black.copy(alpha = 0.72f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.78f)
-                                )
-                            )
-                        )
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                ) {
-                    // Top Bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .align(Alignment.TopCenter)
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            IconButton(
-                                onClick = {
-                                    viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
-                                    onBack()
-                                },
-                                modifier = Modifier.size(48.dp).testTag("player_back_button")
-                            ) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
-                            }
-                            Column(modifier = Modifier.padding(start = 4.dp)) {
-                                Text(
-                                    text = uiState.anime.displayTitle(),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "Episode ${uiState.episode.number} · ${uiState.streamSource?.tierLabel.orEmpty()} · ${uiState.subtitleModeLabel}",
-                                    color = Color.White.copy(alpha = 0.78f),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(
-                                onClick = onEnterPip,
-                                modifier = Modifier.size(48.dp).testTag("player_pip_button")
-                            ) {
-                                Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = stringResource(R.string.player_qs_pip), tint = Color.White)
-                            }
-                            IconButton(
-                                onClick = { showSubtitleSheet = true },
-                                modifier = Modifier.size(48.dp).testTag("player_subtitles_button")
-                            ) {
-                                Icon(Icons.Rounded.Subtitles, contentDescription = stringResource(R.string.player_qs_sub_track), tint = Color.White)
-                            }
-                            IconButton(
-                                onClick = { showServerSpeedSheet = true },
-                                modifier = Modifier.size(48.dp).testTag("player_settings_button")
-                            ) {
-                                Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.player_dialog_main_title), tint = Color.White)
-                            }
-                        }
-                    }
-
-                    // Center Transport Row
-                    Row(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = { viewModel.playPreviousEpisode() },
-                            modifier = Modifier.size(48.dp).testTag("player_prev_ep_button")
-                        ) {
-                            Icon(Icons.Rounded.SkipPrevious, contentDescription = "Episode Sebelumnya", tint = Color.White, modifier = Modifier.size(30.dp))
-                        }
-                        IconButton(
-                            onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) },
-                            modifier = Modifier.size(48.dp).testTag("player_replay_10_button")
-                        ) {
-                            Icon(Icons.Rounded.Replay10, contentDescription = "-10s", tint = Color.White, modifier = Modifier.size(32.dp))
-                        }
-                        IconButton(
-                            onClick = {
-                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
-                            },
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.9f))
-                                .testTag("player_play_pause_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) "Jeda" else "Putar",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(36.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                val max = exoPlayer.duration.coerceAtLeast(0L)
-                                exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(max))
-                            },
-                            modifier = Modifier.size(48.dp).testTag("player_forward_10_button")
-                        ) {
-                            Icon(Icons.Rounded.Forward10, contentDescription = "+10s", tint = Color.White, modifier = Modifier.size(32.dp))
-                        }
-                        IconButton(
-                            onClick = { viewModel.playNextEpisode() },
-                            modifier = Modifier.size(48.dp).testTag("player_next_ep_button")
-                        ) {
-                            Icon(Icons.Rounded.SkipNext, contentDescription = "Episode Berikutnya", tint = Color.White, modifier = Modifier.size(30.dp))
-                        }
-                    }
-
-                    // Bottom Scrubber & Quick Actions
-                    Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                text = formatPlayerTime(currentPosMs),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                            Slider(
-                                value = if (durationMs > 0L) (currentPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
-                                onValueChange = { frac ->
-                                    if (durationMs > 0L) exoPlayer.seekTo((frac * durationMs).toLong())
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier.weight(1f).testTag("player_seek_slider")
-                            )
-                            Text(
-                                text = formatPlayerTime(durationMs),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            IconButton(
-                                onClick = viewModel::toggleLock,
-                                modifier = Modifier.size(48.dp).testTag("player_lock_button")
-                            ) {
-                                Icon(Icons.Rounded.LockOpen, contentDescription = stringResource(R.string.player_settings_item_lock), tint = Color.White)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                IconButton(
-                                    onClick = { showEpisodesDrawer = true },
-                                    modifier = Modifier.size(48.dp).testTag("player_episodes_button")
-                                ) {
-                                    Icon(Icons.Rounded.List, contentDescription = stringResource(R.string.player_qs_episodes), tint = Color.White)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+                },
+                onPreviousEpisode = {
+                    viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+                    viewModel.playPreviousEpisode()
+                },
+                onNextEpisode = {
+                    viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+                    viewModel.playNextEpisode()
+                },
+                onOpenSubtitleSheet = { showSubtitleSheet = true },
+                onOpenServerSpeedSheet = { showServerSpeedSheet = true },
+                onOpenQualitySheet = { showQualitySheet = true },
+                onOpenSleepSheet = { showSleepSheet = true },
+                onEnterFullscreen = { isFullscreen = true },
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 
@@ -730,13 +632,22 @@ fun PlayerScreen(
 
     if (showServerSpeedSheet) {
         ServerAndSpeedSheet(
-            servers = uiState.streamSource?.alternateServers.orEmpty(),
+            servers = uiState.allAvailableServers(),
+            currentServerUrl = uiState.streamSource?.url,
             currentSpeed = uiState.currentSpeed,
             aspectMode = aspectMode,
-            onSelectServer = { srv -> viewModel.switchToStreamServer(srv.url, srv.headers) },
+            onSelectServer = { srv -> viewModel.switchToStreamServer(srv) },
             onSelectSpeed = viewModel::setPlaybackSpeed,
             onToggleAspectMode = { aspectMode = (aspectMode + 1) % 3 },
             onDismiss = { showServerSpeedSheet = false }
+        )
+    }
+
+    if (showQualitySheet) {
+        QualityPickerSheet(
+            uiState = uiState,
+            onSelectQuality = viewModel::selectQuality,
+            onDismiss = { showQualitySheet = false }
         )
     }
 
@@ -744,9 +655,566 @@ fun PlayerScreen(
         EpisodeDrawerSheet(
             episodes = uiState.episodes,
             currentEpisodeNumber = uiState.episode.number,
-            onSelectEpisode = { ep -> viewModel.loadEpisode(uiState.anime, ep, uiState.episodes) },
+            onSelectEpisode = { ep ->
+                viewModel.saveProgress(exoPlayer.currentPosition, exoPlayer.duration)
+                viewModel.loadEpisode(uiState.anime, ep, uiState.episodes)
+            },
             onDismiss = { showEpisodesDrawer = false }
         )
+    }
+
+    if (showSleepSheet) {
+        SleepTimerSheet(
+            sleepState = sleepState,
+            onSetDurationMs = { durationMs -> SleepAndIdleManager.setDurationTimer(durationMs) },
+            onSetEpisodeCount = { count -> SleepAndIdleManager.setEpisodeTimer(count) },
+            onCancelTimer = { SleepAndIdleManager.cancelSleepTimer() },
+            onDismiss = { showSleepSheet = false }
+        )
+    }
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+private fun VideoPlayerSurface(
+    modifier: Modifier,
+    exoPlayer: ExoPlayer,
+    playerViewRef: AtomicReference<PlayerView?>,
+    uiState: PlayerUiState,
+    settings: SettingsSnapshot,
+    sleepState: SleepTimerState,
+    isPlaying: Boolean,
+    isBuffering: Boolean,
+    currentPosMs: Long,
+    durationMs: Long,
+    aspectMode: Int,
+    isFullscreen: Boolean,
+    isInPictureInPicture: Boolean,
+    gestureHudText: String?,
+    gestureHudProgress: Float?,
+    onToggleControls: () -> Unit,
+    onDoubleTapSeek: (leftSide: Boolean) -> Unit,
+    onLongPressSpeed: () -> Unit,
+    onAdjustBrightness: (Float) -> Unit,
+    onAdjustVolume: (Float) -> Unit,
+    readCurrentVolumeFraction: () -> Float,
+    onBackClick: () -> Unit,
+    onEnterPip: () -> Unit,
+    onOpenSubtitleSheet: () -> Unit,
+    onOpenServerSpeedSheet: () -> Unit,
+    onOpenSleepSheet: () -> Unit,
+    onOpenEpisodesDrawer: () -> Unit,
+    onToggleFullscreen: () -> Unit,
+    onToggleLock: () -> Unit,
+    onPlayPrevious: () -> Unit,
+    onPlayNext: () -> Unit,
+    onRetryStream: () -> Unit
+) {
+    var dragStartIsLeft by remember { mutableStateOf(true) }
+    var accumulatedVolFrac by remember { mutableFloatStateOf(0.5f) }
+
+    Box(
+        modifier = modifier.background(Color.Black)
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                PlayerView(ctx).apply {
+                    useController = false
+                    isClickable = false
+                    isFocusable = false
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                }
+            },
+            update = { playerView ->
+                playerViewRef.set(playerView)
+                playerView.player = exoPlayer
+                playerView.resizeMode = when (aspectMode) {
+                    1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Gesture layer: 1x tap toggles overlay, double tap left/right -/+10s, vertical swipe left/right brightness/volume.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(uiState.isLocked) {
+                    detectTapGestures(
+                        onTap = {
+                            SleepAndIdleManager.recordInteraction()
+                            onToggleControls()
+                        },
+                        onDoubleTap = { offset ->
+                            SleepAndIdleManager.recordInteraction()
+                            if (uiState.isLocked) return@detectTapGestures
+                            onDoubleTapSeek(offset.x < size.width / 2f)
+                        },
+                        onLongPress = {
+                            SleepAndIdleManager.recordInteraction()
+                            if (uiState.isLocked) return@detectTapGestures
+                            onLongPressSpeed()
+                        }
+                    )
+                }
+                .pointerInput(uiState.isLocked) {
+                    detectVerticalDragGestures(
+                        onDragStart = { startOffset ->
+                            SleepAndIdleManager.recordInteraction()
+                            dragStartIsLeft = startOffset.x < size.width / 2f
+                            accumulatedVolFrac = readCurrentVolumeFraction()
+                        },
+                        onVerticalDrag = { change, dragAmount ->
+                            SleepAndIdleManager.recordInteraction()
+                            if (uiState.isLocked) return@detectVerticalDragGestures
+                            change.consume()
+                            val step = -dragAmount / (size.height.coerceAtLeast(240) * 0.65f)
+                            if (dragStartIsLeft) {
+                                onAdjustBrightness(step)
+                            } else {
+                                accumulatedVolFrac = (accumulatedVolFrac + step).coerceIn(0f, 1f)
+                                onAdjustVolume(accumulatedVolFrac)
+                            }
+                        }
+                    )
+                }
+        )
+
+        // Subtitle overlay
+        val subColor = remember(settings.subTextColorHex) {
+            runCatching { Color(android.graphics.Color.parseColor(settings.subTextColorHex)) }.getOrElse { Color.White }
+        }
+        val displayedSub = uiState.currentSubtitleText
+        if (displayedSub.isNotBlank() || (uiState.isSubtitleLoading && uiState.subtitleStatusText != null)) {
+            val bottomOffset = when {
+                isInPictureInPicture -> 8.dp
+                uiState.showControls && isFullscreen -> 92.dp
+                uiState.showControls && !isFullscreen -> 64.dp
+                !isFullscreen -> minOf(settings.subBottomPaddingDp, 18).dp
+                else -> settings.subBottomPaddingDp.dp
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = bottomOffset)
+            ) {
+                Surface(
+                    color = Color.Black.copy(alpha = settings.subBgAlpha / 255f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = displayedSub.ifBlank { uiState.subtitleStatusText.orEmpty() },
+                        color = subColor,
+                        fontSize = (if (isFullscreen) settings.subTextSizeSp else (settings.subTextSizeSp - 2f).coerceAtLeast(12f)).sp,
+                        fontWeight = if (settings.subBold) FontWeight.Bold else FontWeight.Medium,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        }
+
+        // Loading / Stream Error center state
+        if (uiState.isResolvingStream || (isBuffering && uiState.streamError == null)) {
+            Column(
+                modifier = Modifier.align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                if (uiState.isResolvingStream) {
+                    Text(
+                        text = stringResource(R.string.player_preparing_stream),
+                        color = Color.White,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
+        } else if (uiState.streamError != null) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.86f),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = uiState.streamError ?: "Stream tidak tersedia",
+                        color = Color.White,
+                        style = MaterialTheme.typography.bodySmall,
+                        textAlign = TextAlign.Center
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onRetryStream,
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text("Coba Lagi")
+                        }
+                        OutlinedButton(
+                            onClick = onOpenServerSpeedSheet,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("player_error_server_button")
+                        ) {
+                            Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("Pilih Server")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Gesture feedback pill
+        gestureHudText?.let { msg ->
+            Surface(
+                color = Color.Black.copy(alpha = 0.78f),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.align(Alignment.Center)
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = msg,
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    gestureHudProgress?.let { frac ->
+                        LinearProgressIndicator(
+                            progress = { frac.coerceIn(0f, 1f) },
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = Color.White.copy(alpha = 0.25f),
+                            modifier = Modifier
+                                .width(110.dp)
+                                .height(4.dp)
+                                .clip(CircleShape)
+                        )
+                    }
+                }
+            }
+        }
+
+        // AniSkip OP/ED Pill
+        if (!isInPictureInPicture && uiState.activeSkipType != null && uiState.activeSkipEndMs > currentPosMs) {
+            Button(
+                onClick = { exoPlayer.seekTo(uiState.activeSkipEndMs) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(
+                        end = 16.dp,
+                        bottom = when {
+                            uiState.showControls && isFullscreen -> 96.dp
+                            uiState.showControls && !isFullscreen -> 64.dp
+                            !isFullscreen -> 14.dp
+                            else -> 32.dp
+                        }
+                    )
+                    .height(48.dp)
+                    .testTag("player_skip_op_ed_button")
+            ) {
+                Text(
+                    if (uiState.activeSkipType == "OP") stringResource(R.string.player_skip_op)
+                    else stringResource(R.string.player_skip_ed)
+                )
+            }
+        }
+
+        // Controls HUD
+        AnimatedVisibility(
+            visible = uiState.showControls && !isInPictureInPicture,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            val hudContainerModifier = if (isFullscreen) {
+                Modifier
+                    .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+            } else {
+                Modifier.fillMaxSize()
+            }
+
+            if (uiState.isLocked) {
+                Box(modifier = hudContainerModifier) {
+                    IconButton(
+                        onClick = onToggleLock,
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(16.dp)
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.6f))
+                            .testTag("player_unlock_button")
+                    ) {
+                        Icon(Icons.Rounded.Lock, contentDescription = stringResource(R.string.player_unlock), tint = Color.White)
+                    }
+                }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.72f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.78f)
+                                )
+                            )
+                        )
+                        .then(if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
+                ) {
+                    // Top Bar
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter)
+                            .padding(horizontal = if (isFullscreen) 12.dp else 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            IconButton(
+                                onClick = onBackClick,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("player_back_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                            }
+                            Column(modifier = Modifier.padding(start = 2.dp)) {
+                                Text(
+                                    text = uiState.anime.displayTitle(),
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Episode ${uiState.episode.number} · ${uiState.streamSource?.tierLabel.orEmpty()} · ${uiState.subtitleModeLabel}",
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onOpenSleepSheet,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("player_sleep_button")
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Bedtime,
+                                    contentDescription = stringResource(R.string.player_sleep_timer),
+                                    tint = if (sleepState.isActive) MaterialTheme.colorScheme.primary else Color.White
+                                )
+                            }
+                            IconButton(
+                                onClick = onEnterPip,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("player_pip_button")
+                            ) {
+                                Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = stringResource(R.string.player_qs_pip), tint = Color.White)
+                            }
+                            IconButton(
+                                onClick = onOpenSubtitleSheet,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("player_subtitles_button")
+                            ) {
+                                Icon(Icons.Rounded.Subtitles, contentDescription = stringResource(R.string.player_qs_sub_track), tint = Color.White)
+                            }
+                            IconButton(
+                                onClick = onOpenServerSpeedSheet,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("player_settings_button")
+                            ) {
+                                Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.player_dialog_main_title), tint = Color.White)
+                            }
+                        }
+                    }
+
+                    // Center Transport Row
+                    Row(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 20.dp else 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = onPlayPrevious,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("player_prev_ep_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.SkipPrevious,
+                                contentDescription = "Episode Sebelumnya",
+                                tint = Color.White,
+                                modifier = Modifier.size(if (isFullscreen) 30.dp else 26.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("player_replay_10_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Replay10,
+                                contentDescription = "-10s",
+                                tint = Color.White,
+                                modifier = Modifier.size(if (isFullscreen) 32.dp else 28.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                            },
+                            modifier = Modifier
+                                .size(if (isFullscreen) 64.dp else 54.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.9f))
+                                .testTag("player_play_pause_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isPlaying) "Jeda" else "Putar",
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(if (isFullscreen) 36.dp else 30.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                val max = exoPlayer.duration.coerceAtLeast(0L)
+                                exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(max))
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("player_forward_10_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Forward10,
+                                contentDescription = "+10s",
+                                tint = Color.White,
+                                modifier = Modifier.size(if (isFullscreen) 32.dp else 28.dp)
+                            )
+                        }
+                        IconButton(
+                            onClick = onPlayNext,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("player_next_ep_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.SkipNext,
+                                contentDescription = "Episode Berikutnya",
+                                tint = Color.White,
+                                modifier = Modifier.size(if (isFullscreen) 30.dp else 26.dp)
+                            )
+                        }
+                    }
+
+                    // Bottom Scrubber & Quick Actions
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = if (isFullscreen) 16.dp else 10.dp, vertical = if (isFullscreen) 6.dp else 2.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = formatPlayerTime(currentPosMs),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            Slider(
+                                value = if (durationMs > 0L) (currentPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
+                                onValueChange = { frac ->
+                                    if (durationMs > 0L) exoPlayer.seekTo((frac * durationMs).toLong())
+                                },
+                                colors = SliderDefaults.colors(
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("player_seek_slider")
+                            )
+                            Text(
+                                text = formatPlayerTime(durationMs),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(
+                                onClick = onToggleLock,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("player_lock_button")
+                            ) {
+                                Icon(Icons.Rounded.LockOpen, contentDescription = stringResource(R.string.player_settings_item_lock), tint = Color.White)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (isFullscreen) {
+                                    IconButton(
+                                        onClick = onOpenEpisodesDrawer,
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .testTag("player_episodes_button")
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Rounded.List, contentDescription = stringResource(R.string.player_qs_episodes), tint = Color.White)
+                                    }
+                                }
+                                IconButton(
+                                    onClick = onToggleFullscreen,
+                                    modifier = Modifier
+                                        .size(48.dp)
+                                        .testTag("player_fullscreen_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                        contentDescription = if (isFullscreen) stringResource(R.string.player_portrait) else stringResource(R.string.player_fullscreen),
+                                        tint = Color.White
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

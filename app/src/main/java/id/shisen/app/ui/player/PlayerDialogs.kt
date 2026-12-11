@@ -102,18 +102,29 @@ fun SubtitlePickerSheet(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
+            val isSmartActive = uiState.subtitleModeLabel.contains("Smart", ignoreCase = true) ||
+                uiState.subtitleModeLabel.contains("Fansub ID", ignoreCase = true) ||
+                uiState.subtitleModeLabel.contains("GTX+", ignoreCase = true) ||
+                uiState.subtitleModeLabel.contains("Lexicon", ignoreCase = true)
             ListItem(
                 headlineContent = { Text(stringResource(R.string.player_sub_option_smart_id)) },
                 supportingContent = { Text("Smart Merge Lexicon + GTX+") },
+                trailingContent = if (isSmartActive) {
+                    { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                } else null,
                 modifier = Modifier.clickable {
                     onSelectSmartMergeId()
                     onDismiss()
                 }.testTag("sub_option_smart_id")
             )
 
+            val isDeepActive = uiState.subtitleModeLabel.contains("DeepTranslate", ignoreCase = true)
             ListItem(
                 headlineContent = { Text("DeepTranslate / AI Scene ID") },
-                supportingContent = { Text("Terjemahan konteks & BYOK LLM jika aktif") },
+                supportingContent = { Text("Terjemahan konteks & AI LLM") },
+                trailingContent = if (isDeepActive) {
+                    { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                } else null,
                 modifier = Modifier.clickable {
                     onSelectDeepTranslate()
                     onDismiss()
@@ -122,9 +133,16 @@ fun SubtitlePickerSheet(
 
             val tracks = uiState.streamSource?.subtitles.orEmpty()
             tracks.forEach { track ->
+                val isTrackActive = !isSmartActive && !isDeepActive && (
+                    uiState.subtitleModeLabel.equals(track.label, ignoreCase = true) ||
+                    uiState.subtitleModeLabel.equals(track.lang, ignoreCase = true)
+                )
                 ListItem(
                     headlineContent = { Text(track.label.ifBlank { track.lang.uppercase(Locale.US) }) },
                     supportingContent = { Text("Track Asli (${track.lang})") },
+                    trailingContent = if (isTrackActive) {
+                        { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                    } else null,
                     modifier = Modifier.clickable {
                         onSelectTrack(track)
                         onDismiss()
@@ -173,8 +191,12 @@ fun SubtitlePickerSheet(
                 }.testTag("sub_option_style")
             )
 
+            val isOff = uiState.subtitleModeLabel.equals("Off", ignoreCase = true)
             ListItem(
                 headlineContent = { Text(stringResource(R.string.player_sub_option_disable)) },
+                trailingContent = if (isOff) {
+                    { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                } else null,
                 modifier = Modifier.clickable {
                     onDisableSubtitles()
                     onDismiss()
@@ -412,6 +434,7 @@ fun SubtitleStyleDialog(
 @Composable
 fun ServerAndSpeedSheet(
     servers: List<StreamServerOption>,
+    currentServerUrl: String?,
     currentSpeed: Float,
     aspectMode: Int,
     onSelectServer: (StreamServerOption) -> Unit,
@@ -419,6 +442,8 @@ fun ServerAndSpeedSheet(
     onToggleAspectMode: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    val nativeServers = remember(servers) { servers.filter { !it.isWebEmbed }.distinctBy { it.url } }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -450,18 +475,108 @@ fun ServerAndSpeedSheet(
                 Text("Rasio Layar: $lbl")
             }
 
-            if (servers.isNotEmpty()) {
-                Text(stringResource(R.string.player_dialog_server_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                servers.forEach { srv ->
+            HorizontalDivider()
+
+            Text(
+                text = "Server Stream · Media3 ExoPlayer",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "HiAnime · AniChan · Otakudesu · AllAnime",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (nativeServers.isNotEmpty()) {
+                nativeServers.forEach { srv ->
+                    val selected = srv.url == currentServerUrl
                     ListItem(
-                        headlineContent = { Text("${srv.name} (${srv.quality})") },
-                        supportingContent = { Text(srv.category.uppercase(Locale.US)) },
+                        headlineContent = {
+                            Text(
+                                text = "${srv.name} · ${srv.quality}",
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        },
+                        supportingContent = {
+                            Text("${srv.category.uppercase(Locale.US)} · ${if (srv.isHls) "HLS Stream" else "MP4 Direct"}")
+                        },
+                        trailingContent = if (selected) {
+                            { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                        } else null,
                         modifier = Modifier.clickable {
                             onSelectServer(srv)
                             onDismiss()
-                        }
+                        }.testTag("server_option_native_${srv.name}")
                     )
                 }
+            } else {
+                Text(
+                    text = "Belum ada server alternatif ditemukan untuk episode ini.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun QualityPickerSheet(
+    uiState: PlayerUiState,
+    onSelectQuality: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val qualities = remember(uiState.streamSource) {
+        val set = LinkedHashSet<String>()
+        set.add("Auto")
+        set.add("1080p")
+        set.add("720p")
+        set.add("480p")
+        set.add("360p")
+        uiState.streamSource?.quality?.takeIf { it.isNotBlank() }?.let { set.add(it) }
+        uiState.streamSource?.alternateServers.orEmpty().forEach { srv ->
+            if (srv.quality.isNotBlank()) set.add(srv.quality)
+        }
+        set.toList()
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Pilih Resolusi / Kualitas Stream",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
+            HorizontalDivider()
+            qualities.forEach { q ->
+                val selected = uiState.selectedQuality.equals(q, true)
+                ListItem(
+                    headlineContent = {
+                        Text(
+                            text = q,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                        )
+                    },
+                    trailingContent = if (selected) {
+                        { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                    } else null,
+                    modifier = Modifier
+                        .clickable {
+                            onSelectQuality(q)
+                            onDismiss()
+                        }
+                        .testTag("quality_option_$q")
+                )
             }
             Spacer(Modifier.height(16.dp))
         }

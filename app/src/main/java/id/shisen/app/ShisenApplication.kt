@@ -12,11 +12,11 @@ import id.shisen.app.util.UpdateApkStore
 class ShisenApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
-        LocaleHelper.onAttach(this)
-        HttpClientProvider.init(this)
-        AppSettings.refresh(this)
-        UpdateApkStore.cleanupOldUpdates(this)
-        EpisodeDownloadManager.getInstance(this).ensureInitializedAsync()
+        runCatching { LocaleHelper.onAttach(this) }
+        runCatching { HttpClientProvider.init(this) }
+        runCatching { AppSettings.refresh(this) }
+        runCatching { UpdateApkStore.cleanupOldUpdates(this) }
+        runCatching { EpisodeDownloadManager.getInstance(this).ensureInitializedAsync() }
     }
 
     override fun newImageLoader(): ImageLoader {

@@ -59,6 +59,7 @@ object AniListClient {
         duration
         season
         seasonYear
+        startDate { year }
         source
         countryOfOrigin
         isAdult
@@ -512,7 +513,9 @@ object AniListClient {
             genres = genres,
             studio = studio,
             season = m.optString("season", "").takeIf { it != "null" }.orEmpty(),
-            seasonYear = m.optInt("seasonYear", 0),
+            seasonYear = m.optInt("seasonYear", 0).takeIf { it > 0 }
+                ?: m.optJSONObject("startDate")?.optInt("year", 0)
+                ?: 0,
             duration = m.optInt("duration", 24).takeIf { it > 0 } ?: 24,
             source = m.optString("source", "").takeIf { it != "null" }.orEmpty(),
             countryOfOrigin = m.optString("countryOfOrigin", "JP").takeIf { it != "null" } ?: "JP",

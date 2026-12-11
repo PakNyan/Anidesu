@@ -4,8 +4,10 @@ import java.util.Locale
 
 object NetworkConfig {
     private val MEGA_CDN_KEYWORDS = listOf(
-        "megaplay", "megacloud", "rapid-cloud", "zokoanime",
-        "dramahot", "drama1", "dotstream", "deaddrive", "bunny"
+        "megaplay", "megacloud", "rapid-cloud", "zokoanime", "vidtube",
+        "dramahot", "drama1", "dotstream", "deaddrive", "bunny",
+        "putarin", "puterin", "stream121", "anichan", "anikoto",
+        "allanime", "fast4speed", "sharepoint", "repackager"
     )
 
     fun isMegaCdnHost(host: String?): Boolean {
@@ -20,11 +22,16 @@ object NetworkConfig {
         val uLow = (url ?: "").lowercase(Locale.US)
         return when {
             low.contains("zokoanime") || uLow.contains("zokoanime") -> "https://zokoanime.video/"
+            low.contains("vidtube") || uLow.contains("vidtube") -> "https://vidtube.site/"
             low.contains("megaplay") || uLow.contains("megaplay") -> "https://megaplay.buzz/"
-            low.contains("dramahot") || low.contains("drama1") -> "https://megaplay.buzz/"
-            low.contains("anichan") -> "https://anichan.moe/"
+            low.contains("megacloud") || uLow.contains("megacloud") -> "https://megacloud.blog/"
+            low.contains("dramahot") || low.contains("drama1") -> "https://zokoanime.video/"
+            low.contains("putarin") || low.contains("puterin") -> "https://$low/"
+            low.contains("allanime") || low.contains("allmanga") -> "https://allmanga.to/"
+            low.contains("anichan") -> "https://anichan.to/"
+            low.contains("hianime") -> "https://hianime.at/"
             low.contains("otakudesu") -> "https://ww2.otakudesu.biz/"
-            else -> "https://megaplay.buzz/"
+            else -> ""
         }
     }
 }

@@ -13,10 +13,18 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
 
     fun observeHistory(): Flow<List<Anime>> = dao.observeHistory().map { rows ->
         rows.map { r ->
+            val inferredAid = r.anilistId.takeIf { it > 0 }
+                ?: r.slug.substringAfterLast('-').toIntOrNull()
+                ?: 0
             Anime(
+                id = inferredAid,
+                anilistId = inferredAid,
+                idMal = r.malId,
                 slug = r.slug,
                 title = r.title,
                 poster = r.poster,
+                genres = r.genres.split(',').map { it.trim() }.filter { it.isNotBlank() },
+                seasonYear = r.seasonYear,
                 lastPlayedEp = r.lastEp,
                 lastPlayedProgressMs = r.progressMs,
                 epsCounter = "Ep ${r.lastEp}"
@@ -62,11 +70,25 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
         poster: String,
         ep: Int,
         progressMs: Long,
-        durationMs: Long
+        durationMs: Long,
+        anilistId: Int = 0,
+        malId: Int = 0,
+        genres: List<String> = emptyList(),
+        seasonYear: Int = 0
     ) = withContext(Dispatchers.IO) {
         if (slug.isBlank()) return@withContext
         val now = System.currentTimeMillis()
         db.withTransaction {
+            val prev = dao.getHistoryBySlug(slug)
+            val resolvedAid = anilistId.takeIf { it > 0 } ?: prev?.anilistId ?: 0
+            val resolvedMal = malId.takeIf { it > 0 } ?: prev?.malId ?: 0
+            val resolvedGenres = if (genres.isNotEmpty()) {
+                genres.distinct().joinToString(",")
+            } else {
+                prev?.genres.orEmpty()
+            }
+            val resolvedYear = seasonYear.takeIf { it > 0 } ?: prev?.seasonYear ?: 0
+
             dao.upsertHistory(
                 HistoryEntity(
                     slug = slug,
@@ -75,7 +97,11 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
                     lastEp = ep,
                     progressMs = progressMs,
                     durationMs = durationMs,
-                    updatedAt = now
+                    updatedAt = now,
+                    anilistId = resolvedAid,
+                    malId = resolvedMal,
+                    genres = resolvedGenres,
+                    seasonYear = resolvedYear
                 )
             )
             dao.upsertWatchProgress(
@@ -89,6 +115,25 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
             )
             dao.insertWatchedEpisode(WatchedEpisodeEntity(slug = slug, ep = ep))
         }
+    }
+
+    suspend fun updateHistoryMetadata(
+        slug: String,
+        anilistId: Int,
+        malId: Int,
+        genres: List<String>,
+        seasonYear: Int
+    ) = withContext(Dispatchers.IO) {
+        if (slug.isBlank()) return@withContext
+        val prev = dao.getHistoryBySlug(slug) ?: return@withContext
+        dao.upsertHistory(
+            prev.copy(
+                anilistId = anilistId.takeIf { it > 0 } ?: prev.anilistId,
+                malId = malId.takeIf { it > 0 } ?: prev.malId,
+                genres = if (genres.isNotEmpty()) genres.distinct().joinToString(",") else prev.genres,
+                seasonYear = seasonYear.takeIf { it > 0 } ?: prev.seasonYear
+            )
+        )
     }
 
     suspend fun getEpisodeProgress(slug: String, ep: Int): PlaybackProgress =

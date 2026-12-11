@@ -16,7 +16,11 @@ data class HistoryEntity(
     @ColumnInfo(name = "last_ep") val lastEp: Int,
     @ColumnInfo(name = "progress_ms") val progressMs: Long,
     @ColumnInfo(name = "duration_ms") val durationMs: Long,
-    @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis()
+    @ColumnInfo(name = "updated_at") val updatedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "anilist_id") val anilistId: Int = 0,
+    @ColumnInfo(name = "mal_id") val malId: Int = 0,
+    val genres: String = "",
+    @ColumnInfo(name = "season_year") val seasonYear: Int = 0
 )
 
 @Entity(
