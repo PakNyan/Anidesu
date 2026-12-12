@@ -1148,20 +1148,20 @@ private fun VideoPlayerSurface(
                     // Center Transport Row
                     Row(
                         modifier = Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 20.dp else 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 20.dp else 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         IconButton(
                             onClick = onPlayPrevious,
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(if (isFullscreen) 48.dp else 38.dp)
                                 .testTag("player_prev_ep_button")
                         ) {
                             Icon(
                                 Icons.Rounded.SkipPrevious,
                                 contentDescription = "Episode Sebelumnya",
                                 tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 30.dp else 26.dp)
+                                modifier = Modifier.size(if (isFullscreen) 30.dp else 24.dp)
                             )
                         }
                         IconButton(
@@ -1171,14 +1171,14 @@ private fun VideoPlayerSurface(
                                 }
                             },
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(if (isFullscreen) 48.dp else 38.dp)
                                 .testTag("player_replay_10_button")
                         ) {
                             Icon(
                                 Icons.Rounded.Replay10,
                                 contentDescription = "-10s",
                                 tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 32.dp else 28.dp)
+                                modifier = Modifier.size(if (isFullscreen) 32.dp else 26.dp)
                             )
                         }
                         IconButton(
@@ -1188,7 +1188,7 @@ private fun VideoPlayerSurface(
                                 }
                             },
                             modifier = Modifier
-                                .size(if (isFullscreen) 64.dp else 54.dp)
+                                .size(if (isFullscreen) 64.dp else 46.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.9f))
                                 .testTag("player_play_pause_button")
@@ -1197,7 +1197,7 @@ private fun VideoPlayerSurface(
                                 imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                                 contentDescription = if (isPlaying) "Jeda" else "Putar",
                                 tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(if (isFullscreen) 36.dp else 30.dp)
+                                modifier = Modifier.size(if (isFullscreen) 36.dp else 26.dp)
                             )
                         }
                         IconButton(
@@ -1208,104 +1208,108 @@ private fun VideoPlayerSurface(
                                 }
                             },
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(if (isFullscreen) 48.dp else 38.dp)
                                 .testTag("player_forward_10_button")
                         ) {
                             Icon(
                                 Icons.Rounded.Forward10,
                                 contentDescription = "+10s",
                                 tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 32.dp else 28.dp)
+                                modifier = Modifier.size(if (isFullscreen) 32.dp else 26.dp)
                             )
                         }
                         IconButton(
                             onClick = onPlayNext,
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(if (isFullscreen) 48.dp else 38.dp)
                                 .testTag("player_next_ep_button")
                         ) {
                             Icon(
                                 Icons.Rounded.SkipNext,
                                 contentDescription = "Episode Berikutnya",
                                 tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 30.dp else 26.dp)
+                                modifier = Modifier.size(if (isFullscreen) 30.dp else 24.dp)
                             )
                         }
                     }
 
-                    // Bottom Scrubber & Quick Actions
-                    Column(
+                    // Bottom Bar: Lock, Time, Slider, Duration, Episodes (if fullscreen), Fullscreen
+                    Row(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(horizontal = if (isFullscreen) 16.dp else 10.dp, vertical = if (isFullscreen) 6.dp else 2.dp)
+                            .padding(horizontal = if (isFullscreen) 12.dp else 6.dp, vertical = if (isFullscreen) 4.dp else 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        IconButton(
+                            onClick = onToggleLock,
+                            modifier = Modifier
+                                .size(if (isFullscreen) 44.dp else 36.dp)
+                                .testTag("player_lock_button")
                         ) {
-                            Text(
-                                text = formatPlayerTime(currentPosMs),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                            Slider(
-                                value = if (durationMs > 0L) (currentPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
-                                onValueChange = { frac ->
-                                    if (durationMs > 0L) runCatching { exoPlayer.seekTo((frac * durationMs).toLong()) }
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("player_seek_slider")
-                            )
-                            Text(
-                                text = formatPlayerTime(durationMs),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall
+                            Icon(
+                                Icons.Rounded.LockOpen,
+                                contentDescription = stringResource(R.string.player_settings_item_lock),
+                                tint = Color.White,
+                                modifier = Modifier.size(if (isFullscreen) 24.dp else 20.dp)
                             )
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Text(
+                            text = formatPlayerTime(currentPosMs),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+
+                        Slider(
+                            value = if (durationMs > 0L) (currentPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
+                            onValueChange = { frac ->
+                                if (durationMs > 0L) runCatching { exoPlayer.seekTo((frac * durationMs).toLong()) }
+                            },
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("player_seek_slider")
+                        )
+
+                        Text(
+                            text = formatPlayerTime(durationMs),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+
+                        if (isFullscreen) {
                             IconButton(
-                                onClick = onToggleLock,
+                                onClick = onOpenEpisodesDrawer,
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("player_lock_button")
+                                    .size(44.dp)
+                                    .testTag("player_episodes_button")
                             ) {
-                                Icon(Icons.Rounded.LockOpen, contentDescription = stringResource(R.string.player_settings_item_lock), tint = Color.White)
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.List,
+                                    contentDescription = stringResource(R.string.player_qs_episodes),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (isFullscreen) {
-                                    IconButton(
-                                        onClick = onOpenEpisodesDrawer,
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .testTag("player_episodes_button")
-                                    ) {
-                                        Icon(Icons.AutoMirrored.Rounded.List, contentDescription = stringResource(R.string.player_qs_episodes), tint = Color.White)
-                                    }
-                                }
-                                IconButton(
-                                    onClick = onToggleFullscreen,
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .testTag("player_fullscreen_button")
-                                ) {
-                                    Icon(
-                                        imageVector = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
-                                        contentDescription = if (isFullscreen) stringResource(R.string.player_portrait) else stringResource(R.string.player_fullscreen),
-                                        tint = Color.White
-                                    )
-                                }
-                            }
+                        }
+
+                        IconButton(
+                            onClick = onToggleFullscreen,
+                            modifier = Modifier
+                                .size(if (isFullscreen) 44.dp else 36.dp)
+                                .testTag("player_fullscreen_button")
+                        ) {
+                            Icon(
+                                imageVector = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                                contentDescription = if (isFullscreen) stringResource(R.string.player_portrait) else stringResource(R.string.player_fullscreen),
+                                tint = Color.White,
+                                modifier = Modifier.size(if (isFullscreen) 24.dp else 20.dp)
+                            )
                         }
                     }
                 }
