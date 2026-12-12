@@ -16,6 +16,7 @@ import id.shisen.app.data.model.SubtitleCue
 import id.shisen.app.data.model.SubtitleTrack
 import id.shisen.app.data.service.AniListClient
 import id.shisen.app.data.service.StreamResolver
+import id.shisen.app.data.subtitle.AiSubtitleService
 import id.shisen.app.data.subtitle.AnimeToshoClient
 import id.shisen.app.data.subtitle.AudioSpeechSyncEngine
 import id.shisen.app.data.subtitle.KitsunekkoClient
@@ -39,6 +40,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.atomic.AtomicInteger
 
 data class FansubSearchItem(
     val source: String, // "AnimeTosho", "OpenSubtitles", "Kitsunekko"
@@ -111,6 +113,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private val failedStreamUrls = HashSet<String>()
     private var enrichedAnimeSlug: String? = null
+    private val episodeRequestSeq = AtomicInteger(0)
 
     init {
         subtitleManager.listener = object : SubtitleManager.Listener {
@@ -119,7 +122,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             override fun onCuesReady(cues: List<SubtitleCue>, modeLabel: String) {
-                _uiState.update { it.copy(subtitleModeLabel = modeLabel, isSubtitleLoading = false, subtitleStatusText = null) }
+                val stillTranslating = subtitleManager.isSyncingOrTranslating
+                _uiState.update { st ->
+                    st.copy(
+                        subtitleModeLabel = modeLabel,
+                        isSubtitleLoading = if (stillTranslating) st.isSubtitleLoading else false,
+                        subtitleStatusText = if (stillTranslating) st.subtitleStatusText else null
+                    )
+                }
             }
 
             override fun onError(message: String) {
@@ -141,8 +151,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         episodeList: List<Episode> = _uiState.value.episodes,
         clearCaches: Boolean = false
     ) {
+        val reqSeq = episodeRequestSeq.incrementAndGet()
         AudioSpeechSyncEngine.reset()
         failedStreamUrls.clear()
+        subtitleManager.resetEpisodeState()
         if (clearCaches) {
             StreamResolver.clearNegativeCache()
         }
@@ -158,23 +170,30 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 isResolvingStream = true,
                 streamError = null,
                 streamSource = null,
+                isOfflinePlayback = false,
                 streamReloadToken = it.streamReloadToken + 1,
                 currentSubtitleText = "",
+                subtitleStatusText = null,
+                isSubtitleLoading = false,
                 subtitleOffsetMs = 0L,
                 subtitleSpeedRatio = 1.0
             )
         }
-        subtitleManager.currentOffsetMs = 0L
-        subtitleManager.currentSpeedRatio = 1.0
+
+        // Jalankan pengayaan metadata AniList secara paralel agar tidak menunda pemuatan stream
+        viewModelScope.launch(Dispatchers.IO) {
+            enrichEpisodesIfSparse(anime, ep, reqSeq)
+        }
 
         viewModelScope.launch(Dispatchers.IO) {
-            val resolvedAnime = enrichEpisodesIfSparse(anime, ep)
-            val savedProg: PlaybackProgress = repo.getEpisodeProgress(resolvedAnime.slug, ep.number)
+            if (reqSeq != episodeRequestSeq.get()) return@launch
+            val savedProg: PlaybackProgress = repo.getEpisodeProgress(anime.slug, ep.number)
             val resumeMs = if (savedProg.shouldResume()) savedProg.progressMs else 0L
 
-            // Check offline download first
-            val dlRec = repo.getDownloadById(id.shisen.app.data.db.DownloadEntity.buildId(resolvedAnime.slug, ep.number))
-            val completedMedia3 = EpisodeDownloadManager.getInstance(appCtx).getCompletedMedia3Download(resolvedAnime.slug, ep.number)
+            // Cek unduhan offline lebih dulu
+            val dlRec = repo.getDownloadById(id.shisen.app.data.db.DownloadEntity.buildId(anime.slug, ep.number))
+            val completedMedia3 = EpisodeDownloadManager.getInstance(appCtx).getCompletedMedia3Download(anime.slug, ep.number)
+            if (reqSeq != episodeRequestSeq.get()) return@launch
             if (dlRec != null && completedMedia3 != null && dlRec.streamUrl.isNotBlank()) {
                 val offSrc = StreamSource(
                     url = dlRec.streamUrl,
@@ -199,8 +218,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
 
-            StreamResolver.resolve(resolvedAnime, ep, object : StreamResolver.Callback {
+            StreamResolver.resolve(anime, ep, object : StreamResolver.Callback {
                 override fun onSuccess(source: StreamSource) {
+                    if (reqSeq != episodeRequestSeq.get()) return
                     PlaybackDataHolder.currentStreamSource = source
                     _uiState.update {
                         it.copy(
@@ -212,20 +232,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             streamReloadToken = it.streamReloadToken + 1
                         )
                     }
+                    val activeAnime = _uiState.value.anime.takeIf { it.slug == anime.slug } ?: anime
                     subtitleManager.loadFromTracks(
                         tracks = source.subtitles,
-                        anime = resolvedAnime,
+                        anime = activeAnime,
                         epNumber = ep.number,
                         defaultSubLang = AppSettings.getDefaultSubLang(appCtx)
                     )
                 }
 
                 override fun onServersUpdated(updatedSource: StreamSource) {
+                    if (reqSeq != episodeRequestSeq.get()) return
                     PlaybackDataHolder.currentStreamSource = updatedSource
                     _uiState.update { st ->
+                        if (reqSeq != episodeRequestSeq.get()) return@update st
                         val cur = st.streamSource
                         if (cur != null) {
-                            st.copy(streamSource = cur.copy(alternateServers = updatedSource.alternateServers))
+                            st.copy(
+                                streamSource = cur.copy(
+                                    alternateServers = updatedSource.alternateServers,
+                                    introStartSec = if (cur.introStartSec >= 0.0) cur.introStartSec else updatedSource.introStartSec,
+                                    introEndSec = if (cur.introEndSec >= 0.0) cur.introEndSec else updatedSource.introEndSec,
+                                    outroStartSec = if (cur.outroStartSec >= 0.0) cur.outroStartSec else updatedSource.outroStartSec,
+                                    outroEndSec = if (cur.outroEndSec >= 0.0) cur.outroEndSec else updatedSource.outroEndSec
+                                )
+                            )
                         } else {
                             st.copy(streamSource = updatedSource)
                         }
@@ -233,6 +264,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
 
                 override fun onError(t: Throwable) {
+                    if (reqSeq != episodeRequestSeq.get()) return
                     _uiState.update {
                         it.copy(
                             isResolvingStream = false,
@@ -244,7 +276,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private suspend fun enrichEpisodesIfSparse(anime: Anime, activeEp: Episode): Anime {
+    private suspend fun enrichEpisodesIfSparse(anime: Anime, activeEp: Episode, reqSeq: Int): Anime {
         if (anime.slug.isBlank()) return anime
         val inferredAid = anime.anilistId.takeIf { it > 0 }
             ?: anime.id.takeIf { it > 0 }
@@ -267,6 +299,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         runCatching {
             val safe = AppSettings.isSafeModeEnabled(appCtx)
             val (detailed, _) = AniListClient.fetchRelationsAndDetails(inferredAid, anime.displayTitle(), safe)
+            if (reqSeq != episodeRequestSeq.get()) return enrichedResult
             if (detailed != null) {
                 detailed.slug = anime.slug
                 val airedCount = detailed.inferReleasedEpisodeCount().coerceAtLeast(activeEp.number)
@@ -283,7 +316,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 PlaybackDataHolder.currentEpisodeList = nextEpisodes
                 enrichedResult = detailed
                 _uiState.update { st ->
-                    if (st.anime.slug != anime.slug) st
+                    if (reqSeq != episodeRequestSeq.get() || st.anime.slug != anime.slug) st
                     else st.copy(anime = detailed, episodes = nextEpisodes)
                 }
             }
@@ -437,7 +470,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun forceSmartMergeId() {
         val st = _uiState.value
         val tracks = st.streamSource?.subtitles.orEmpty()
-        _uiState.update { it.copy(subtitleModeLabel = "SmartFansub & Lexicon ID", isSubtitleLoading = true) }
+        val hasAiKey = AiSubtitleService.getKey(appCtx).isNotBlank()
+        _uiState.update {
+            it.copy(
+                subtitleModeLabel = if (hasAiKey) "AI Fansub ID" else "SmartFansub & Lexicon ID",
+                isSubtitleLoading = true
+            )
+        }
         subtitleManager.loadFromEnglishSource(
             SubtitleTrack.findEnglishTrack(tracks),
             st.anime,
@@ -450,34 +489,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val st = _uiState.value
         val tracks = st.streamSource?.subtitles.orEmpty()
         val en = SubtitleTrack.findEnglishTrack(tracks)
-        val url = en?.url.orEmpty()
-        _uiState.update { it.copy(subtitleModeLabel = "DeepTranslate AI ID", isSubtitleLoading = true) }
-        viewModelScope.launch(Dispatchers.IO) {
-            val cues = if (url.isNotBlank()) {
-                runCatching { subtitleManager.fetchTrackCues(url) }.getOrNull()
-            } else null
-            val finalCues = cues.takeIf { !it.isNullOrEmpty() }
-                ?: subtitleManager.currentCues.takeIf { it.isNotEmpty() }
-                ?: runCatching {
-                    val isMovie = st.anime.format.equals("MOVIE", true)
-                    val toshoEn = AnimeToshoClient.searchSync(st.anime.displayTitle(), st.episode.number, isMovie, "en")
-                    if (toshoEn.isNotEmpty()) {
-                        var fetched: List<SubtitleCue>? = null
-                        val latch = java.util.concurrent.CountDownLatch(1)
-                        AnimeToshoClient.downloadAndParseAsync(toshoEn[0].downloadUrl, object : AnimeToshoClient.DownloadCallback {
-                            override fun onSuccess(cues: List<SubtitleCue>) { fetched = cues; latch.countDown() }
-                            override fun onError(error: String) { latch.countDown() }
-                        })
-                        latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
-                        fetched
-                    } else null
-                }.getOrNull()
-                ?: listOf(SubtitleCue(0L, 5000L, "Episode ${st.episode.number} - ${st.anime.displayTitle()}"))
-            subtitleManager.triggerDeepTranslate(
-                url.ifBlank { "${st.anime.slug}_ep${st.episode.number}" },
-                finalCues,
-                forceRefresh = true
+        val hasAiKey = AiSubtitleService.getKey(appCtx).isNotBlank()
+        _uiState.update {
+            it.copy(
+                subtitleModeLabel = if (hasAiKey) "AI Scene ID" else "DeepTranslate AI ID",
+                isSubtitleLoading = true
             )
+        }
+        subtitleManager.triggerAiOrDeepTranslate(en, st.anime, st.episode.number, forceRefresh = true)
+    }
+
+    fun clearSubtitleCache(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val count = SubtitleManager.clearSubtitleCache(context)
+            val st = _uiState.value
+            val src = st.streamSource
+            if (src != null && !st.subtitleModeLabel.equals("Off", ignoreCase = true) &&
+                subtitleManager.currentLanguage.equals("id", ignoreCase = true)
+            ) {
+                subtitleManager.loadFromTracks(src.subtitles, st.anime, st.episode.number, "id")
+            }
+            _uiState.update { it.copy(toastMessage = "Cache subtitle dibersihkan ($count file)") }
         }
     }
 

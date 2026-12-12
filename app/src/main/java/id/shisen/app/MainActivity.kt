@@ -58,7 +58,6 @@ import id.shisen.app.ui.player.PlayerScreen
 import id.shisen.app.ui.player.PlayerViewModel
 import id.shisen.app.ui.settings.AppUpdateDialogs
 import id.shisen.app.ui.settings.SettingsBottomSheet
-import id.shisen.app.ui.theme.AnidesuBootOverlay
 import id.shisen.app.ui.theme.ShisenAtmosphericBackdrop
 import id.shisen.app.ui.theme.ShisenTheme
 import id.shisen.app.util.AppSettings
@@ -109,7 +108,6 @@ class MainActivity : ComponentActivity() {
             val homeUiState by homeViewModel.uiState.collectAsStateWithLifecycle()
             val downloads by homeViewModel.downloadsFlow.collectAsStateWithLifecycle()
 
-            var showBootSplash by remember { mutableStateOf(true) }
             var showSettingsSheet by remember { mutableStateOf(false) }
             var showDownloadsSheet by remember { mutableStateOf(false) }
             val snackbarHostState = remember { SnackbarHostState() }
@@ -199,7 +197,7 @@ class MainActivity : ComponentActivity() {
                                             val eps = (1..total).map { n -> Episode(number = n, thumbnail = anime.poster) }
                                             PlaybackDataHolder.currentEpisode = eps.firstOrNull { it.number == epNum } ?: Episode(1)
                                             PlaybackDataHolder.currentEpisodeList = eps
-                                            navController.navigate(PlayerRoute)
+                                            navController.navigate(PlayerRoute) { launchSingleTop = true }
                                         },
                                         onOpenSettings = { showSettingsSheet = true },
                                         onOpenDownloads = { showDownloadsSheet = true }
@@ -219,7 +217,7 @@ class MainActivity : ComponentActivity() {
                                             PlaybackDataHolder.currentAnime = anime
                                             PlaybackDataHolder.currentEpisode = ep
                                             PlaybackDataHolder.currentEpisodeList = epList
-                                            navController.navigate(PlayerRoute)
+                                            navController.navigate(PlayerRoute) { launchSingleTop = true }
                                         },
                                         onSelectRelated = { rel ->
                                             navController.navigate(DetailRoute(encodeAnime(rel)))
@@ -272,7 +270,7 @@ class MainActivity : ComponentActivity() {
                                 PlaybackDataHolder.currentAnime = anime
                                 PlaybackDataHolder.currentEpisode = ep
                                 PlaybackDataHolder.currentEpisodeList = listOf(ep)
-                                navController.navigate(PlayerRoute)
+                                navController.navigate(PlayerRoute) { launchSingleTop = true }
                             }
                         )
                     }
@@ -296,12 +294,6 @@ class MainActivity : ComponentActivity() {
                                     AppUpdateManager.onInstallPermissionResult(this@MainActivity, file)
                                 }
                             }
-                        )
-                    }
-
-                    if (showBootSplash) {
-                        AnidesuBootOverlay(
-                            onFinished = { showBootSplash = false }
                         )
                     }
                 }

@@ -24,8 +24,8 @@ object OtakudesuScraper {
 
     fun resolveEpisode(anime: Anime, epNumber: Int): StreamSource? {
         val client = HttpClientProvider.getClient().newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
             .build()
 
         for (base in MIRRORS) {
@@ -89,11 +89,11 @@ object OtakudesuScraper {
                     }
                 }
 
-                // 2) WordPress mirrorstream buttons via admin-ajax.php (fallback mirrors)
-                val mirrorLinks = doc.select(".mirrorstream ul li a[data-content]")
+                // 2) WordPress mirrorstream buttons via admin-ajax.php (hanya jika embed utama kosong)
+                val mirrorLinks = if (collectedServers.isEmpty()) doc.select(".mirrorstream ul li a[data-content]") else emptyList()
                 if (mirrorLinks.isNotEmpty()) {
                     val wpNonce = fetchAdminAjaxNonce(client, base, epUrl)
-                    for (a in mirrorLinks.take(6)) {
+                    for (a in mirrorLinks.take(3)) {
                         val label = a.text().trim().ifBlank { "Mirror" }
                         val qualityLabel = a.closest("ul")?.className()
                             ?.replace("m", "")?.uppercase()
@@ -283,7 +283,7 @@ object OtakudesuScraper {
             ).trim()
             if (noSeason.isNotBlank()) searchQueries.add(noSeason)
         }
-        for (q in searchQueries.take(3)) {
+        for (q in searchQueries.take(2)) {
             val url = "$base/?s=${URLEncoder.encode(q, "UTF-8")}&post_type=anime"
             val html = fetchHtml(client, url) ?: continue
             val doc = Jsoup.parse(html, base)

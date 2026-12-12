@@ -488,6 +488,10 @@ object GtxTranslator {
         return list
     }
 
+    fun clearMemoryCache() {
+        TEXT_CACHE.clear()
+    }
+
     private fun sha1(text: String): String {
         return runCatching {
             val md = MessageDigest.getInstance("SHA-1")

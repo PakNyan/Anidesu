@@ -411,6 +411,10 @@
     <string name="player_sub_option_sync_offset">[Sync] Sinkronisasi Waktu Subtitle (%s)...</string>
     <string name="player_sub_option_appearance">Pengaturan Tampilan (Posisi, Latar Belakang &amp; Ukuran)...</string>
     <string name="player_sub_option_disable">Matikan Subtitle</string>
+    <string name="player_sub_option_clear_cache">Bersihkan Cache Subtitle</string>
+    <string name="player_sub_option_clear_cache_desc">Hapus cache GTX+, AI TLC/Scene, dan DeepTranslate</string>
+    <string name="settings_clear_sub_cache_fmt">Bersihkan Cache Subtitle (%s)</string>
+    <string name="settings_sub_cache_cleared">Cache subtitle dibersihkan (%d file)</string>
     <string name="player_sub_status_lines">%1$s (%2$d baris)</string>
     <string name="player_speed_normal_item">1.0x (Normal)</string>
 

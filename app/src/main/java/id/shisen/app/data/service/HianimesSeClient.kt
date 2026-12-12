@@ -17,8 +17,8 @@ import java.util.Locale
 
 object HianimesSeClient {
     private val STREAM_HOSTS = listOf(
-        "https://megaplay.buzz/stream/mal/%d/%d/sub?autostart=false&asi=0",
-        "https://zokoanime.video/stream/mal/%d/%d/sub"
+        "https://zokoanime.video/stream/mal/%d/%d/sub",
+        "https://megaplay.buzz/stream/mal/%d/%d/sub?autostart=false&asi=0"
     )
     private val REST_MIRRORS = listOf("https://animehot.cc", "https://anitv.cfd")
 
@@ -43,6 +43,7 @@ object HianimesSeClient {
                                 isHls = src.isHls
                             )
                         )
+                        return tagged.copy(alternateServers = collected)
                     }
                 } else {
                     extractDataIdFromHtml(url)?.let { dataId ->
@@ -69,12 +70,12 @@ object HianimesSeClient {
 
         // REST API fallback (animehot.cc / anitv.cfd)
         val client = HttpClientProvider.getClient().newBuilder()
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(12, TimeUnit.SECONDS)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
             .build()
         val titles = anime.allSearchTitles()
         for (base in REST_MIRRORS) {
-            for (q in TitleMatcher.buildCleanSearchQueries(titles).take(3)) {
+            for (q in TitleMatcher.buildCleanSearchQueries(titles).take(2)) {
                 runCatching {
                     val encoded = URLEncoder.encode(q, "UTF-8")
                     val req = Request.Builder()

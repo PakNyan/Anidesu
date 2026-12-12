@@ -36,8 +36,8 @@ object AniChanClient {
 
     fun resolveEpisode(anime: Anime, epNumber: Int): StreamSource? {
         val client = HttpClientProvider.getClient().newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
             .build()
 
         val aid = resolveAnilistId(client, anime) ?: return null
@@ -46,17 +46,29 @@ object AniChanClient {
         val (tokenN, cookieHeader) = createSession(client, aid) ?: return null
 
         val allServers = ArrayList<JSONObject>()
-        // Query fast then rest tier for Sub, plus fast for Dub so both options show in picker
-        for ((cat, tier) in listOf("sub" to "fast", "sub" to "rest", "dub" to "fast")) {
-            val srvArr = fetchWatchServers(client, aid, epNumber, cat, tier, tokenN, cookieHeader)
-            for (i in 0 until srvArr.length()) {
-                val obj = srvArr.optJSONObject(i) ?: continue
-                obj.put("_cat", cat)
+        val fastSub = fetchWatchServers(client, aid, epNumber, "sub", "fast", tokenN, cookieHeader)
+        for (i in 0 until fastSub.length()) {
+            fastSub.optJSONObject(i)?.let { obj ->
+                obj.put("_cat", "sub")
                 allServers.add(obj)
             }
-            if (cat == "sub" && tier == "fast" && srvArr.length() >= 3) {
-                // Fast tier already returned rich server list; only query rest if needed
-                continue
+        }
+        if (allServers.size < 2) {
+            val restSub = fetchWatchServers(client, aid, epNumber, "sub", "rest", tokenN, cookieHeader)
+            for (i in 0 until restSub.length()) {
+                restSub.optJSONObject(i)?.let { obj ->
+                    obj.put("_cat", "sub")
+                    allServers.add(obj)
+                }
+            }
+        }
+        if (allServers.isEmpty()) {
+            val dubFast = fetchWatchServers(client, aid, epNumber, "dub", "fast", tokenN, cookieHeader)
+            for (i in 0 until dubFast.length()) {
+                dubFast.optJSONObject(i)?.let { obj ->
+                    obj.put("_cat", "dub")
+                    allServers.add(obj)
+                }
             }
         }
         if (allServers.isEmpty()) return null
@@ -134,7 +146,7 @@ object AniChanClient {
         anime.slug.substringAfterLast('-').toIntOrNull()?.takeIf { it > 0 }?.let { return it }
         PlaybackDataHolder.getAniChanId(anime.slug)?.toIntOrNull()?.let { if (it > 0) return it }
         val titles = anime.allSearchTitles()
-        val queries = TitleMatcher.buildCleanSearchQueries(titles).take(3)
+        val queries = TitleMatcher.buildCleanSearchQueries(titles).take(2)
         for (q in queries) {
             val encoded = URLEncoder.encode(q, "UTF-8")
             val req = Request.Builder()

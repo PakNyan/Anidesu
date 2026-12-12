@@ -45,8 +45,8 @@ object AllAnimeClient {
 
     fun resolveEpisode(anime: Anime, epNumber: Int): StreamSource? {
         val client = HttpClientProvider.getClient().newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
             .build()
 
         val showId = showIdCache[anime.slug] ?: searchShowId(client, anime) ?: return null
@@ -72,7 +72,7 @@ object AllAnimeClient {
 
     private fun searchShowId(client: okhttp3.OkHttpClient, anime: Anime): String? {
         val titles = anime.allSearchTitles()
-        for (q in TitleMatcher.buildCleanSearchQueries(titles).take(3)) {
+        for (q in TitleMatcher.buildCleanSearchQueries(titles).take(2)) {
             val vars = JSONObject().apply {
                 put("search", JSONObject().apply {
                     put("allowAdult", false)

@@ -67,6 +67,7 @@ import id.shisen.app.data.db.ShisenRepository
 import id.shisen.app.data.download.EpisodeDownloadManager
 import id.shisen.app.data.network.HttpClientProvider
 import id.shisen.app.data.subtitle.AiSubtitleService
+import id.shisen.app.data.subtitle.SubtitleManager
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.DeviceUtils
 import id.shisen.app.util.DownloadStorageHelper
@@ -93,6 +94,9 @@ fun SettingsBottomSheet(
     var byokPrompt by remember { mutableStateOf(AiSubtitleService.getCustomPrompt(context)) }
     var cacheSizeText by remember {
         mutableStateOf(DownloadStorageHelper.formatBytes(HttpClientProvider.getDiskCacheSizeBytes()))
+    }
+    var subCacheSizeText by remember {
+        mutableStateOf(DownloadStorageHelper.formatBytes(SubtitleManager.getSubtitleCacheSizeBytes(context)))
     }
     var isMigrating by remember { mutableStateOf(false) }
     var migrateCopied by remember { mutableLongStateOf(0L) }
@@ -447,6 +451,26 @@ fun SettingsBottomSheet(
                     Spacer(Modifier.width(6.dp))
                     Text("Cache ($cacheSizeText)")
                 }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    scope.launch(Dispatchers.IO) {
+                        val deleted = SubtitleManager.clearSubtitleCache(context)
+                        val nextSize = DownloadStorageHelper.formatBytes(SubtitleManager.getSubtitleCacheSizeBytes(context))
+                        withContext(Dispatchers.Main) {
+                            subCacheSizeText = nextSize
+                            onToast(context.getString(R.string.settings_sub_cache_cleared, deleted))
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_clear_sub_cache_button")
+            ) {
+                Icon(Icons.Filled.DeleteSweep, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.settings_clear_sub_cache_fmt, subCacheSizeText))
             }
 
             if (hasSd) {

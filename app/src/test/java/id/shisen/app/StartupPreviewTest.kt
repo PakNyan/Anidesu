@@ -25,12 +25,6 @@ class StartupPreviewTest {
     @Test
     fun mainActivityLaunchesAndDisplaysHomeHeaderAndTabs() {
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("boot_splash_overlay").assertIsDisplayed()
-
-        composeRule.mainClock.advanceTimeBy(1800L)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("boot_splash_overlay").assertDoesNotExist()
-
         composeRule.onNodeWithText("Anidesu").assertIsDisplayed()
         composeRule.onNodeWithTag("header_settings_button").assertIsDisplayed()
         composeRule.onNodeWithTag("nav_tab_beranda").assertIsDisplayed()
@@ -51,9 +45,6 @@ class StartupPreviewTest {
 
     @Test
     fun allFourDarkThemesSwitchCleanlyWithoutCrash() {
-        composeRule.mainClock.advanceTimeBy(1800L)
-        composeRule.waitForIdle()
-
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val themes = listOf(
             AppSettings.THEME_SUMI,

@@ -21,6 +21,9 @@ object AudioSpeechSyncEngine {
     @Volatile
     private var channelCount: Int = 2
 
+    @Volatile
+    private var pcmEncoding: Int = 2 // C.ENCODING_PCM_16BIT
+
     private val speechTimeline = ArrayList<Pair<Long, Boolean>>(MAX_FRAMES)
     private var accumSumSq = 0.0
     private var accumSamples = 0L
@@ -35,19 +38,20 @@ object AudioSpeechSyncEngine {
     }
 
     @Synchronized
-    fun configureFormat(sr: Int, ch: Int) {
+    fun configureFormat(sr: Int, ch: Int, encoding: Int = 2) {
         sampleRate = sr.coerceAtLeast(8000)
         channelCount = ch.coerceAtLeast(1)
+        pcmEncoding = encoding
     }
 
     @Synchronized
     fun ingestPcm(buffer: ByteBuffer, presentationTimeUs: Long) {
-        if (!buffer.hasRemaining()) return
+        if (pcmEncoding != 2 || !buffer.hasRemaining()) return
         val dup = buffer.slice().order(ByteOrder.LITTLE_ENDIAN)
         val ptsMs = (presentationTimeUs / 1000L).coerceAtLeast(0L)
         if (accumSamples == 0L) frameStartPtsMs = ptsMs
 
-        val samplesPerFrame = (sampleRate * channelCount * FRAME_MS) / 1000
+        val samplesPerFrame = ((sampleRate * channelCount * FRAME_MS) / 1000).coerceAtLeast(1)
         while (dup.remaining() >= 2) {
             val sample = dup.short.toDouble() / 32768.0
             accumSumSq += sample * sample
@@ -69,11 +73,14 @@ object AudioSpeechSyncEngine {
     @Synchronized
     fun hasEnoughTelemetry(): Boolean = speechTimeline.size >= 40
 
-    @Synchronized
     fun computeOptimalOffsetMs(cues: List<SubtitleCue>): Long {
-        if (cues.isEmpty() || !hasEnoughTelemetry()) return 0L
-        val firstPts = speechTimeline.first().first
-        val lastPts = speechTimeline.last().first
+        if (cues.isEmpty()) return 0L
+        val snapshot = synchronized(this) {
+            if (speechTimeline.size < 40) return 0L
+            speechTimeline.toList()
+        }
+        val firstPts = snapshot.first().first
+        val lastPts = snapshot.last().first
         val relevantCues = cues.filter { it.endMs >= firstPts - 10_000L && it.startMs <= lastPts + 10_000L }
         if (relevantCues.size < 3) return 0L
 
@@ -83,7 +90,7 @@ object AudioSpeechSyncEngine {
         var lag = -8000L
         while (lag <= 8000L) {
             var score = 0L
-            for ((pts, isSpeech) in speechTimeline) {
+            for ((pts, isSpeech) in snapshot) {
                 val shifted = pts - lag
                 val insideCue = relevantCues.any { shifted in it.startMs..it.endMs }
                 score += when {

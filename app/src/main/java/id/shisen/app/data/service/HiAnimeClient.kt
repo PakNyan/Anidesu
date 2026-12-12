@@ -14,6 +14,9 @@ import org.json.JSONObject
 import org.jsoup.Jsoup
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
@@ -83,18 +86,31 @@ object HiAnimeClient {
                 catScore + hostScore
             }
 
-            var primarySource: StreamSource? = null
-            val collectedServers = ArrayList<StreamServerOption>()
+            val targets = if (allowDubFallback) ordered else ordered.filter { it.category != "dub" }.ifEmpty { ordered }
+            val pool = Executors.newFixedThreadPool(minOf(4, maxOf(1, targets.size)))
+            try {
+                val ecs = ExecutorCompletionService<Pair<ThemeServer, StreamSource?>?>(pool)
+                targets.forEach { srv ->
+                    ecs.submit(Callable {
+                        val resolved = resolveEmbedUrl(srv.embedUrl, "$PRIMARY_HI_BASE/", srv.name)
+                        srv to resolved
+                    })
+                }
+                var primarySource: StreamSource? = null
+                val collectedServers = ArrayList<StreamServerOption>()
+                val deadline = System.currentTimeMillis() + 3200L
+                for (i in targets.indices) {
+                    val rem = (deadline - System.currentTimeMillis()).coerceAtLeast(80L)
+                    val fut = ecs.poll(rem, TimeUnit.MILLISECONDS) ?: break
+                    val pair = runCatching { fut.get() }.getOrNull() ?: continue
+                    val srv = pair.first
+                    val resolved = pair.second ?: continue
+                    val isDub = srv.category == "dub"
+                    val labelSuffix = if (isDub) " (Dub)" else ""
+                    val isMegaplay = srv.embedUrl.contains("megaplay", true) || srv.name.contains("megaplay", true)
+                    val displayName = if (isMegaplay) "HiAnime · MegaPlay (Alternatif Terakhir)$labelSuffix"
+                        else "HiAnime · ${srv.name}$labelSuffix"
 
-            for (srv in ordered) {
-                val isDub = srv.category == "dub"
-                val labelSuffix = if (isDub) " (Dub)" else ""
-                val isMegaplay = srv.embedUrl.contains("megaplay", true) || srv.name.contains("megaplay", true)
-                val displayName = if (isMegaplay) "HiAnime · MegaPlay (Alternatif Terakhir)$labelSuffix"
-                    else "HiAnime · ${srv.name}$labelSuffix"
-
-                val resolved = resolveEmbedUrl(srv.embedUrl, "$PRIMARY_HI_BASE/", srv.name)
-                if (resolved != null) {
                     collectedServers.add(
                         StreamServerOption(
                             name = displayName,
@@ -111,24 +127,28 @@ object HiAnimeClient {
                             serverName = displayName,
                             tierLabel = displayName
                         )
+                        // Fast return once non-megaplay sub source succeeds
+                        break
                     }
                 }
-            }
-            if (primarySource == null && collectedServers.isNotEmpty()) {
-                val first = collectedServers.first()
-                primarySource = StreamSource(
-                    url = first.url,
-                    quality = first.quality,
-                    serverName = first.name,
-                    headers = first.headers,
-                    isHls = first.isHls,
-                    tierLabel = first.name
-                )
-            }
+                if (primarySource == null && collectedServers.isNotEmpty()) {
+                    val first = collectedServers.first()
+                    primarySource = StreamSource(
+                        url = first.url,
+                        quality = first.quality,
+                        serverName = first.name,
+                        headers = first.headers,
+                        isHls = first.isHls,
+                        tierLabel = first.name
+                    )
+                }
 
-            primarySource?.copy(
-                alternateServers = collectedServers.distinctBy { it.url }
-            )
+                primarySource?.copy(
+                    alternateServers = collectedServers.distinctBy { it.url }
+                )
+            } finally {
+                pool.shutdownNow()
+            }
         }.getOrNull()
     }
 
@@ -269,10 +289,10 @@ object HiAnimeClient {
 
     private fun findAnimeSlug(mirror: String, anime: Anime, titles: List<String>): String? {
         val client = HttpClientProvider.getClient().newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
             .build()
-        val searchQueries = TitleMatcher.buildCleanSearchQueries(titles).take(4)
+        val searchQueries = TitleMatcher.buildCleanSearchQueries(titles).take(2)
         val poolCandidates = ArrayList<id.shisen.app.util.MatchCandidate>()
         val poolSlugs = ArrayList<String>()
         val seenSlugs = HashSet<String>()

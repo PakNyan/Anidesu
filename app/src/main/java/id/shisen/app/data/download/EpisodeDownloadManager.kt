@@ -175,6 +175,10 @@ class EpisodeDownloadManager private constructor(private val appContext: Context
         return media3DownloadManager!!
     }
 
+    fun getCacheIfReady(): SimpleCache? {
+        return if (initialized) downloadCache else null
+    }
+
     @Synchronized
     fun getCache(): SimpleCache {
         if (!initialized) initLocked()

@@ -61,6 +61,7 @@ fun SubtitlePickerSheet(
     onSelectDeepTranslate: () -> Unit,
     onSelectTrack: (SubtitleTrack) -> Unit,
     onDisableSubtitles: () -> Unit,
+    onClearSubtitleCache: () -> Unit = {},
     onOpenFansubSearch: () -> Unit,
     onOpenSyncDialog: () -> Unit,
     onOpenStyleDialog: () -> Unit,
@@ -103,12 +104,12 @@ fun SubtitlePickerSheet(
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
 
             val isSmartActive = uiState.subtitleModeLabel.contains("Smart", ignoreCase = true) ||
-                uiState.subtitleModeLabel.contains("Fansub ID", ignoreCase = true) ||
+                uiState.subtitleModeLabel.contains("Fansub", ignoreCase = true) ||
                 uiState.subtitleModeLabel.contains("GTX+", ignoreCase = true) ||
                 uiState.subtitleModeLabel.contains("Lexicon", ignoreCase = true)
             ListItem(
                 headlineContent = { Text(stringResource(R.string.player_sub_option_smart_id)) },
-                supportingContent = { Text("Smart Merge Lexicon + GTX+") },
+                supportingContent = { Text("Smart Merge Lexicon + GTX+ / AI TLC") },
                 trailingContent = if (isSmartActive) {
                     { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
                 } else null,
@@ -118,10 +119,11 @@ fun SubtitlePickerSheet(
                 }.testTag("sub_option_smart_id")
             )
 
-            val isDeepActive = uiState.subtitleModeLabel.contains("DeepTranslate", ignoreCase = true)
+            val isDeepActive = uiState.subtitleModeLabel.contains("DeepTranslate", ignoreCase = true) ||
+                uiState.subtitleModeLabel.contains("AI Scene", ignoreCase = true)
             ListItem(
                 headlineContent = { Text("DeepTranslate / AI Scene ID") },
-                supportingContent = { Text("Terjemahan konteks & AI LLM") },
+                supportingContent = { Text("Terjemahan konteks AI LLM / DeepTranslate") },
                 trailingContent = if (isDeepActive) {
                     { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
                 } else null,
@@ -189,6 +191,15 @@ fun SubtitlePickerSheet(
                     onDismiss()
                     onOpenStyleDialog()
                 }.testTag("sub_option_style")
+            )
+
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.player_sub_option_clear_cache)) },
+                supportingContent = { Text(stringResource(R.string.player_sub_option_clear_cache_desc)) },
+                modifier = Modifier.clickable {
+                    onClearSubtitleCache()
+                    onDismiss()
+                }.testTag("sub_option_clear_cache")
             )
 
             val isOff = uiState.subtitleModeLabel.equals("Off", ignoreCase = true)

@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicReference
 import java.util.regex.Pattern
 
 class AiSubtitleService(
@@ -419,24 +420,25 @@ class AiSubtitleService(
             return
         }
         val provider = Provider.detect(activeKey)
-        val effectiveModel = model?.trim()?.takeIf { it.isNotEmpty() }
+        val effectiveModel = model?.trim()?.takeIf { it.isNotEmpty() }?.let { getEffectiveModel(provider, it) }
             ?: (context?.let { getEffectiveModel(it, provider) } ?: getDefaultModel(provider))
         val effectivePrompt = customPrompt?.trim()?.takeIf { it.isNotEmpty() }
             ?: (context?.let { getCustomPrompt(it).ifEmpty { AiSubtitlePrompts.DEFAULT_FANSUB_PROMPT_ID } }
                 ?: AiSubtitlePrompts.DEFAULT_FANSUB_PROMPT_ID)
 
         Thread {
+            var pool: java.util.concurrent.ExecutorService? = null
             try {
                 if (isCancelled?.invoke() == true) return@Thread
                 var cacheFile: File? = null
                 if (context != null) {
                     val dir = File(context.cacheDir, "sub_cache").apply { if (!exists()) mkdirs() }
-                    cacheFile = File(dir, "${sha1("${sourceIdentifier}_${effectiveModel}_ai_id")}.json")
+                    cacheFile = File(dir, "${sha1("${sourceIdentifier}_${effectiveModel}_ai_id_v2")}.json")
                 }
                 if (!forceRefresh && cacheFile != null && cacheFile.exists() && cacheFile.length() > 0) {
                     runCatching {
                         val cached = deserializeCues(cacheFile.readText(StandardCharsets.UTF_8))
-                        if (cached.isNotEmpty() &&
+                        if (cached.size == cues.size &&
                             !containsDominantArabicScript(cached) &&
                             !hasExcessiveUntranslatedEnglish(cues, cached)
                         ) {
@@ -448,76 +450,160 @@ class AiSubtitleService(
                     }
                 }
 
-                val totalCues = cues.size
-                val batchSize = 40
-                val translatedAll = ArrayList<SubtitleCue>(totalCues)
                 val endpointUrl = getEndpointUrl(provider, activeKey)
+                val modelChain = buildModelRotationChain(provider, effectiveModel).ifEmpty { listOf(effectiveModel) }
+                val targetReasoning = isReasoningModel(effectiveModel)
+                val aiClient = httpClient.newBuilder()
+                    .connectTimeout(10, TimeUnit.SECONDS)
+                    .readTimeout(if (targetReasoning) 120L else 30L, TimeUnit.SECONDS)
+                    .build()
+
+                val totalCues = cues.size
+                val batchSize = if (targetReasoning) 20 else 40
+                val ranges = ArrayList<IntRange>()
                 var lo = 0
                 while (lo < totalCues) {
-                    if (isCancelled?.invoke() == true) return@Thread
                     val hi = minOf(lo + batchSize, totalCues)
-                    val batchCues = cues.subList(lo, hi)
-                    val ctxLines = (maxOf(0, lo - 4) until lo).map { prepLine(cues[it].text) }
-                    val ids = (1..batchCues.size).toList()
-                    val batchResults = runCatching {
-                        val body = buildString {
-                            if (ctxLines.isNotEmpty()) {
-                                append("Konteks (JANGAN diterjemahkan):\n")
-                                ctxLines.forEach { append("- ").append(it).append('\n') }
-                                append('\n')
-                            }
-                            append("Terjemahkan ${ids.size} baris berikut:\n")
-                            for (id in ids) append(id).append('|').append(prepLine(batchCues[id - 1].text)).append('\n')
-                        }.trim()
-                        val reasoning = isReasoningModel(effectiveModel)
-                        val resp = executeChatCompletion(
-                            httpClient, endpointUrl, provider, activeKey, effectiveModel,
-                            effectivePrompt, body, 0.3, minOf(8192, maxOf(1024, ids.size * 75 + 500)),
-                            reasoning, false
-                        )
-                        parseIdLines(resp, batchCues.size).toMutableMap()
-                    }.getOrElse { HashMap() }
+                    ranges.add(lo until hi)
+                    lo = hi
+                }
 
-                    val missingCues = ArrayList<SubtitleCue>()
-                    val missingIds = ArrayList<Int>()
-                    for (i in batchCues.indices) {
-                        val id = i + 1
-                        var cand = batchResults[id]
-                        if (cand != null) {
-                            cand = stripTrailingSourceEcho(cand, prepLine(batchCues[i].text))
-                            batchResults[id] = cand
-                        }
-                        if (cand.isNullOrBlank() || SmartLexicon.isLikelyUntranslatedEnglish(batchCues[i].text, cand)) {
-                            missingCues.add(batchCues[i])
-                            missingIds.add(id)
-                        }
-                    }
-                    if (missingCues.isNotEmpty()) {
-                        runCatching {
-                            val gtxTexts = GtxTranslator.translateBatchSync(missingCues)
-                            for (m in missingIds.indices) {
-                                val id = missingIds[m]
-                                val gtxVal = gtxTexts.getOrNull(m) ?: ""
-                                if (gtxVal.isNotBlank() &&
-                                    !SmartLexicon.isLikelyUntranslatedEnglish(missingCues[m].text, gtxVal)
+                val numBatches = ranges.size
+                val batchOutputs = arrayOfNulls<List<SubtitleCue>>(numBatches)
+                val lock = Any()
+                val completedCues = AtomicInteger(0)
+                val aiBatchHits = AtomicInteger(0)
+                val activeModelIdx = AtomicInteger(0)
+                val lastError = AtomicReference("Model AI gagal merespons")
+
+                val conc = if (targetReasoning) 1 else minOf(3, maxOf(1, numBatches))
+                pool = Executors.newFixedThreadPool(conc)
+
+                val tasks = ranges.mapIndexed { bi, range ->
+                    Callable {
+                        if (isCancelled?.invoke() == true) return@Callable null
+                        val rLo = range.first
+                        val rHi = range.last + 1
+                        val batchCues = cues.subList(rLo, rHi)
+                        val ctxLines = (maxOf(0, rLo - 4) until rLo).map { prepLine(cues[it].text) }
+                        val ids = (1..batchCues.size).toList()
+
+                        var parsed = HashMap<Int, String>()
+                        val maxAttempts = maxOf(2, modelChain.size)
+                        for (attempt in 0 until maxAttempts) {
+                            if (isCancelled?.invoke() == true) break
+                            val tryIdx = activeModelIdx.get() % modelChain.size
+                            val tryModel = modelChain[tryIdx]
+                            val reasoning = isReasoningModel(tryModel)
+                            val disableThinking = provider == Provider.GEMINI && !reasoning && !isGemmaModel(tryModel)
+                            try {
+                                val body = buildString {
+                                    if (ctxLines.isNotEmpty()) {
+                                        append("Konteks (JANGAN diterjemahkan):\n")
+                                        ctxLines.forEach { append("- ").append(it).append('\n') }
+                                        append('\n')
+                                    }
+                                    append("Terjemahkan ${ids.size} baris berikut (keluarkan format N|terjemahan untuk semua baris):\n")
+                                    for (id in ids) append(id).append('|').append(prepLine(batchCues[id - 1].text)).append('\n')
+                                }.trim()
+                                val resp = executeChatCompletion(
+                                    aiClient, endpointUrl, provider, activeKey, tryModel,
+                                    effectivePrompt, body, 0.3, minOf(8192, maxOf(1024, ids.size * 75 + 500)),
+                                    reasoning, disableThinking
+                                )
+                                val p = parseIdLines(resp, batchCues.size)
+                                if (p.isNotEmpty()) {
+                                    parsed = HashMap(p)
+                                    aiBatchHits.incrementAndGet()
+                                    break
+                                } else {
+                                    lastError.set("$tryModel: format respon tidak sesuai")
+                                    activeModelIdx.compareAndSet(tryIdx, (tryIdx + 1) % modelChain.size)
+                                }
+                            } catch (e: Exception) {
+                                val err = e.message ?: e::class.java.simpleName
+                                lastError.set("$tryModel: $err")
+                                val cooldown = if (err.contains("HTTP 402") || err.contains("HTTP 404")) 1_800_000L else 180_000L
+                                if (e is SocketTimeoutException || err.contains("HTTP 429") ||
+                                    err.contains("HTTP 50") || err.contains("HTTP 402") || err.contains("HTTP 404")
                                 ) {
-                                    batchResults[id] = gtxVal
-                                } else if (batchResults[id].isNullOrBlank()) {
-                                    batchResults[id] = gtxVal.ifBlank { missingCues[m].text }
+                                    markModelCooldown(tryModel, cooldown)
+                                }
+                                activeModelIdx.compareAndSet(tryIdx, (tryIdx + 1) % modelChain.size)
+                            }
+                        }
+
+                        val missingCues = ArrayList<SubtitleCue>()
+                        val missingIds = ArrayList<Int>()
+                        for (i in batchCues.indices) {
+                            val id = i + 1
+                            var cand = parsed[id]
+                            if (cand != null) {
+                                cand = stripTrailingSourceEcho(cand, prepLine(batchCues[i].text))
+                                parsed[id] = cand
+                            }
+                            if (cand.isNullOrBlank() || SmartLexicon.isLikelyUntranslatedEnglish(batchCues[i].text, cand)) {
+                                missingCues.add(batchCues[i])
+                                missingIds.add(id)
+                            }
+                        }
+                        if (missingCues.isNotEmpty() && aiBatchHits.get() > 0) {
+                            runCatching {
+                                val gtxTexts = GtxTranslator.translateBatchSync(missingCues)
+                                for (m in missingIds.indices) {
+                                    val id = missingIds[m]
+                                    val gtxVal = gtxTexts.getOrNull(m) ?: ""
+                                    if (gtxVal.isNotBlank() &&
+                                        !SmartLexicon.isLikelyUntranslatedEnglish(missingCues[m].text, gtxVal)
+                                    ) {
+                                        parsed[id] = gtxVal
+                                    }
                                 }
                             }
                         }
+
+                        val outBatch = ArrayList<SubtitleCue>(batchCues.size)
+                        for (i in batchCues.indices) {
+                            val orig = batchCues[i]
+                            val tr = parsed[i + 1]?.takeIf { it.isNotBlank() }
+                            val textOut = if (tr != null) SmartLexicon.sanitizeFansubId(tr, false) else orig.text
+                            outBatch.add(SubtitleCue(orig.startMs, orig.endMs, textOut))
+                        }
+
+                        synchronized(lock) {
+                            batchOutputs[bi] = outBatch
+                            val done = minOf(totalCues, completedCues.addAndGet(batchCues.size))
+                            if (isCancelled?.invoke() != true) {
+                                callback?.onProgress(done, totalCues)
+                                if (aiBatchHits.get() > 0) {
+                                    val contiguous = ArrayList<SubtitleCue>()
+                                    for (k in 0 until numBatches) {
+                                        val b = batchOutputs[k] ?: break
+                                        contiguous.addAll(b)
+                                    }
+                                    if (contiguous.isNotEmpty()) {
+                                        callback?.onPartialSuccess(contiguous, aiBatchHits.get())
+                                    }
+                                }
+                            }
+                        }
+                        null
                     }
-                    for (i in batchCues.indices) {
-                        val orig = batchCues[i]
-                        val txt = batchResults[i + 1]?.takeIf { it.isNotBlank() } ?: orig.text
-                        translatedAll.add(SubtitleCue(orig.startMs, orig.endMs, SmartLexicon.sanitizeFansubId(txt, false)))
-                    }
-                    callback?.onProgress(translatedAll.size, totalCues)
-                    lo = hi
                 }
+
+                pool.invokeAll(tasks).forEach { it.get() }
                 if (isCancelled?.invoke() == true) return@Thread
-                if (cacheFile != null && !containsDominantArabicScript(translatedAll) &&
+
+                if (aiBatchHits.get() == 0) {
+                    callback?.onError(lastError.get())
+                    return@Thread
+                }
+
+                val translatedAll = ArrayList<SubtitleCue>(totalCues)
+                batchOutputs.forEach { if (it != null) translatedAll.addAll(it) }
+                if (cacheFile != null &&
+                    translatedAll.size == totalCues &&
+                    !containsDominantArabicScript(translatedAll) &&
                     !hasExcessiveUntranslatedEnglish(cues, translatedAll)
                 ) {
                     runCatching { cacheFile.writeText(serializeCues(translatedAll), StandardCharsets.UTF_8) }
@@ -525,6 +611,8 @@ class AiSubtitleService(
                 callback?.onSuccess(translatedAll)
             } catch (e: Exception) {
                 callback?.onError(e.message ?: "Kesalahan tidak diketahui")
+            } finally {
+                pool?.shutdownNow()
             }
         }.start()
     }
@@ -589,9 +677,7 @@ class AiSubtitleService(
             )
         } catch (e: IOException) {
             val msg = e.message ?: ""
-            if ((isReasoning || disableGeminiThinking) && msg.contains("HTTP 400") &&
-                (msg.contains("reasoning_effort") || msg.contains("reasoning_format"))
-            ) {
+            if ((isReasoning || disableGeminiThinking) && msg.contains("HTTP 400")) {
                 executeChatCompletionOnce(
                     client, endpointUrl, provider, apiKey, model, systemPrompt,
                     userPrompt, temperature, maxTokens, false, false
@@ -681,20 +767,17 @@ class AiSubtitleService(
         private const val PREF_AI_NAME = "shisen_ai_preferences"
 
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-        private val ID_LINE_PATTERN = Pattern.compile("^\\s*(?:\\*\\*)?(\\d{1,4})(?:\\*\\*)?\\s*[|｜]\\s?(.*)$")
+        private val ID_LINE_PATTERN = Pattern.compile("^\\s*(?:\\[(\\d{1,4})]|\\*\\*(\\d{1,4})\\*\\*|(\\d{1,4})\\s*[|｜.):\\-])\\s*(?:[|｜.):\\-]\\s*)?(.*)$")
         private val THINK_TAG_PATTERN = Pattern.compile("<think>.*?</think>", Pattern.DOTALL or Pattern.CASE_INSENSITIVE)
         private val CODE_BLOCK_PATTERN = Pattern.compile("```[a-zA-Z]*")
         private val ALPHABETIC_PATTERN = Pattern.compile("[A-Za-z\\u00C0-\\u024F\\u3040-\\u30FF\\u4E00-\\u9FFF]")
         private val TLC_PREFIX_PATTERN = Pattern.compile("^(?:\\[(?:ID|DRAFT|FINAL)\\]|(?:ID|DRAFT|FINAL)\\s*:|->|=>)\\s*", Pattern.CASE_INSENSITIVE)
-        private val REASONING_LINE_PATTERN = Pattern.compile("^\\d+\\|", Pattern.MULTILINE)
+        private val REASONING_LINE_PATTERN = Pattern.compile("^\\d+[|｜.)]", Pattern.MULTILINE)
         private val MODEL_COOLDOWN = ConcurrentHashMap<String, Long>()
 
         private val LEGACY_MODEL_UPGRADE = mapOf(
-            "gemini-2.0-flash" to "gemini-3.1-flash-lite",
-            "gemini-2.0-flash-lite" to "gemini-3.1-flash-lite",
-            "gemini-1.5-flash" to "gemini-3.1-flash-lite",
-            "gemini-2.5-flash" to "gemini-3.5-flash",
-            "gemini-2.5-flash-lite" to "gemini-3.5-flash-lite"
+            "gemini-1.5-flash" to "gemini-2.5-flash-lite",
+            "gemini-1.5-pro" to "gemini-2.5-flash"
         )
 
         private fun aiPrefs(context: Context): SharedPreferences =
@@ -759,11 +842,11 @@ class AiSubtitleService(
             Provider.NVIDIA_NIM -> "meta/llama-3.3-70b-instruct"
             Provider.OPENAI -> "gpt-4o-mini"
             Provider.OPENROUTER -> "google/gemini-2.0-flash-exp:free"
-            Provider.GEMINI -> "gemini-3.1-flash-lite"
+            Provider.GEMINI -> "gemini-2.5-flash-lite"
         }
 
         fun getAvailableModels(provider: Provider): List<String> = when (provider) {
-            Provider.GEMINI -> listOf("gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3.5-flash")
+            Provider.GEMINI -> listOf("gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite")
             Provider.GROQ -> listOf("llama-3.3-70b-versatile", "llama-3.1-8b-instant", "gemma2-9b-it", "openai/gpt-oss-120b")
             Provider.CEREBRAS -> listOf("llama3.3-70b", "llama3.1-8b")
             Provider.NVIDIA_NIM -> listOf("meta/llama-3.3-70b-instruct", "nvidia/llama-3.1-nemotron-70b-instruct", "deepseek-ai/deepseek-r1")
@@ -813,8 +896,9 @@ class AiSubtitleService(
             for (line in text.split("\n")) {
                 val m = ID_LINE_PATTERN.matcher(line)
                 if (!m.matches()) continue
-                val id = m.group(1)?.toIntOrNull() ?: continue
-                var t = (m.group(2) ?: "").trim()
+                val idStr = m.group(1) ?: m.group(2) ?: m.group(3) ?: continue
+                val id = idStr.toIntOrNull() ?: continue
+                var t = (m.group(4) ?: "").trim()
                 if (t.contains("||")) {
                     t = t.substringAfterLast("||").trim()
                 } else if (t.contains("|") || t.contains("｜")) {
@@ -874,6 +958,10 @@ class AiSubtitleService(
             val promptHash = sha1(customPrompt.trim())
             val key = sha1("$sourceIdentifier|$effectiveModel|${promptHash}_instant_ai_id_v7")
             return File(dir, "$key.json")
+        }
+
+        fun clearCooldowns() {
+            MODEL_COOLDOWN.clear()
         }
 
         private fun markModelCooldown(model: String, durationMs: Long) {

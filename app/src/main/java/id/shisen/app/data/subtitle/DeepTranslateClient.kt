@@ -42,6 +42,7 @@ object DeepTranslateClient {
 
     interface Callback {
         fun onProgress(progress: Int, total: Int)
+        fun onPartialSuccess(partialCues: List<SubtitleCue>) {}
         fun onSuccess(translatedCues: List<SubtitleCue>)
         fun onError(error: String)
     }
@@ -103,24 +104,52 @@ object DeepTranslateClient {
         callback: Callback?
     ): List<SubtitleCue>? {
         val total = cues.size
-        val result = ArrayList<SubtitleCue>(total)
+        val ranges = ArrayList<IntRange>()
         var i = 0
         while (i < total) {
-            if (isCancelled?.invoke() == true) return null
             val end = minOf(i + BATCH_SIZE, total)
-            val batch = cues.subList(i, end)
-            val translatedBatch = translateSingleBatch(batch, i + 1)
-                ?: throw IOException("Gagal menerjemahkan batch cue DeepTranslate")
-            if (translatedBatch.size != batch.size) {
-                throw IOException("Gagal menerjemahkan batch cue DeepTranslate")
-            }
-            result.addAll(translatedBatch)
-            if (isCancelled?.invoke() != true) callback?.onProgress(end, total)
-            try {
-                Thread.sleep(200)
-            } catch (_: InterruptedException) {
-            }
+            ranges.add(i until end)
             i = end
+        }
+        val numBatches = ranges.size
+        val batchResults = arrayOfNulls<List<SubtitleCue>>(numBatches)
+        val completed = java.util.concurrent.atomic.AtomicInteger(0)
+        val lock = Any()
+        val pool = Executors.newFixedThreadPool(minOf(3, maxOf(1, numBatches)))
+        try {
+            val tasks = ranges.mapIndexed { bi, r ->
+                java.util.concurrent.Callable {
+                    if (isCancelled?.invoke() == true) return@Callable null
+                    val batch = cues.subList(r.first, r.last + 1)
+                    val translatedBatch = translateSingleBatch(batch, r.first + 1)
+                        ?: throw IOException("Gagal menerjemahkan batch cue DeepTranslate")
+                    synchronized(lock) {
+                        batchResults[bi] = translatedBatch
+                        val doneNow = minOf(total, completed.addAndGet(batch.size))
+                        if (isCancelled?.invoke() != true) {
+                            callback?.onProgress(doneNow, total)
+                            val contiguous = ArrayList<SubtitleCue>()
+                            for (k in 0 until numBatches) {
+                                val b = batchResults[k] ?: break
+                                contiguous.addAll(b)
+                            }
+                            if (contiguous.isNotEmpty()) {
+                                callback?.onPartialSuccess(finalizeCues(contiguous))
+                            }
+                        }
+                    }
+                    null
+                }
+            }
+            pool.invokeAll(tasks).forEach { it.get() }
+        } finally {
+            pool.shutdownNow()
+        }
+        if (isCancelled?.invoke() == true) return null
+        val result = ArrayList<SubtitleCue>(total)
+        for (b in batchResults) {
+            if (b == null) return null
+            result.addAll(b)
         }
         return result
     }

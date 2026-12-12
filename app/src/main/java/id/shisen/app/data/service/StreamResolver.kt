@@ -56,11 +56,11 @@ object StreamResolver {
                 val startTime = System.currentTimeMillis()
                 var primaryDispatched: StreamSource? = null
 
-                // Initial collection window (up to 2.2 seconds): dispatch as soon as a non-megaplay source is ready
-                val initialWindowMs = 2200L
+                // Initial collection window (up to 1.5 seconds): dispatch immediately when any non-megaplay source is ready
+                val initialWindowMs = 1500L
                 for (i in submittedTasks.indices) {
                     val elapsed = System.currentTimeMillis() - startTime
-                    val rem = (initialWindowMs - elapsed).coerceAtLeast(120L)
+                    val rem = (initialWindowMs - elapsed).coerceAtLeast(80L)
                     val completed = completionService.poll(rem, TimeUnit.MILLISECONDS)
                     if (completed != null) {
                         runCatching {
@@ -71,7 +71,9 @@ object StreamResolver {
                                     src.tierLabel.contains("megaplay", true) ||
                                     src.url.contains("megaplay", true)
                                 if (primaryDispatched == null && !isMega) {
-                                    val currentEnriched = enrichWithAlternates(anime, episode.number, gatheredSources, primaryOverride = src)
+                                    val currentEnriched = enrichWithAlternates(
+                                        anime, episode.number, gatheredSources, primaryOverride = src, includeAniSkip = false
+                                    )
                                     primaryDispatched = currentEnriched
                                     callback.onSuccess(currentEnriched)
                                 }
@@ -85,7 +87,7 @@ object StreamResolver {
 
                 // If no non-megaplay source completed in initial window, wait for any valid source
                 if (primaryDispatched == null) {
-                    val maxWaitMs = 4500L
+                    val maxWaitMs = 3500L
                     for (i in gatheredSources.size until submittedTasks.size) {
                         val elapsed = System.currentTimeMillis() - startTime
                         val rem = (maxWaitMs - elapsed).coerceAtLeast(80L)
@@ -101,7 +103,9 @@ object StreamResolver {
                                             src.tierLabel.contains("megaplay", true) ||
                                             src.url.contains("megaplay", true)
                                         if (!isMega || gatheredSources.size == submittedTasks.size) {
-                                            val currentEnriched = enrichWithAlternates(anime, episode.number, gatheredSources, primaryOverride = src)
+                                            val currentEnriched = enrichWithAlternates(
+                                                anime, episode.number, gatheredSources, primaryOverride = src, includeAniSkip = false
+                                            )
                                             primaryDispatched = currentEnriched
                                             callback.onSuccess(currentEnriched)
                                         }
@@ -116,7 +120,9 @@ object StreamResolver {
                 if (primaryDispatched == null) {
                     InternetArchiveClient.resolveEpisode(anime, episode.number)?.let { src ->
                         gatheredSources.add(src)
-                        val enriched = enrichWithAlternates(anime, episode.number, gatheredSources, primaryOverride = src)
+                        val enriched = enrichWithAlternates(
+                            anime, episode.number, gatheredSources, primaryOverride = src, includeAniSkip = false
+                        )
                         primaryDispatched = enriched
                         callback.onSuccess(enriched)
                     }
@@ -125,7 +131,9 @@ object StreamResolver {
                     HiAnimeClient.resolveEpisode(anime, episode.number, allowDubFallback = true)?.let { src ->
                         if (!src.isWebEmbed) {
                             gatheredSources.add(src)
-                            val enriched = enrichWithAlternates(anime, episode.number, gatheredSources, primaryOverride = src)
+                            val enriched = enrichWithAlternates(
+                                anime, episode.number, gatheredSources, primaryOverride = src, includeAniSkip = false
+                            )
                             primaryDispatched = enriched
                             callback.onSuccess(enriched)
                         }
@@ -137,9 +145,8 @@ object StreamResolver {
                     return@execute
                 }
 
-                // Background phase: collect remaining providers up to 6.0s total and update UI with all discovered servers
-                val totalWindowMs = 6000L
-                var hasNewServers = false
+                // Background phase: collect remaining providers & AniSkip timestamps without delaying playback start
+                val totalWindowMs = 4800L
                 while (System.currentTimeMillis() - startTime < totalWindowMs) {
                     val rem = (totalWindowMs - (System.currentTimeMillis() - startTime)).coerceAtLeast(80L)
                     val completed = completionService.poll(rem, TimeUnit.MILLISECONDS) ?: break
@@ -147,15 +154,14 @@ object StreamResolver {
                         val src = completed.get()
                         if (src != null && !src.isWebEmbed && src.url.isNotBlank()) {
                             gatheredSources.add(src)
-                            hasNewServers = true
                         }
                     }
                 }
 
-                if (hasNewServers || gatheredSources.size > 1) {
-                    val fullyEnriched = enrichWithAlternates(anime, episode.number, gatheredSources, primaryOverride = primaryDispatched)
-                    callback.onServersUpdated(fullyEnriched)
-                }
+                val fullyEnriched = enrichWithAlternates(
+                    anime, episode.number, gatheredSources, primaryOverride = primaryDispatched, includeAniSkip = true
+                )
+                callback.onServersUpdated(fullyEnriched)
             } catch (t: Throwable) {
                 callback.onError(t)
             }
@@ -225,7 +231,8 @@ object StreamResolver {
         anime: Anime,
         epNumber: Int,
         sources: List<StreamSource>,
-        primaryOverride: StreamSource? = null
+        primaryOverride: StreamSource? = null,
+        includeAniSkip: Boolean = true
     ): StreamSource {
         val nonMega = sources.firstOrNull { s ->
             !s.serverName.contains("megaplay", true) &&
@@ -243,11 +250,8 @@ object StreamResolver {
         val fallbackSubs = if (base.subtitles.isEmpty()) {
             sources.firstOrNull { it.subtitles.isNotEmpty() }?.subtitles.orEmpty()
         } else base.subtitles
-        return attachAniSkipIfNeeded(
-            anime,
-            epNumber,
-            base.copy(subtitles = fallbackSubs, alternateServers = merged)
-        )
+        val combined = base.copy(subtitles = fallbackSubs, alternateServers = merged)
+        return if (includeAniSkip) attachAniSkipIfNeeded(anime, epNumber, combined) else combined
     }
 
     private fun collectAlternates(sources: List<StreamSource>): List<StreamServerOption> {
