@@ -61,6 +61,8 @@ import id.shisen.app.data.model.Episode
 import id.shisen.app.data.model.StreamServerOption
 import id.shisen.app.data.model.SubtitleTrack
 import id.shisen.app.data.service.StreamProviderFilter
+import id.shisen.app.data.subtitle.AudioAiSubMode
+import id.shisen.app.data.subtitle.GeminiAudioSubtitleEngine
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.SettingsSnapshot
 import java.util.Locale
@@ -71,6 +73,8 @@ fun SubtitlePickerSheet(
     uiState: PlayerUiState,
     onSelectSmartMergeId: () -> Unit,
     onSelectDeepTranslate: () -> Unit,
+    onSelectGeminiAudioMode: (AudioAiSubMode) -> Unit = {},
+    onSaveGeminiKey: (String) -> Unit = {},
     onSelectTrack: (SubtitleTrack) -> Unit,
     onDisableSubtitles: () -> Unit,
     onClearSubtitleCache: () -> Unit = {},
@@ -84,6 +88,8 @@ fun SubtitlePickerSheet(
     val context = LocalContext.current
     var showCustomUrlDialog by remember { mutableStateOf(false) }
     var customUrl by remember { mutableStateOf("") }
+    var pendingAudioMode by remember { mutableStateOf<AudioAiSubMode?>(null) }
+    var geminiKeyInput by remember { mutableStateOf("") }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -94,7 +100,11 @@ fun SubtitlePickerSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -145,9 +155,105 @@ fun SubtitlePickerSheet(
                 }.testTag("sub_option_deep_translate")
             )
 
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            Text(
+                text = "Subtitle Langsung dari Audio (Google Gemini AI)",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+            val isRealtimeActive = uiState.activeAudioAiMode == AudioAiSubMode.REALTIME_CHUNK
+            ListItem(
+                headlineContent = { Text("Transkripsi & Terjemahan per Potongan Audio") },
+                supportingContent = { Text("Real-time dari audio yang diputar (Gemini 16kHz WAV)") },
+                trailingContent = if (isRealtimeActive) {
+                    { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                } else null,
+                modifier = Modifier.clickable {
+                    if (GeminiAudioSubtitleEngine.hasGeminiKey(context)) {
+                        onSelectGeminiAudioMode(AudioAiSubMode.REALTIME_CHUNK)
+                        onDismiss()
+                    } else {
+                        pendingAudioMode = AudioAiSubMode.REALTIME_CHUNK
+                    }
+                }.testTag("sub_option_gemini_audio_realtime")
+            )
+
+            val isLookaheadActive = uiState.activeAudioAiMode == AudioAiSubMode.LOOKAHEAD_BUFFER
+            ListItem(
+                headlineContent = { Text("Buffer Segmen Audio ke Depan") },
+                supportingContent = { Text("Praproses segmen HLS/audio di depan agar muncul tepat waktu") },
+                trailingContent = if (isLookaheadActive) {
+                    { Text("Aktif", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary) }
+                } else null,
+                modifier = Modifier.clickable {
+                    if (GeminiAudioSubtitleEngine.hasGeminiKey(context)) {
+                        onSelectGeminiAudioMode(AudioAiSubMode.LOOKAHEAD_BUFFER)
+                        onDismiss()
+                    } else {
+                        pendingAudioMode = AudioAiSubMode.LOOKAHEAD_BUFFER
+                    }
+                }.testTag("sub_option_gemini_audio_lookahead")
+            )
+
+            pendingAudioMode?.let { mode ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "API Key Google Gemini Diperlukan",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Masukkan API key Google Gemini (AIza... / AQ...) untuk menjalankan ${mode.label}.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = geminiKeyInput,
+                        onValueChange = { geminiKeyInput = it },
+                        placeholder = { Text("AIzaSy... / AQ...") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("gemini_audio_key_input")
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = { pendingAudioMode = null }) {
+                            Text(stringResource(R.string.dialog_cancel))
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Button(
+                            onClick = {
+                                val trimmed = geminiKeyInput.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    onSaveGeminiKey(trimmed)
+                                    pendingAudioMode = null
+                                    geminiKeyInput = ""
+                                    onSelectGeminiAudioMode(mode)
+                                    onDismiss()
+                                }
+                            },
+                            modifier = Modifier.testTag("gemini_audio_key_save_button")
+                        ) { Text("Simpan & Mulai") }
+                    }
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
             val tracks = uiState.streamSource?.subtitles.orEmpty()
             tracks.forEach { track ->
-                val isTrackActive = !isSmartActive && !isDeepActive && (
+                val isTrackActive = !isSmartActive && !isDeepActive && !isRealtimeActive && !isLookaheadActive && (
                     uiState.subtitleModeLabel.equals(track.label, ignoreCase = true) ||
                     uiState.subtitleModeLabel.equals(track.lang, ignoreCase = true)
                 )

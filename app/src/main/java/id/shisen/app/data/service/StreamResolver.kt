@@ -12,10 +12,13 @@ import java.util.concurrent.TimeUnit
 
 enum class StreamProviderFilter(val id: String, val label: String) {
     AUTO("auto", "Auto (Multi-Tier Waterfall)"),
+    VIDPLAY_MAL("vidplay_mal", "VidPlay (Direct MAL · HLS)"),
     HIANIME("hianime", "HiAnime (Primary · Multi-Sub)"),
+    ANIMEPAHE("animepahe", "AnimePahe (Kwik HLS · Multi-Res)"),
     ANICHAN("anichan", "AniChan (Fast · Direct HLS)"),
     KICKASSANIME("kickassanime", "KickAssAnime (1080p HLS · Multi-Sub)"),
     HIANIMES_SE("hianimes_se", "HiAnimes.se (Direct MAL)"),
+    SAMEHADAKU("samehadaku", "Samehadaku (Sub Indo · HLS)"),
     ANIME_INDO("anime_indo", "Anime-Indo (Sub Indo HLS)"),
     HANIME_TV("hanime_tv", "Hanime.tv (Hentai/Ecchi · HLS/MP4)"),
     HENTAIMAMA("hentaimama", "HentaiMama (Hentai · Uncensored MP4)"),
@@ -91,6 +94,12 @@ object StreamResolver {
                 }
                 if (!isStrictHentai) {
                     submittedTasks.add(completionService.submit(Callable {
+                        VidPlayMalClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AnimePaheClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
                         AniChanClient.resolveEpisode(anime, episode.number)
                     }))
                     submittedTasks.add(completionService.submit(Callable {
@@ -101,6 +110,9 @@ object StreamResolver {
                     }))
                     submittedTasks.add(completionService.submit(Callable {
                         HianimesSeClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        SamehadakuClient.resolveEpisode(anime, episode.number)
                     }))
                     submittedTasks.add(completionService.submit(Callable {
                         AnimeIndoClient.resolveEpisode(anime, episode.number)
@@ -246,10 +258,13 @@ object StreamResolver {
         resolverPool.execute {
             try {
                 val src: StreamSource? = when (providerFilter) {
+                    StreamProviderFilter.VIDPLAY_MAL -> VidPlayMalClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.HIANIME -> HiAnimeClient.resolveEpisode(anime, episode.number, allowDubFallback = true)
+                    StreamProviderFilter.ANIMEPAHE -> AnimePaheClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.ANICHAN -> AniChanClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.KICKASSANIME -> KickAssAnimeClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.HIANIMES_SE -> HianimesSeClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.SAMEHADAKU -> SamehadakuClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.ANIME_INDO -> AnimeIndoClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.HANIME_TV -> HanimeTvClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.HENTAIMAMA -> HentaiMamaClient.resolveEpisode(anime, episode.number)
@@ -290,10 +305,13 @@ object StreamResolver {
         if (key !in failedHiAnimeKeys) {
             submittedTasks.add(completionService.submit(Callable { HiAnimeClient.resolveEpisode(anime, epNumber, allowDubFallback = false) }))
         }
+        submittedTasks.add(completionService.submit(Callable { VidPlayMalClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AnimePaheClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { AniChanClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { KickAssAnimeClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { OtakudesuScraper.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { HianimesSeClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { SamehadakuClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { AnimeIndoClient.resolveEpisode(anime, epNumber) }))
 
         val startTime = System.currentTimeMillis()
@@ -393,7 +411,10 @@ object StreamResolver {
                     nameLower.contains("hentaimama") -> 82
                     nameLower.contains("watchhentai") || nameLower.contains("hentaisea") || nameLower.contains("hentai.tv") -> 84
                     nameLower.contains("kickassanime") -> 90
+                    nameLower.contains("animepahe") || nameLower.contains("kwik") -> 92
+                    nameLower.contains("vidplay") && nameLower.contains("direct mal") -> 95
                     nameLower.contains("anichan") -> 100
+                    nameLower.contains("samehadaku") -> 190
                     nameLower.contains("otakudesu") -> 200
                     nameLower.contains("anime-indo") -> 220
                     nameLower.contains("zoko") -> 300

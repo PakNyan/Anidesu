@@ -22,7 +22,9 @@ import id.shisen.app.data.service.StreamProviderFilter
 import id.shisen.app.data.service.StreamResolver
 import id.shisen.app.data.subtitle.AiSubtitleService
 import id.shisen.app.data.subtitle.AnimeToshoClient
+import id.shisen.app.data.subtitle.AudioAiSubMode
 import id.shisen.app.data.subtitle.AudioSpeechSyncEngine
+import id.shisen.app.data.subtitle.GeminiAudioSubtitleEngine
 import id.shisen.app.data.subtitle.KitsunekkoClient
 import id.shisen.app.data.subtitle.OpenSubtitlesClient
 import id.shisen.app.data.subtitle.SubtitleManager
@@ -67,6 +69,7 @@ data class PlayerUiState(
     val subtitleStatusText: String? = null,
     val isSubtitleLoading: Boolean = false,
     val subtitleModeLabel: String = "ID (Smart)",
+    val activeAudioAiMode: AudioAiSubMode? = null,
     val subtitleOffsetMs: Long = 0L,
     val subtitleSpeedRatio: Double = 1.0,
     val currentSpeed: Float = 1.0f,
@@ -95,6 +98,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val appCtx = application.applicationContext
     private val repo = ShisenRepository.getInstance(appCtx)
     val subtitleManager = SubtitleManager(appCtx)
+    val audioSubtitleEngine = GeminiAudioSubtitleEngine(appCtx)
 
     private val _uiState = MutableStateFlow(PlayerUiState())
     val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
@@ -131,6 +135,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var lastKnownDurationMs: Long = 0L
 
     init {
+        subtitleManager.onBeforeModeChange = {
+            if (audioSubtitleEngine.isRunning()) {
+                audioSubtitleEngine.stop()
+                _uiState.update { it.copy(activeAudioAiMode = null) }
+            }
+        }
         subtitleManager.listener = object : SubtitleManager.Listener {
             override fun onSubtitleStatusChanged(statusText: String?, isLoading: Boolean) {
                 _uiState.update { it.copy(subtitleStatusText = statusText, isSubtitleLoading = isLoading) }
@@ -151,6 +161,88 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(toastMessage = message, isSubtitleLoading = false, subtitleStatusText = null) }
             }
         }
+        audioSubtitleEngine.listener = object : GeminiAudioSubtitleEngine.Listener {
+            override fun onStatus(statusText: String?, isLoading: Boolean) {
+                _uiState.update { it.copy(subtitleStatusText = statusText, isSubtitleLoading = isLoading) }
+            }
+
+            override fun onCuesGenerated(cues: List<SubtitleCue>, modeLabel: String) {
+                subtitleManager.mergeGeneratedCues(cues, modeLabel)
+            }
+
+            override fun onFallbackToRealtime(reason: String) {
+                _uiState.update {
+                    it.copy(
+                        activeAudioAiMode = AudioAiSubMode.REALTIME_CHUNK,
+                        subtitleModeLabel = AudioAiSubMode.REALTIME_CHUNK.label,
+                        toastMessage = reason
+                    )
+                }
+            }
+
+            override fun onError(message: String) {
+                _uiState.update {
+                    it.copy(
+                        activeAudioAiMode = null,
+                        isSubtitleLoading = false,
+                        subtitleStatusText = null,
+                        toastMessage = message
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        audioSubtitleEngine.release()
+        super.onCleared()
+    }
+
+    fun configureAudioFormat(sampleRateHz: Int, channelCount: Int, encoding: Int) {
+        audioSubtitleEngine.configureAudioFormat(sampleRateHz, channelCount, encoding)
+    }
+
+    fun ingestAudioPcm(buffer: java.nio.ByteBuffer, posMs: Long) {
+        audioSubtitleEngine.ingestPcm(buffer, posMs)
+    }
+
+    fun startGeminiAudioSubtitles(mode: AudioAiSubMode) {
+        val st = _uiState.value
+        val src = st.streamSource
+        if (src == null || src.url.isBlank()) {
+            _uiState.update { it.copy(toastMessage = "Stream video belum siap") }
+            return
+        }
+        if (!GeminiAudioSubtitleEngine.hasGeminiKey(appCtx)) {
+            _uiState.update { it.copy(toastMessage = "Masukkan API Key Google Gemini terlebih dahulu") }
+            return
+        }
+        subtitleManager.prepareForAudioAiMode(mode.id, mode.label)
+        _uiState.update {
+            it.copy(
+                activeAudioAiMode = mode,
+                subtitleModeLabel = mode.label,
+                currentSubtitleText = "",
+                isSubtitleLoading = true,
+                subtitleStatusText = "${mode.label}: memulai..."
+            )
+        }
+        audioSubtitleEngine.start(
+            mode = mode,
+            animeTitle = st.anime.displayTitle(),
+            streamUrl = src.url,
+            headers = src.headers,
+            isHls = src.isHls,
+            startPosMs = lastKnownPositionMs
+        )
+    }
+
+    fun saveGeminiApiKey(rawKey: String) {
+        val clean = rawKey.trim()
+        if (clean.isEmpty()) return
+        AiSubtitleService.saveKey(appCtx, clean)
+        AiSubtitleService.saveCustomBaseUrl(appCtx, "")
+        _uiState.update { it.copy(toastMessage = "API Key Google Gemini disimpan") }
     }
 
     fun startFromHolder() {
@@ -787,6 +879,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val prevPositionMs = lastKnownPositionMs
         lastKnownPositionMs = positionMs
         if (durationMs > 0L) lastKnownDurationMs = durationMs
+        audioSubtitleEngine.updatePlaybackPosition(positionMs)
 
         val text = if (_uiState.value.isSubtitleLoading && subtitleManager.currentCues.isEmpty()) {
             ""

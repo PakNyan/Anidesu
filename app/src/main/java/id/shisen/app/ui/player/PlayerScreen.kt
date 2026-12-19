@@ -252,10 +252,13 @@ fun PlayerScreen(
         val vadProcessor = TeeAudioProcessor(object : TeeAudioProcessor.AudioBufferSink {
             override fun flush(sampleRateHz: Int, channelCount: Int, encoding: Int) {
                 runCatching { AudioSpeechSyncEngine.configureFormat(sampleRateHz, channelCount, encoding) }
+                runCatching { viewModel.configureAudioFormat(sampleRateHz, channelCount, encoding) }
             }
 
             override fun handleBuffer(buffer: ByteBuffer) {
-                runCatching { AudioSpeechSyncEngine.ingestPcm(buffer, currentPosAtomicMs.get() * 1000L) }
+                val posMs = currentPosAtomicMs.get()
+                runCatching { AudioSpeechSyncEngine.ingestPcm(buffer, posMs * 1000L) }
+                runCatching { viewModel.ingestAudioPcm(buffer, posMs) }
             }
         })
 
@@ -680,6 +683,8 @@ fun PlayerScreen(
             uiState = uiState,
             onSelectSmartMergeId = viewModel::forceSmartMergeId,
             onSelectDeepTranslate = viewModel::triggerDeepTranslate,
+            onSelectGeminiAudioMode = viewModel::startGeminiAudioSubtitles,
+            onSaveGeminiKey = viewModel::saveGeminiApiKey,
             onSelectTrack = viewModel::switchToTrack,
             onDisableSubtitles = viewModel::disableSubtitles,
             onClearSubtitleCache = { viewModel.clearSubtitleCache(context) },

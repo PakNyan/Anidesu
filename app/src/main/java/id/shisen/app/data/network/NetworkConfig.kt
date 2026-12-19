@@ -4,12 +4,13 @@ import java.util.Locale
 
 object NetworkConfig {
     private val MEGA_CDN_KEYWORDS = listOf(
-        "megaplay", "megacloud", "rapid-cloud", "zokoanime", "vidtube",
+        "megaplay", "megacloud", "rapid-cloud", "zokoanime", "vidtube", "vidplay",
         "dramahot", "drama1", "dotstream", "deaddrive", "bunny",
         "putarin", "puterin", "stream121", "anichan", "anikoto",
         "allanime", "fast4speed", "sharepoint", "repackager",
         "kickassanime", "kaa.mx", "vidstreaming", "birdstreaming",
         "duckstreaming", "catstreaming", "axplayer", "anime-indo",
+        "animepahe", "kwik", "owocdn", "vault-", "samehadaku", "wibufile", "streamwish",
         "hanime", "highwinds", "hentaimama", "watchhentai", "hentaisea", "hentai.tv"
     )
 
@@ -26,6 +27,7 @@ object NetworkConfig {
         return when {
             low.contains("zokoanime") || uLow.contains("zokoanime") -> "https://zokoanime.video/"
             low.contains("vidtube") || uLow.contains("vidtube") -> "https://vidtube.site/"
+            low.contains("vidplay") || uLow.contains("vidplay") -> "https://vidplay.online/"
             low.contains("megaplay") || uLow.contains("megaplay") -> "https://megaplay.buzz/"
             low.contains("megacloud") || uLow.contains("megacloud") -> "https://megacloud.blog/"
             low.contains("dramahot") || low.contains("drama1") -> "https://zokoanime.video/"
@@ -39,6 +41,9 @@ object NetworkConfig {
                 low.contains("duckstreaming") || low.contains("catstreaming") ||
                 low.contains("axplayer") -> "https://kickassanime.am/"
             low.contains("anime-indo") -> "https://anime-indo.lol/"
+            low.contains("kwik") || low.contains("owocdn") || low.contains("vault-") -> "https://kwik.si/"
+            low.contains("animepahe") -> "https://animepahe.ru/"
+            low.contains("samehadaku") || low.contains("wibufile") -> "https://samehadaku.email/"
             low.contains("hanime") || low.contains("highwinds") -> "https://hanime.tv/"
             low.contains("hentaimama") -> "https://hentaimama.io/"
             low.contains("watchhentai") -> "https://watchhentai.net/"

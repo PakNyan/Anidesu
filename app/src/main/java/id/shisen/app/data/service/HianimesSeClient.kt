@@ -17,6 +17,7 @@ import java.util.Locale
 
 object HianimesSeClient {
     private val STREAM_HOSTS = listOf(
+        "https://vidtube.site/stream/mal/%d/%d/sub",
         "https://zokoanime.video/stream/mal/%d/%d/sub",
         "https://megaplay.buzz/stream/mal/%d/%d/sub?autostart=false&asi=0"
     )
@@ -29,13 +30,14 @@ object HianimesSeClient {
         if (anime.idMal > 0) {
             for (pattern in STREAM_HOSTS) {
                 val url = String.format(Locale.US, pattern, anime.idMal, epNumber)
-                if (url.contains("zokoanime")) {
-                    ZokoAnimeParser.parseEmbedUrl(url, "https://hianimes.se/")?.let { src ->
-                        val tagged = src.copy(tierLabel = "HiAnimes.se (Zoko)")
+                if (url.contains("vidtube") || url.contains("zokoanime")) {
+                    val label = if (url.contains("vidtube")) "VidPlay" else "Zoko"
+                    ZokoAnimeParser.parseEmbedUrl(url, "https://hianimes.se/", label)?.let { src ->
+                        val tagged = src.copy(tierLabel = "HiAnimes.se · $label (Direct MAL)")
                         if (primary == null) primary = tagged
                         collected.add(
                             StreamServerOption(
-                                name = "HiAnimes.se · Zoko",
+                                name = "HiAnimes.se · $label (Direct MAL)",
                                 url = src.url,
                                 quality = src.quality,
                                 category = "sub",
@@ -43,9 +45,8 @@ object HianimesSeClient {
                                 isHls = src.isHls
                             )
                         )
-                        return tagged.copy(alternateServers = collected)
                     }
-                } else {
+                } else if (primary == null) {
                     extractDataIdFromHtml(url)?.let { dataId ->
                         HiAnimeClient.extractMegaplaySource("https://megaplay.buzz/stream/s-2/$dataId/sub", url, "Megaplay")
                             ?.let { src ->

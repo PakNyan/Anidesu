@@ -13,7 +13,13 @@ object ZokoAnimeParser {
     private const val XOR_KEY = "otaku-embed-v1"
     private val WINDOW_P_RE = Regex("window\\.__P\\s*=\\s*['\"]([^'\"]+)['\"]")
 
-    fun parseEmbedUrl(embedUrl: String, referer: String = "https://hianime.at/"): StreamSource? {
+    private val DIRECT_M3U8_RE = Regex("""["'](https?://[^"'\s]+\.m3u8[^"'\s]*)["']""", RegexOption.IGNORE_CASE)
+
+    fun parseEmbedUrl(
+        embedUrl: String,
+        referer: String = "https://hianime.at/",
+        serverLabelOverride: String? = null
+    ): StreamSource? {
         return runCatching {
             val origin = Regex("^(https?://[^/]+)").find(embedUrl)?.groupValues?.get(1) ?: "https://zokoanime.video"
             val req = Request.Builder()
@@ -24,27 +30,41 @@ object ZokoAnimeParser {
             HttpClientProvider.getClient().newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful || resp.body == null) return null
                 val html = resp.body!!.string()
-                if (html.contains("<title>Player</title>") && html.contains("Not found.")) return null
-                val encoded = WINDOW_P_RE.find(html)?.groupValues?.get(1) ?: return null
-                val decodedBytes = Base64.decode(encoded.trim(), Base64.DEFAULT)
-                val keyBytes = XOR_KEY.toByteArray(StandardCharsets.UTF_8)
-                val plainBytes = ByteArray(decodedBytes.size)
-                for (i in decodedBytes.indices) {
-                    plainBytes[i] = (decodedBytes[i].toInt() xor keyBytes[i % keyBytes.size].toInt()).toByte()
-                }
-                val jsonStr = String(plainBytes, StandardCharsets.UTF_8)
-                val obj = JSONObject(jsonStr)
-                var m3u8Url = obj.optString("src", obj.optString("file", obj.optString("url", "")))
-                if (m3u8Url.isBlank()) {
-                    val srcArr = obj.optJSONArray("sources")
-                    if (srcArr != null && srcArr.length() > 0) {
-                        val first = srcArr.optJSONObject(0)
-                        m3u8Url = first?.optString("src", first.optString("file", "")).orEmpty()
-                    }
-                }
-                if (m3u8Url.startsWith("/")) m3u8Url = origin + m3u8Url
-                if (m3u8Url.isBlank()) return null
+                parseEmbedHtml(html, origin, serverLabelOverride)
+            }
+        }.getOrNull()
+    }
 
+    fun parseEmbedHtml(
+        html: String,
+        origin: String,
+        serverLabelOverride: String? = null
+    ): StreamSource? {
+        if (html.contains("<title>Player</title>") && html.contains("Not found.")) return null
+        val isVidPlayOrigin = origin.contains("vidtube", true) || origin.contains("vidplay", true)
+        val serverLabel = serverLabelOverride?.takeIf { it.isNotBlank() }
+            ?: if (isVidPlayOrigin) "VidPlay" else "ZokoAnime"
+
+        val encoded = WINDOW_P_RE.find(html)?.groupValues?.get(1)
+        if (encoded != null) {
+            val decodedBytes = Base64.decode(encoded.trim(), Base64.DEFAULT)
+            val keyBytes = XOR_KEY.toByteArray(StandardCharsets.UTF_8)
+            val plainBytes = ByteArray(decodedBytes.size)
+            for (i in decodedBytes.indices) {
+                plainBytes[i] = (decodedBytes[i].toInt() xor keyBytes[i % keyBytes.size].toInt()).toByte()
+            }
+            val jsonStr = String(plainBytes, StandardCharsets.UTF_8)
+            val obj = JSONObject(jsonStr)
+            var m3u8Url = obj.optString("src", obj.optString("file", obj.optString("url", "")))
+            if (m3u8Url.isBlank()) {
+                val srcArr = obj.optJSONArray("sources")
+                if (srcArr != null && srcArr.length() > 0) {
+                    val first = srcArr.optJSONObject(0)
+                    m3u8Url = first?.optString("src", first.optString("file", "")).orEmpty()
+                }
+            }
+            if (m3u8Url.startsWith("/")) m3u8Url = origin + m3u8Url
+            if (m3u8Url.isNotBlank()) {
                 val subs = ArrayList<SubtitleTrack>()
                 val tracks = obj.optJSONArray("subtitles") ?: obj.optJSONArray("tracks") ?: JSONArray()
                 for (i in 0 until tracks.length()) {
@@ -73,8 +93,7 @@ object ZokoAnimeParser {
 
                 val intro = obj.optJSONObject("intro")
                 val outro = obj.optJSONObject("outro")
-                val serverLabel = if (origin.contains("vidtube", true)) "VidPlay" else "ZokoAnime"
-                StreamSource(
+                return StreamSource(
                     url = m3u8Url,
                     isHls = true,
                     quality = "HD",
@@ -85,9 +104,20 @@ object ZokoAnimeParser {
                     introEndSec = intro?.optDouble("end", -1.0) ?: -1.0,
                     outroStartSec = outro?.optDouble("start", -1.0) ?: -1.0,
                     outroEndSec = outro?.optDouble("end", -1.0) ?: -1.0,
-                    tierLabel = "HiAnime · $serverLabel"
+                    tierLabel = "$serverLabel · HLS"
                 )
             }
-        }.getOrNull()
+        }
+
+        val directM3u8 = DIRECT_M3U8_RE.find(html.replace("\\/", "/"))?.groupValues?.get(1)
+            ?.takeIf { it.startsWith("http") } ?: return null
+        return StreamSource(
+            url = directM3u8,
+            isHls = true,
+            quality = "HD",
+            serverName = serverLabel,
+            headers = mapOf("Referer" to "$origin/", "Origin" to origin),
+            tierLabel = "$serverLabel · HLS"
+        )
     }
 }

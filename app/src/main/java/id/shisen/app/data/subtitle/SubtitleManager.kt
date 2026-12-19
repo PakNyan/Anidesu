@@ -54,13 +54,43 @@ class SubtitleManager(private val context: Context) {
         private set
 
     var listener: Listener? = null
+    var onBeforeModeChange: (() -> Unit)? = null
 
     fun setMode(lang: String, engine: String) {
         currentLanguage = lang
         currentEngine = engine
     }
 
+    fun prepareForAudioAiMode(engineId: String, modeLabel: String) {
+        loadSeq.incrementAndGet()
+        setMode("id", engineId)
+        currentCues = emptyList()
+        isSyncingOrTranslating = false
+        listener?.onCuesReady(emptyList(), modeLabel)
+    }
+
+    @Synchronized
+    fun mergeGeneratedCues(newCues: List<SubtitleCue>, modeLabel: String) {
+        if (newCues.isEmpty()) return
+        val combined = ArrayList<SubtitleCue>(currentCues.size + newCues.size)
+        for (existing in currentCues) {
+            val overlapsNew = newCues.any { n ->
+                absOverlap(existing.startMs, existing.endMs, n.startMs, n.endMs) > 250L
+            }
+            if (!overlapsNew) combined.add(existing)
+        }
+        combined.addAll(newCues)
+        combined.sortBy { it.startMs }
+        currentCues = combined
+        isSyncingOrTranslating = false
+        listener?.onCuesReady(combined, modeLabel)
+    }
+
+    private fun absOverlap(aStart: Long, aEnd: Long, bStart: Long, bEnd: Long): Long =
+        (minOf(aEnd, bEnd) - maxOf(aStart, bStart)).coerceAtLeast(0L)
+
     fun resetEpisodeState() {
+        onBeforeModeChange?.invoke()
         loadSeq.incrementAndGet()
         currentCues = emptyList()
         lastEnglishCues = emptyList()
@@ -111,6 +141,7 @@ class SubtitleManager(private val context: Context) {
     }
 
     fun loadRawCues(cues: List<SubtitleCue>, lang: String, engine: String, label: String) {
+        onBeforeModeChange?.invoke()
         loadSeq.incrementAndGet()
         setMode(lang, engine)
         currentCues = cues
@@ -120,6 +151,7 @@ class SubtitleManager(private val context: Context) {
     }
 
     fun loadRawTrack(track: SubtitleTrack, lang: String, engine: String) {
+        onBeforeModeChange?.invoke()
         val seq = loadSeq.incrementAndGet()
         setMode(lang, engine)
         val isLocalUrl = track.url.contains("localhost", true) || track.url.contains("127.0.0.1")
@@ -164,6 +196,7 @@ class SubtitleManager(private val context: Context) {
         epNumber: Int,
         defaultSubLang: String = "id"
     ) {
+        onBeforeModeChange?.invoke()
         if (defaultSubLang == "off") {
             loadSeq.incrementAndGet()
             setMode("off", "none")
@@ -241,6 +274,7 @@ class SubtitleManager(private val context: Context) {
         epNumber: Int,
         forceAiRefresh: Boolean = false
     ) {
+        onBeforeModeChange?.invoke()
         val seq = loadSeq.incrementAndGet()
         setMode("id", "smart_merge")
         isSyncingOrTranslating = true
@@ -471,6 +505,7 @@ class SubtitleManager(private val context: Context) {
         epNumber: Int,
         forceRefresh: Boolean = true
     ) {
+        onBeforeModeChange?.invoke()
         val seq = loadSeq.incrementAndGet()
         val hasAiKey = AiSubtitleService.hasAiConfig(context)
         setMode("id", if (hasAiKey) "ai_scene" else "deeptranslate")
