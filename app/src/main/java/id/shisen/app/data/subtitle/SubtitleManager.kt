@@ -122,6 +122,14 @@ class SubtitleManager(private val context: Context) {
     fun loadRawTrack(track: SubtitleTrack, lang: String, engine: String) {
         val seq = loadSeq.incrementAndGet()
         setMode(lang, engine)
+        val isLocalUrl = track.url.contains("localhost", true) || track.url.contains("127.0.0.1")
+        if (!isLocalUrl && !HttpClientProvider.isNetworkAvailable(context)) {
+            isSyncingOrTranslating = false
+            currentCues = emptyList()
+            listener?.onSubtitleStatusChanged(null, false)
+            listener?.onError("Tidak ada koneksi internet")
+            return
+        }
         isSyncingOrTranslating = true
         currentCues = emptyList()
         listener?.onSubtitleStatusChanged("Mengunduh subtitle...", true)
@@ -240,19 +248,29 @@ class SubtitleManager(private val context: Context) {
 
         Thread {
             try {
-                val hasAiKey = AiSubtitleService.getKey(context).isNotBlank()
+                val isOnline = HttpClientProvider.isNetworkAvailable(context)
+                val hasAiKey = AiSubtitleService.hasAiConfig(context)
                 var baseEnCues = lastEnglishCues.ifEmpty {
-                    if (enTrack != null && enTrack.url.isNotBlank()) {
+                    if (isOnline && enTrack != null && enTrack.url.isNotBlank()) {
                         runCatching { fetchTrackCues(enTrack.url) }.getOrElse { emptyList() }
                     } else emptyList()
                 }
                 if (baseEnCues.isNotEmpty()) lastEnglishCues = baseEnCues
 
+                if (!isOnline && baseEnCues.isEmpty()) {
+                    if (seq == loadSeq.get()) {
+                        isSyncingOrTranslating = false
+                        listener?.onSubtitleStatusChanged(null, false)
+                        listener?.onError("Tidak ada koneksi internet")
+                    }
+                    return@Thread
+                }
+
                 if (seq != loadSeq.get()) return@Thread
 
                 val isMovie = anime.format.equals("MOVIE", true)
                 // Saat forceAiRefresh + BYOK AI aktif, utamakan jalur GTX+/AI jika sumber EN tersedia
-                if (!(forceAiRefresh && hasAiKey && baseEnCues.isNotEmpty())) {
+                if (isOnline && !(forceAiRefresh && hasAiKey && baseEnCues.isNotEmpty())) {
                     // 1. Cek AnimeTosho Fansub ID (selaras timing & isi gap terjemahan saja!)
                     val toshoId = runCatching {
                         AnimeToshoClient.searchSync(anime.displayTitle(), epNumber, isMovie, "id")
@@ -289,7 +307,7 @@ class SubtitleManager(private val context: Context) {
                     }
 
                     // 2. Cek OpenSubtitles ID (hanya jika belum dapat baseEnCues untuk refresh AI)
-                    if (!(forceAiRefresh && hasAiKey && baseEnCues.isNotEmpty())) {
+                    if (isOnline && !(forceAiRefresh && hasAiKey && baseEnCues.isNotEmpty())) {
                         val openSubs = runCatching {
                             OpenSubtitlesClient.searchSync(anime.displayTitle(), epNumber, isMovie, "id")
                         }.getOrElse { emptyList() }
@@ -454,7 +472,7 @@ class SubtitleManager(private val context: Context) {
         forceRefresh: Boolean = true
     ) {
         val seq = loadSeq.incrementAndGet()
-        val hasAiKey = AiSubtitleService.getKey(context).isNotBlank()
+        val hasAiKey = AiSubtitleService.hasAiConfig(context)
         setMode("id", if (hasAiKey) "ai_scene" else "deeptranslate")
         isSyncingOrTranslating = true
         listener?.onSubtitleStatusChanged(
@@ -599,6 +617,9 @@ class SubtitleManager(private val context: Context) {
             lastEnglishCues = currentCues
             return currentCues
         }
+        if (!HttpClientProvider.isNetworkAvailable(context)) {
+            return emptyList()
+        }
         val isMovie = anime.format.equals("MOVIE", true)
         val toshoEn = runCatching {
             AnimeToshoClient.searchSync(anime.displayTitle(), epNumber, isMovie, "en")
@@ -611,9 +632,10 @@ class SubtitleManager(private val context: Context) {
                 override fun onError(error: String) { latch.countDown() }
             })
             latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
-            if (!loaded.isNullOrEmpty()) {
-                lastEnglishCues = loaded!!
-                return loaded!!
+            val ext = loaded
+            if (!ext.isNullOrEmpty()) {
+                lastEnglishCues = ext
+                return ext
             }
         }
         val openSubsEn = runCatching {
@@ -627,9 +649,10 @@ class SubtitleManager(private val context: Context) {
                 override fun onError(error: String) { latch.countDown() }
             })
             latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
-            if (!loaded.isNullOrEmpty()) {
-                lastEnglishCues = loaded!!
-                return loaded!!
+            val ext = loaded
+            if (!ext.isNullOrEmpty()) {
+                lastEnglishCues = ext
+                return ext
             }
         }
         return emptyList()
@@ -670,10 +693,11 @@ class SubtitleManager(private val context: Context) {
             .header("User-Agent", HttpClientProvider.USER_AGENT)
             .build()
         HttpClientProvider.getClient().newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful || resp.body == null) {
+            val raw = resp.body?.string()
+            if (!resp.isSuccessful || raw == null) {
                 throw IllegalStateException("HTTP ${resp.code}")
             }
-            return SubtitleParser.parse(resp.body!!.string())
+            return SubtitleParser.parse(raw)
         }
     }
 

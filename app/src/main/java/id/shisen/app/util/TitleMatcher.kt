@@ -12,6 +12,7 @@ object TitleMatcher {
     private val STOP_WORDS = setOf(
         "the", "a", "an", "of", "and", "to", "in", "no", "wa", "wo", "ga", "ni",
         "season", "part", "cour", "tv", "ova", "ona", "special", "movie",
+        "animation", "hentai", "episode", "ep", "edition", "censored",
         "2nd", "3rd", "4th", "5th",
         "sub", "indo", "subtitle", "indonesia", "dub", "dubbed", "uncensored", "bluray", "bd", "batch"
     )
@@ -155,6 +156,14 @@ object TitleMatcher {
         return bestIdx
     }
 
+    fun stripTrailingEpisodeSuffix(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        return raw.trim()
+            .replace(Regex("(?i)\\s*[-:]?\\s*(?:the\\s+animation|animation|uncensored|censored)\\s*$"), "")
+            .replace(Regex("(?i)\\s*(?:#|ep\\.?|episode)?\\s*\\d+\\s*$"), "")
+            .trim()
+    }
+
     fun buildCleanSearchQueries(titles: List<String>): List<String> = buildList {
         for (raw in titles) {
             val t = raw.trim()
@@ -166,6 +175,25 @@ object TitleMatcher {
             if (cleaned.length >= 3 && cleaned !in this) add(cleaned)
             val beforeSubtitle = t.substringBefore(':').substringBefore(" -").trim()
             if (beforeSubtitle.length >= 4 && beforeSubtitle !in this) add(beforeSubtitle)
+        }
+        // Variasi tambahan tanpa sufiks "The Animation" dan awalan pendek untuk katalog Hentai/OVA
+        val baseSnapshot = toList()
+        for (entry in baseSnapshot) {
+            val noAnim = entry
+                .replace(Regex("(?i)\\b(?:the\\s+animation|animation|uncensored|ova)\\b"), " ")
+                .replace(Regex("[^A-Za-z0-9\\s]"), " ")
+                .replace(Regex("\\s+"), " ")
+                .trim()
+            if (noAnim.length >= 3 && noAnim !in this) add(noAnim)
+            val words = noAnim.split(' ').filter { it.isNotBlank() }
+            if (words.size >= 4) {
+                val shortPrefix = words.take(3).joinToString(" ")
+                if (shortPrefix.length >= 4 && shortPrefix !in this) add(shortPrefix)
+            }
+            if (words.size >= 3) {
+                val twoWords = words.take(2).joinToString(" ")
+                if (twoWords.length >= 4 && twoWords !in this) add(twoWords)
+            }
         }
     }
 

@@ -80,13 +80,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -594,6 +597,16 @@ fun PlayerScreen(
                 saveCurrentProgress()
                 viewModel.playNextEpisode()
             },
+            onSkipActiveSegment = {
+                viewModel.skipActiveSegment { target ->
+                    if (!isPlayerReleased.get()) {
+                        runCatching {
+                            exoPlayer.seekTo(target)
+                            currentPosMs = target
+                        }
+                    }
+                }
+            },
             onRetryStream = {
                 viewModel.loadEpisode(uiState.anime, uiState.episode, uiState.episodes, clearCaches = true)
             }
@@ -713,9 +726,12 @@ fun PlayerScreen(
         ServerAndSpeedSheet(
             servers = uiState.allAvailableServers(),
             currentServerUrl = uiState.streamSource?.url,
+            selectedProvider = uiState.selectedStreamProvider,
+            isResolvingProvider = uiState.isResolvingProvider,
             currentSpeed = uiState.currentSpeed,
             aspectMode = aspectMode,
             onSelectServer = { srv -> viewModel.switchToStreamServer(srv) },
+            onSelectProvider = { prov -> viewModel.resolveFromProvider(prov) },
             onSelectSpeed = viewModel::setPlaybackSpeed,
             onToggleAspectMode = { aspectMode = (aspectMode + 1) % 3 },
             onDismiss = { showServerSpeedSheet = false }
@@ -787,6 +803,7 @@ private fun VideoPlayerSurface(
     onToggleLock: () -> Unit,
     onPlayPrevious: () -> Unit,
     onPlayNext: () -> Unit,
+    onSkipActiveSegment: () -> Unit,
     onRetryStream: () -> Unit
 ) {
     var dragStartIsLeft by remember { mutableStateOf(true) }
@@ -902,6 +919,11 @@ private fun VideoPlayerSurface(
                         fontSize = (if (isFullscreen) settings.subTextSizeSp else (settings.subTextSizeSp - 2f).coerceAtLeast(12f)).sp,
                         fontWeight = if (settings.subBold) FontWeight.Bold else FontWeight.Medium,
                         textAlign = TextAlign.Center,
+                        style = TextStyle(
+                            shadow = if (settings.subOutlineEnabled) {
+                                Shadow(color = Color.Black, offset = Offset(1.5f, 1.5f), blurRadius = 3f)
+                            } else null
+                        ),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                     )
                 }
@@ -1001,7 +1023,7 @@ private fun VideoPlayerSurface(
         // AniSkip OP/ED Pill
         if (!isInPictureInPicture && uiState.activeSkipType != null && uiState.activeSkipEndMs > currentPosMs) {
             Button(
-                onClick = { runCatching { exoPlayer.seekTo(uiState.activeSkipEndMs) } },
+                onClick = onSkipActiveSegment,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

@@ -16,6 +16,8 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
             val inferredAid = r.anilistId.takeIf { it > 0 }
                 ?: r.slug.substringAfterLast('-').toIntOrNull()
                 ?: 0
+            val resolvedFormat = r.format.ifBlank { "TV" }
+            val isMovie = resolvedFormat.equals("MOVIE", ignoreCase = true)
             Anime(
                 id = inferredAid,
                 anilistId = inferredAid,
@@ -23,11 +25,14 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
                 slug = r.slug,
                 title = r.title,
                 poster = r.poster,
+                format = resolvedFormat,
                 genres = r.genres.split(',').map { it.trim() }.filter { it.isNotBlank() },
+                studio = r.studio,
                 seasonYear = r.seasonYear,
-                lastPlayedEp = r.lastEp,
+                lastPlayedEp = if (isMovie) 1 else r.lastEp,
                 lastPlayedProgressMs = r.progressMs,
-                epsCounter = "Ep ${r.lastEp}"
+                totalEpisodes = if (isMovie) 1 else 0,
+                epsCounter = if (isMovie) "1 Ep" else "Ep ${r.lastEp}"
             )
         }
     }
@@ -44,6 +49,7 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
                 score = r.score,
                 format = r.format,
                 epsCounter = r.epsCounter,
+                studio = r.studio,
                 isFavorite = true
             )
         }
@@ -74,7 +80,9 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
         anilistId: Int = 0,
         malId: Int = 0,
         genres: List<String> = emptyList(),
-        seasonYear: Int = 0
+        seasonYear: Int = 0,
+        studio: String = "",
+        format: String = ""
     ) = withContext(Dispatchers.IO) {
         if (slug.isBlank()) return@withContext
         val now = System.currentTimeMillis()
@@ -88,6 +96,8 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
                 prev?.genres.orEmpty()
             }
             val resolvedYear = seasonYear.takeIf { it > 0 } ?: prev?.seasonYear ?: 0
+            val resolvedStudio = studio.ifBlank { prev?.studio.orEmpty() }
+            val resolvedFormat = format.ifBlank { prev?.format.orEmpty() }
 
             dao.upsertHistory(
                 HistoryEntity(
@@ -101,7 +111,9 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
                     anilistId = resolvedAid,
                     malId = resolvedMal,
                     genres = resolvedGenres,
-                    seasonYear = resolvedYear
+                    seasonYear = resolvedYear,
+                    studio = resolvedStudio,
+                    format = resolvedFormat
                 )
             )
             dao.upsertWatchProgress(
@@ -122,7 +134,8 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
         anilistId: Int,
         malId: Int,
         genres: List<String>,
-        seasonYear: Int
+        seasonYear: Int,
+        studio: String = ""
     ) = withContext(Dispatchers.IO) {
         if (slug.isBlank()) return@withContext
         val prev = dao.getHistoryBySlug(slug) ?: return@withContext
@@ -131,7 +144,8 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
                 anilistId = anilistId.takeIf { it > 0 } ?: prev.anilistId,
                 malId = malId.takeIf { it > 0 } ?: prev.malId,
                 genres = if (genres.isNotEmpty()) genres.distinct().joinToString(",") else prev.genres,
-                seasonYear = seasonYear.takeIf { it > 0 } ?: prev.seasonYear
+                seasonYear = seasonYear.takeIf { it > 0 } ?: prev.seasonYear,
+                studio = studio.ifBlank { prev.studio }
             )
         )
     }
@@ -203,7 +217,8 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
                 epsCounter = anime.epsCounter.ifBlank { "-" },
                 createdAt = System.currentTimeMillis(),
                 anilistId = aid,
-                malId = mid
+                malId = mid,
+                studio = anime.studio
             )
         )
     }
@@ -217,13 +232,18 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
 
     suspend fun getHistorySnapshot(): List<Anime> = withContext(Dispatchers.IO) {
         dao.getHistoryList().map { r ->
+            val resolvedFormat = r.format.ifBlank { "TV" }
+            val isMovie = resolvedFormat.equals("MOVIE", ignoreCase = true)
             Anime(
                 slug = r.slug,
                 title = r.title,
                 poster = r.poster,
-                lastPlayedEp = r.lastEp,
+                format = resolvedFormat,
+                studio = r.studio,
+                lastPlayedEp = if (isMovie) 1 else r.lastEp,
                 lastPlayedProgressMs = r.progressMs,
-                epsCounter = "Ep ${r.lastEp}"
+                totalEpisodes = if (isMovie) 1 else 0,
+                epsCounter = if (isMovie) "1 Ep" else "Ep ${r.lastEp}"
             )
         }
     }
@@ -240,6 +260,7 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
                 score = r.score,
                 format = r.format,
                 epsCounter = r.epsCounter,
+                studio = r.studio,
                 isFavorite = true
             )
         }

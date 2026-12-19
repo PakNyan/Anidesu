@@ -77,7 +77,7 @@ object AnimeRecommender {
             .filter { cand ->
                 val notWatched = cand.slug !in profile.watchedSlugs &&
                     (cand.anilistId <= 0 || cand.anilistId !in profile.watchedIds)
-                val safeOk = !safeMode || (!cand.isAdult && cand.genres.none { it.equals("Hentai", true) })
+                val safeOk = !safeMode || (!cand.isAdult && cand.genres.none { it.equals("Hentai", true) || it.equals("Ecchi", true) })
                 notWatched && safeOk
             }
 

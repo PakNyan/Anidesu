@@ -14,26 +14,29 @@ object HapticHelper {
     }
 
     fun light(context: Context?, view: View? = null) {
-        if (!canVibrate(context)) return
+        val ctx = context ?: return
+        if (!canVibrate(ctx)) return
         if (view != null) {
             view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             return
         }
-        vibrateMs(context!!, 12L, 60)
+        vibrateMs(ctx, 12L, 60)
     }
 
     fun medium(context: Context?, view: View? = null) {
-        if (!canVibrate(context)) return
+        val ctx = context ?: return
+        if (!canVibrate(ctx)) return
         if (view != null) {
             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
             return
         }
-        vibrateMs(context!!, 22L, 120)
+        vibrateMs(ctx, 22L, 120)
     }
 
     fun confirm(context: Context?) {
-        if (!canVibrate(context)) return
-        vibrateMs(context!!, 30L, 180)
+        val ctx = context ?: return
+        if (!canVibrate(ctx)) return
+        vibrateMs(ctx, 30L, 180)
     }
 
     private fun vibrateMs(context: Context, ms: Long, amplitude: Int) {

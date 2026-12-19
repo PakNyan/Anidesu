@@ -9,6 +9,7 @@ import id.shisen.app.data.db.ShisenRepository
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.data.model.RelationsResult
+import id.shisen.app.data.network.HttpClientProvider
 import id.shisen.app.data.service.AniListClient
 import id.shisen.app.data.subtitle.GtxTranslator
 import id.shisen.app.util.AppSettings
@@ -70,43 +71,79 @@ class DetailViewModel(application: Application) : AndroidViewModel(application) 
         animeDownloadsFlow = repo.observeDownloadsByAnime(initial.slug)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+        val isInitialMovie = initial.format.equals("MOVIE", ignoreCase = true)
+        val normalizedInitial = if (isInitialMovie) {
+            initial.copy(totalEpisodes = 1, epsCounter = "1 Ep")
+        } else {
+            initial
+        }
+
         _uiState.update {
             it.copy(
-                anime = initial,
+                anime = normalizedInitial,
                 isLoadingDetails = true,
                 translatedSynopsis = null,
-                episodes = buildEpisodes(initial)
+                episodes = buildEpisodes(normalizedInitial)
             )
         }
 
         viewModelScope.launch {
-            val safe = AppSettings.isSafeModeEnabled(appCtx)
-            val aid = if (initial.anilistId > 0) initial.anilistId else initial.id
-            val (detailed, relations) = withContext(Dispatchers.IO) {
-                AniListClient.fetchRelationsAndDetails(aid, initial.displayTitle(), safe)
-            }
-            val merged = detailed?.also { d ->
-                d.slug = initial.slug.ifBlank { d.slug }
-                d.isFavorite = repo.isBookmarked(d.slug)
-            } ?: initial
+            runCatching {
+                val safe = AppSettings.isSafeModeEnabled(appCtx)
+                val aid = if (initial.anilistId > 0) initial.anilistId else initial.id
+                val (detailed, relations) = if (HttpClientProvider.isNetworkAvailable(appCtx)) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            AniListClient.fetchRelationsAndDetails(
+                                anilistId = aid,
+                                fallbackTitle = initial.displayTitle(),
+                                safeMode = safe,
+                                preferredFormat = initial.format.takeIf { aid <= 0 && it.isNotBlank() }
+                            )
+                        }.getOrDefault(null to RelationsResult())
+                    }
+                } else {
+                    null to RelationsResult()
+                }
+                val canUseDetailed = detailed != null && (
+                    !isInitialMovie || detailed.format.equals("MOVIE", ignoreCase = true)
+                    )
+                val mergedRaw = if (canUseDetailed && detailed != null) {
+                    detailed.also { d ->
+                        d.slug = normalizedInitial.slug.ifBlank { d.slug }
+                        d.isFavorite = runCatching { repo.isBookmarked(d.slug) }.getOrDefault(normalizedInitial.isFavorite)
+                    }
+                } else {
+                    normalizedInitial
+                }
+                val merged = if (mergedRaw.format.equals("MOVIE", ignoreCase = true)) {
+                    mergedRaw.copy(totalEpisodes = 1, epsCounter = "1 Ep")
+                } else {
+                    mergedRaw
+                }
 
-            if (merged.anilistId > 0) {
-                repo.saveAniListMapping(merged.slug, merged.anilistId, merged.idMal)
-            }
-            val lastEp = repo.getLastWatchedEpisode(merged.slug)
-            val lastProg = if (lastEp > 0) repo.getEpisodeProgress(merged.slug, lastEp) else PlaybackProgress()
+                if (merged.anilistId > 0) {
+                    runCatching { repo.saveAniListMapping(merged.slug, merged.anilistId, merged.idMal) }
+                }
+                val lastEp = runCatching { repo.getLastWatchedEpisode(merged.slug) }.getOrDefault(0)
+                val lastProg = if (lastEp > 0) {
+                    runCatching { repo.getEpisodeProgress(merged.slug, lastEp) }.getOrDefault(PlaybackProgress())
+                } else PlaybackProgress()
 
-            _uiState.update {
-                it.copy(
-                    anime = merged,
-                    relations = relations,
-                    isLoadingDetails = false,
-                    episodes = buildEpisodes(merged),
-                    lastWatchedEp = lastEp,
-                    lastEpProgress = lastProg
-                )
+                _uiState.update {
+                    it.copy(
+                        anime = merged,
+                        relations = relations,
+                        isLoadingDetails = false,
+                        episodes = buildEpisodes(merged),
+                        lastWatchedEp = lastEp,
+                        lastEpProgress = lastProg
+                    )
+                }
+                translateSynopsisIfNeeded(merged.synopsis)
+            }.onFailure {
+                _uiState.update { it.copy(isLoadingDetails = false) }
             }
-            translateSynopsisIfNeeded(merged.synopsis)
         }
     }
 
@@ -135,9 +172,10 @@ class DetailViewModel(application: Application) : AndroidViewModel(application) 
     fun toggleBookmark() {
         val a = _uiState.value.anime
         viewModelScope.launch {
-            val added = repo.toggleBookmark(a)
-            _uiState.update {
-                it.copy(toastMessage = if (added) "Disimpan ke Favorit" else "Dihapus dari Favorit")
+            runCatching { repo.toggleBookmark(a) }.onSuccess { added ->
+                _uiState.update {
+                    it.copy(toastMessage = if (added) "Disimpan ke Favorit" else "Dihapus dari Favorit")
+                }
             }
         }
     }
@@ -145,8 +183,9 @@ class DetailViewModel(application: Application) : AndroidViewModel(application) 
     fun resetEpisodeProgress(epNumber: Int) {
         val slug = _uiState.value.anime.slug
         viewModelScope.launch {
-            repo.clearEpisodeProgress(slug, epNumber)
-            _uiState.update { it.copy(toastMessage = "Progres Episode $epNumber direset") }
+            runCatching { repo.clearEpisodeProgress(slug, epNumber) }.onSuccess {
+                _uiState.update { it.copy(toastMessage = "Progres Episode $epNumber direset") }
+            }
         }
     }
 
@@ -155,13 +194,12 @@ class DetailViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun buildEpisodes(anime: Anime): List<Episode> {
-        val count = anime.inferReleasedEpisodeCount().coerceAtLeast(
-            if (anime.format.equals("MOVIE", true)) 1 else 1
-        )
+        val isMovie = anime.format.equals("MOVIE", ignoreCase = true)
+        val count = if (isMovie) 1 else anime.inferReleasedEpisodeCount().coerceAtLeast(1)
         return (1..count).map { ep ->
             Episode(
                 number = ep,
-                title = if (anime.format.equals("MOVIE", true) && count == 1) anime.displayTitle() else "Episode $ep",
+                title = if (isMovie) anime.displayTitle() else "Episode $ep",
                 thumbnail = anime.bannerImage.ifBlank { anime.poster }
             )
         }

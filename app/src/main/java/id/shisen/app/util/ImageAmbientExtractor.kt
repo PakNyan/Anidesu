@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.get
-import coil.ImageLoader
+import coil.Coil
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +16,7 @@ object ImageAmbientExtractor {
         if (imageUrl.isNullOrBlank()) return null
         return withContext(Dispatchers.IO) {
             runCatching {
-                val loader = ImageLoader(context)
+                val loader = Coil.imageLoader(context)
                 val req = ImageRequest.Builder(context)
                     .data(imageUrl)
                     .allowHardware(false)

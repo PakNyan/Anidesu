@@ -7,7 +7,10 @@ object NetworkConfig {
         "megaplay", "megacloud", "rapid-cloud", "zokoanime", "vidtube",
         "dramahot", "drama1", "dotstream", "deaddrive", "bunny",
         "putarin", "puterin", "stream121", "anichan", "anikoto",
-        "allanime", "fast4speed", "sharepoint", "repackager"
+        "allanime", "fast4speed", "sharepoint", "repackager",
+        "kickassanime", "kaa.mx", "vidstreaming", "birdstreaming",
+        "duckstreaming", "catstreaming", "axplayer", "anime-indo",
+        "hanime", "highwinds", "hentaimama", "watchhentai", "hentaisea", "hentai.tv"
     )
 
     fun isMegaCdnHost(host: String?): Boolean {
@@ -31,6 +34,17 @@ object NetworkConfig {
             low.contains("anichan") -> "https://anichan.to/"
             low.contains("hianime") -> "https://hianime.at/"
             low.contains("otakudesu") -> "https://ww2.otakudesu.biz/"
+            low.contains("kickassanime") || low.contains("kaa.mx") ||
+                low.contains("vidstreaming") || low.contains("birdstreaming") ||
+                low.contains("duckstreaming") || low.contains("catstreaming") ||
+                low.contains("axplayer") -> "https://kickassanime.am/"
+            low.contains("anime-indo") -> "https://anime-indo.lol/"
+            low.contains("hanime") || low.contains("highwinds") -> "https://hanime.tv/"
+            low.contains("hentaimama") -> "https://hentaimama.io/"
+            low.contains("watchhentai") -> "https://watchhentai.net/"
+            low.contains("hentaisea") -> "https://hentaisea.com/"
+            low.contains("hentai.tv") -> "https://hentai.tv/"
+            low.contains("blogger") -> "https://www.blogger.com/"
             else -> ""
         }
     }

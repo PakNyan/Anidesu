@@ -191,7 +191,7 @@ object AniChanClient {
         // Fallback: AniList GraphQL (matching backend_reference/api/anichan.py)
         for (q in queries) {
             runCatching {
-                val res = AniListClient.fetchCatalog(query = q, page = 1, safeMode = true)
+                val res = AniListClient.fetchCatalog(query = q, page = 1, safeMode = false)
                 val items = res.items
                 if (items.isNotEmpty()) {
                     val cands = items.map { item ->

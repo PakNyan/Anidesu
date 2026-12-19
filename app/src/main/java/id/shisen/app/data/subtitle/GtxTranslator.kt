@@ -42,6 +42,7 @@ object GtxTranslator {
         "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=id",
         "https://clients5.google.com/translate_a/t?client=tw-ob&sl=en&tl=id",
         "https://translate.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=id",
+        "https://translate.googleapis.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=id",
         "https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=en&tl=id&dt=t"
     )
 
@@ -92,6 +93,11 @@ object GtxTranslator {
                             cacheFile.delete()
                         }
                     }
+                }
+
+                if (!HttpClientProvider.isNetworkAvailable(context)) {
+                    callback?.onError("Tidak ada koneksi internet")
+                    return@Thread
                 }
 
                 val client = HttpClientProvider.getClient().newBuilder()
@@ -177,6 +183,7 @@ object GtxTranslator {
 
     fun translateBatchSync(cues: List<SubtitleCue>): List<String> {
         if (cues.isEmpty()) return emptyList()
+        if (!HttpClientProvider.isNetworkAvailable()) return cues.map { it.text }
         val client = HttpClientProvider.getClient().newBuilder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(15, TimeUnit.SECONDS)
@@ -297,8 +304,8 @@ object GtxTranslator {
                     .header("Accept", "*/*")
                     .build()
                 client.newCall(req).execute().use { resp ->
-                    if (resp.isSuccessful && resp.body != null) {
-                        val respBody = resp.body!!.string()
+                    val respBody = resp.body?.string()
+                    if (resp.isSuccessful && respBody != null) {
                         val rawOut = extractJsonPayload(respBody)
                         val m = P_TAG_RE.matcher(rawOut)
                         val map = HashMap<Int, String>()
@@ -392,6 +399,10 @@ object GtxTranslator {
             return
         }
         val appCtx = context?.applicationContext
+        if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+            callback?.onError()
+            return
+        }
         val cacheKey = "$safeTarget|$sourceText"
         Thread {
             val client = HttpClientProvider.getClient().newBuilder()
@@ -407,8 +418,8 @@ object GtxTranslator {
                         .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0")
                         .build()
                     client.newCall(req).execute().use { resp ->
-                        if (resp.isSuccessful && resp.body != null) {
-                            val respBody = resp.body!!.string()
+                        val respBody = resp.body?.string()
+                        if (resp.isSuccessful && respBody != null) {
                             if (respBody.trim().startsWith("[")) {
                                 val tr = extractJsonPayload(respBody).trim()
                                 if (tr.isNotEmpty() && !tr.startsWith("[")) {

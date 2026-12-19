@@ -9,6 +9,7 @@ import id.shisen.app.data.db.DownloadEntity
 import id.shisen.app.data.db.FeedCache
 import id.shisen.app.data.db.ShisenRepository
 import id.shisen.app.data.model.Anime
+import id.shisen.app.data.network.HttpClientProvider
 import id.shisen.app.data.service.AniListClient
 import id.shisen.app.util.AnimeRecommender
 import id.shisen.app.util.AppSettings
@@ -22,6 +23,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -53,6 +57,7 @@ data class HomeUiState(
     // Catalog & Search
     val searchQuery: String = "",
     val selectedGenres: List<String> = emptyList(),
+    val selectedStudio: String = "",
     val filterFormat: String = "ALL",
     val filterStatus: String = "ALL",
     val filterSeason: String = "ALL",
@@ -91,11 +96,27 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private var recommendationJob: Job? = null
 
     init {
+        AppSettings.refresh(appCtx)
         loadHomeData()
         viewModelScope.launch {
             historyFlow.collect { history ->
                 refreshRecommendations(history)
             }
+        }
+        viewModelScope.launch {
+            AppSettings.state
+                .map { it.safeMode }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    loadHomeData(forceRefresh = false)
+                    when (_uiState.value.selectedTab) {
+                        HomeTab.KATALOG -> loadCatalog(1)
+                        HomeTab.TAYANG -> loadOngoing(force = true)
+                        HomeTab.JADWAL -> loadSchedule()
+                        else -> Unit
+                    }
+                }
         }
     }
 
@@ -119,35 +140,76 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 val cachedPopular = runCatching { FeedCache.get(appCtx, "popular_$safe") }.getOrNull()
                 val cachedTop = runCatching { FeedCache.get(appCtx, "topRated_$safe") }.getOrNull()
                 val cachedMovies = runCatching { FeedCache.get(appCtx, "movies_$safe") }.getOrNull()
+                val cachedEcchi = if (!safe) runCatching { FeedCache.get(appCtx, "ecchi_$safe") }.getOrNull() else null
+                val cachedHentai = if (!safe) runCatching { FeedCache.get(appCtx, "hentai_$safe") }.getOrNull() else null
                 if (!cachedTrending.isNullOrEmpty() && !cachedSeasonal.isNullOrEmpty()) {
+                    val cachedMap = linkedMapOf(
+                        "trending" to cachedTrending,
+                        "seasonal" to cachedSeasonal,
+                        "popular" to cachedPopular.orEmpty(),
+                        "topRated" to cachedTop.orEmpty(),
+                        "movies" to cachedMovies.orEmpty()
+                    )
+                    if (!safe) {
+                        cachedMap["ecchi"] = cachedEcchi.orEmpty()
+                        cachedMap["hentai"] = cachedHentai.orEmpty()
+                    }
                     _uiState.update {
                         it.copy(
                             isLoadingHome = false,
                             homeError = false,
-                            homeSections = mapOf(
-                                "trending" to cachedTrending,
-                                "seasonal" to cachedSeasonal,
-                                "popular" to cachedPopular.orEmpty(),
-                                "topRated" to cachedTop.orEmpty(),
-                                "movies" to cachedMovies.orEmpty()
-                            )
+                            homeSections = cachedMap
                         )
                     }
                 }
             }
 
-            val fresh = withContext(Dispatchers.IO) {
-                runCatching { AniListClient.fetchHomeData(safe) }.getOrDefault(emptyMap())
+            val online = HttpClientProvider.isNetworkAvailable(appCtx)
+            val fresh = if (online) {
+                withContext(Dispatchers.IO) {
+                    runCatching { AniListClient.fetchHomeData(safe) }.getOrDefault(emptyMap())
+                }
+            } else {
+                emptyMap()
             }
+
             if (fresh.isNotEmpty()) {
-                fresh.forEach { (k, v) -> FeedCache.put(appCtx, "${k}_$safe", v) }
+                fresh.forEach { (k, v) -> runCatching { FeedCache.put(appCtx, "${k}_$safe", v) } }
                 _uiState.update { it.copy(isLoadingHome = false, homeError = false, homeSections = fresh) }
                 refreshRecommendations(historyFlow.value)
             } else {
+                val currentEmpty = _uiState.value.homeSections.values.all { it.isEmpty() }
+                if (currentEmpty) {
+                    val staleSections = linkedMapOf(
+                        "trending" to runCatching { FeedCache.getStale(appCtx, "trending_$safe") }.getOrNull().orEmpty(),
+                        "seasonal" to runCatching { FeedCache.getStale(appCtx, "seasonal_$safe") }.getOrNull().orEmpty(),
+                        "popular" to runCatching { FeedCache.getStale(appCtx, "popular_$safe") }.getOrNull().orEmpty(),
+                        "topRated" to runCatching { FeedCache.getStale(appCtx, "topRated_$safe") }.getOrNull().orEmpty(),
+                        "movies" to runCatching { FeedCache.getStale(appCtx, "movies_$safe") }.getOrNull().orEmpty()
+                    )
+                    if (!safe) {
+                        staleSections["ecchi"] = runCatching { FeedCache.getStale(appCtx, "ecchi_$safe") }.getOrNull().orEmpty()
+                        staleSections["hentai"] = runCatching { FeedCache.getStale(appCtx, "hentai_$safe") }.getOrNull().orEmpty()
+                    }
+                    if (staleSections.values.any { it.isNotEmpty() }) {
+                        _uiState.update {
+                            it.copy(
+                                isLoadingHome = false,
+                                homeError = false,
+                                homeSections = staleSections,
+                                toastMessage = if (!online) "Mode offline: menampilkan katalog tersimpan" else it.toastMessage
+                            )
+                        }
+                        refreshRecommendations(historyFlow.value)
+                        return@launch
+                    }
+                }
                 _uiState.update { st ->
+                    val emptyAfter = st.homeSections.values.all { it.isEmpty() }
                     st.copy(
                         isLoadingHome = false,
-                        homeError = st.homeSections.values.all { it.isEmpty() }
+                        homeError = emptyAfter,
+                        toastMessage = if (!online && forceRefresh) "Tidak ada koneksi internet" else st.toastMessage
                     )
                 }
                 refreshRecommendations(historyFlow.value)
@@ -205,13 +267,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                     anilistId = fetched.anilistId,
                                     malId = fetched.idMal,
                                     genres = fetched.genres,
-                                    seasonYear = fetched.seasonYear
+                                    seasonYear = fetched.seasonYear,
+                                    studio = fetched.studio
                                 )
                                 item.copy(
                                     anilistId = fetched.anilistId.takeIf { it > 0 } ?: item.anilistId,
                                     idMal = fetched.idMal.takeIf { it > 0 } ?: item.idMal,
                                     genres = fetched.genres.ifEmpty { item.genres },
-                                    seasonYear = fetched.seasonYear.takeIf { it > 0 } ?: item.seasonYear
+                                    seasonYear = fetched.seasonYear.takeIf { it > 0 } ?: item.seasonYear,
+                                    studio = fetched.studio.ifBlank { item.studio }
                                 )
                             } else item
                         }
@@ -277,10 +341,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun loadOngoing(force: Boolean = false) {
         if (!force && _uiState.value.isLoadingOngoing) return
+        if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+            _uiState.update { it.copy(isLoadingOngoing = false) }
+            showToast("Tidak ada koneksi internet")
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingOngoing = true) }
             val safe = AppSettings.isSafeModeEnabled(appCtx)
-            val lanes = withContext(Dispatchers.IO) { AniListClient.fetchOngoingThreeLane(safe) }
+            val lanes = withContext(Dispatchers.IO) {
+                runCatching { AniListClient.fetchOngoingThreeLane(safe) }.getOrDefault(emptyMap())
+            }
             _uiState.update { it.copy(isLoadingOngoing = false, ongoingLanes = lanes) }
         }
     }
@@ -290,10 +361,17 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadSchedule() {
+        if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+            _uiState.update { it.copy(isLoadingSchedule = false) }
+            showToast("Tidak ada koneksi internet")
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingSchedule = true) }
             val safe = AppSettings.isSafeModeEnabled(appCtx)
-            val map = withContext(Dispatchers.IO) { AniListClient.fetchWeeklyScheduleWib(safe) }
+            val map = withContext(Dispatchers.IO) {
+                runCatching { AniListClient.fetchWeeklyScheduleWib(safe) }.getOrDefault(emptyMap())
+            }
             _uiState.update { it.copy(isLoadingSchedule = false, scheduleMap = map) }
         }
     }
@@ -325,10 +403,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update {
             it.copy(
                 selectedGenres = listOf(genre),
+                selectedStudio = "",
                 searchQuery = "",
                 selectedTab = HomeTab.KATALOG
             )
         }
+        loadCatalog(1)
+    }
+
+    fun applyStudioFilter(studio: String) {
+        val clean = studio.trim()
+        _uiState.update {
+            it.copy(
+                selectedStudio = clean,
+                searchQuery = "",
+                selectedTab = HomeTab.KATALOG
+            )
+        }
+        loadCatalog(1)
+    }
+
+    fun clearStudioFilter() {
+        _uiState.update { it.copy(selectedStudio = "") }
         loadCatalog(1)
     }
 
@@ -337,7 +433,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         status: String = _uiState.value.filterStatus,
         season: String = _uiState.value.filterSeason,
         year: Int = _uiState.value.filterYear,
-        sort: String = _uiState.value.filterSort
+        sort: String = _uiState.value.filterSort,
+        studio: String = _uiState.value.selectedStudio
     ) {
         _uiState.update {
             it.copy(
@@ -346,6 +443,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 filterSeason = season,
                 filterYear = year,
                 filterSort = sort,
+                selectedStudio = studio.trim(),
                 selectedTab = HomeTab.KATALOG
             )
         }
@@ -357,6 +455,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 searchQuery = "",
                 selectedGenres = emptyList(),
+                selectedStudio = "",
                 filterFormat = "ALL",
                 filterStatus = "ALL",
                 filterSeason = "ALL",
@@ -368,23 +467,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loadCatalog(page: Int) {
+        if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+            _uiState.update { it.copy(isLoadingCatalog = false) }
+            showToast("Tidak ada koneksi internet")
+            return
+        }
         val st = _uiState.value
         viewModelScope.launch {
             _uiState.update { it.copy(isLoadingCatalog = true) }
             val safe = AppSettings.isSafeModeEnabled(appCtx)
             val res = withContext(Dispatchers.IO) {
-                AniListClient.fetchCatalog(
-                    query = st.searchQuery,
-                    genres = st.selectedGenres,
-                    format = st.filterFormat,
-                    status = st.filterStatus,
-                    season = st.filterSeason,
-                    year = st.filterYear.takeIf { it > 0 },
-                    sort = st.filterSort,
-                    page = page,
-                    perPage = 24,
-                    safeMode = safe
-                )
+                runCatching {
+                    AniListClient.fetchCatalog(
+                        query = st.searchQuery,
+                        genres = st.selectedGenres,
+                        studio = st.selectedStudio.takeIf { it.isNotBlank() },
+                        format = st.filterFormat,
+                        status = st.filterStatus,
+                        season = st.filterSeason,
+                        year = st.filterYear.takeIf { it > 0 },
+                        sort = st.filterSort,
+                        page = page,
+                        perPage = 24,
+                        safeMode = safe
+                    )
+                }.getOrDefault(id.shisen.app.data.model.CatalogResult())
             }
             _uiState.update {
                 it.copy(
@@ -406,9 +513,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         if (picked != null) {
             _uiState.update { it.copy(surpriseAnime = picked) }
         } else {
+            if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+                showToast("Tidak ada koneksi internet")
+                return
+            }
             showToast("Memuat katalog untuk Kejutan...")
             viewModelScope.launch {
-                val res = withContext(Dispatchers.IO) { AniListClient.fetchCatalog(page = 1, safeMode = safe) }
+                val res = withContext(Dispatchers.IO) {
+                    runCatching { AniListClient.fetchCatalog(page = 1, safeMode = safe) }
+                        .getOrDefault(id.shisen.app.data.model.CatalogResult())
+                }
                 val alt = SurpriseAnimePicker.pick(res.items, safe)
                 _uiState.update { it.copy(surpriseAnime = alt) }
             }
@@ -429,15 +543,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearAllHistory() {
         viewModelScope.launch {
-            repo.clearAllHistory()
+            runCatching { repo.clearAllHistory() }
             showToast("Riwayat tontonan dibersihkan")
         }
     }
 
     fun toggleBookmark(anime: Anime) {
         viewModelScope.launch {
-            val added = repo.toggleBookmark(anime)
-            showToast(if (added) "Ditambahkan ke Favorit" else "Dihapus dari Favorit")
+            runCatching { repo.toggleBookmark(anime) }.onSuccess { added ->
+                showToast(if (added) "Ditambahkan ke Favorit" else "Dihapus dari Favorit")
+            }
         }
     }
 
@@ -460,6 +575,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 put("epsCounter", b.epsCounter)
                                 put("anilistId", b.anilistId)
                                 put("idMal", b.idMal)
+                                put("studio", b.studio)
                             })
                         }
                     })
@@ -471,6 +587,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 put("poster", h.poster)
                                 put("lastEp", h.lastPlayedEp)
                                 put("progressMs", h.lastPlayedProgressMs)
+                                put("studio", h.studio)
+                                put("format", h.format)
                             })
                         }
                     })
@@ -505,7 +623,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                             poster = o.optString("poster", ""),
                             score = o.optDouble("score", 0.0),
                             format = o.optString("format", "TV"),
-                            epsCounter = o.optString("epsCounter", "-")
+                            epsCounter = o.optString("epsCounter", "-"),
+                            studio = o.optString("studio", "")
                         )
                         if (a.slug.isNotBlank() && a.title.isNotBlank()) repo.addBookmark(a)
                     }
@@ -523,7 +642,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                                 poster = o.optString("poster", ""),
                                 ep = o.optInt("lastEp", 1),
                                 progressMs = o.optLong("progressMs", 0L),
-                                durationMs = 0L
+                                durationMs = 0L,
+                                studio = o.optString("studio", ""),
+                                format = o.optString("format", "")
                             )
                         }
                     }
@@ -536,9 +657,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun checkForUpdate(manual: Boolean = true) {
+        if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+            _uiState.update { it.copy(isCheckingUpdate = false) }
+            if (manual) showToast("Tidak ada koneksi internet")
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isCheckingUpdate = true) }
-            val info = AppUpdateManager.checkForUpdate(appCtx)
+            val info = runCatching { AppUpdateManager.checkForUpdate(appCtx) }.getOrNull()
             _uiState.update { it.copy(isCheckingUpdate = false, pendingUpdate = info) }
             if (manual && info == null) {
                 showToast("Aplikasi sudah versi terbaru")

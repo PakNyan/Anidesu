@@ -32,7 +32,7 @@
 
     <!-- Search -->
     <string name="search_capsule">Search anime...</string>
-    <string name="search_hint">Type anime title...</string>
+    <string name="search_hint">Type anime title or studio...</string>
 
     <!-- Airing Lanes -->
     <string name="lane_all">All (3 Tracks)</string>
@@ -169,7 +169,7 @@
     <string name="settings_sub_lang_off">⛔ Disabled (Off)</string>
     <string name="settings_section_safety">SAFETY &amp; HAPTICS</string>
     <string name="settings_safemode_title">🛡️ Safe Mode Shisen</string>
-    <string name="settings_safemode_desc">Filter ecchi &amp; erotica anime from catalog and search results. (Hentai genre is always 100% blocked).</string>
+    <string name="settings_safemode_desc">Filter Ecchi, Hentai &amp; 18+ anime from home, catalog, and search results.</string>
     <string name="settings_haptic_title">📳 Haptic Feedback</string>
     <string name="settings_haptic_desc">Subtle tactile vibration when navigating menus, pagination, and player gestures.</string>
     <string name="settings_section_ai">AI SUBTITLE (BYOK)</string>
@@ -513,7 +513,7 @@
     <string name="empty_no_data_title">No Data Found</string>
     <string name="empty_no_data_desc">Content is not yet available for this category.</string>
     <string name="empty_blocked_title">Content Blocked</string>
-    <string name="empty_blocked_desc">Explicit adult genre is permanently blocked by app policy.</string>
+    <string name="empty_blocked_desc">Ecchi &amp; Hentai content is currently filtered by Safe Mode.</string>
     <string name="empty_safemode_title">Safe Mode Active</string>
     <string name="empty_safemode_desc">Adult content search is restricted by Safe Mode. You can adjust this in Settings.</string>
     <string name="error_search_failed">Search failed</string>
@@ -611,4 +611,10 @@
     <string name="player_sync_toast_applied">Auto-Sync: %1$s</string>
     <string name="player_sync_toast_rescan_waiting">Collecting voice dialogue (%1$ds)…</string>
     <string name="player_sync_toast_rescan_no_match">Not enough matching speech yet (r=%1$.2f)</string>
+    <string name="filter_section_studio">ANIMATION STUDIO</string>
+    <string name="filter_studio_hint">Type studio name (e.g. MAPPA, ufotable)...</string>
+    <string name="genre_studios_header">POPULAR STUDIOS</string>
+    <string name="detail_studio_label">Studio: %1$s</string>
+    <string name="section_ecchi">Ecchi Anime</string>
+    <string name="section_hentai">Hentai Anime (18+)</string>
 </resources>

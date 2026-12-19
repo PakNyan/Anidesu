@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WatchProgressEntity::class,
         DownloadEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class ShisenDatabase : RoomDatabase() {
@@ -35,6 +35,19 @@ abstract class ShisenDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE history ADD COLUMN studio TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE bookmarks ADD COLUMN studio TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE history ADD COLUMN format TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var instance: ShisenDatabase? = null
 
@@ -45,7 +58,7 @@ abstract class ShisenDatabase : RoomDatabase() {
                     ShisenDatabase::class.java,
                     DB_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration(false)
                     .build()
                     .also { instance = it }

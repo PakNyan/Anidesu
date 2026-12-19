@@ -32,7 +32,7 @@
 
     <!-- Search -->
     <string name="search_capsule">Cari anime...</string>
-    <string name="search_hint">Ketik judul anime...</string>
+    <string name="search_hint">Ketik judul anime atau nama studio...</string>
 
     <!-- Airing Lanes -->
     <string name="lane_all">Semua (3 Jalur)</string>
@@ -114,6 +114,8 @@
     <!-- Player Screen -->
     <string name="player_skip_op">Lewati OP</string>
     <string name="player_skip_ed">Lewati ED</string>
+    <string name="player_skip_intro">Skip Intro</string>
+    <string name="player_skip_outro">Skip Outro</string>
     <string name="player_unlock">Buka Kunci</string>
     <string name="player_episodes_title">DAFTAR EPISODE</string>
     <string name="player_quality">Kualitas</string>
@@ -172,7 +174,7 @@
     <string name="settings_sub_lang_off">⛔ Nonaktif (Off)</string>
     <string name="settings_section_safety">KEAMANAN &amp; HAPTIC</string>
     <string name="settings_safemode_title">🛡️ Safe Mode Anidesu</string>
-    <string name="settings_safemode_desc">Saring judul anime ecchi &amp; erotica dari katalog dan pencarian. (Genre Hentai selalu diblokir 100%).</string>
+    <string name="settings_safemode_desc">Saring judul anime Ecchi, Hentai &amp; konten 18+ dari beranda, katalog, dan pencarian.</string>
     <string name="settings_haptic_title">📳 Getaran Haptic</string>
     <string name="settings_haptic_desc">Umpan balik getaran halus saat navigasi menu, pagination, dan gesture seek pemutar video.</string>
     <string name="settings_section_ai">AI SUBTITLE (BYOK)</string>
@@ -428,6 +430,9 @@
     <string name="player_quality_360_item">360p Hemat</string>
 
     <!-- Player Server Dialog Items -->
+    <string name="player_streams_available_header">AVAILABLE STREAMS FOR THIS EPISODE</string>
+    <string name="player_resolve_provider_header">RESOLVE FROM PROVIDER</string>
+    <string name="player_streams_empty">Belum ada server alternatif ditemukan untuk episode ini.</string>
     <string name="player_server_hianimes_se_item">HiAnimes.se (Langsung MAL · Multi-Sub)</string>
     <string name="player_server_hianime_item">HiAnime (Utama · Multi-Audio &amp; Subtitle HD)</string>
     <string name="player_server_anichan_item">AniChan (Cepat · Direct HLS Stream)</string>
@@ -500,7 +505,7 @@
     <string name="empty_no_data_title">Tidak Ada Data</string>
     <string name="empty_no_data_desc">Konten belum tersedia untuk kategori ini.</string>
     <string name="empty_blocked_title">Konten Diblokir</string>
-    <string name="empty_blocked_desc">Genre Hentai diblokir secara permanen oleh kebijakan aplikasi.</string>
+    <string name="empty_blocked_desc">Konten Ecchi &amp; Hentai sedang disaring oleh Safe Mode.</string>
     <string name="empty_safemode_title">Safe Mode Aktif</string>
     <string name="empty_safemode_desc">Pencarian konten dewasa dibatasi oleh Safe Mode. Anda dapat menyesuaikannya di Pengaturan.</string>
     <string name="error_search_failed">Pencarian gagal</string>
@@ -626,8 +631,12 @@
     <string name="settings_section_language">BAHASA ANTARMUKA</string>
     <string name="settings_section_behavior">PEMUTARAN &amp; KEAMANAN</string>
     <string name="settings_auto_skip">Auto-Skip OP/ED</string>
+    <string name="settings_skip_intro_title">Skip Intro Otomatis (Opening)</string>
+    <string name="settings_skip_intro_desc">Lewati bagian opening anime secara otomatis sesuai timestamp AniSkip</string>
+    <string name="settings_skip_outro_title">Skip Outro Otomatis (Ending)</string>
+    <string name="settings_skip_outro_desc">Lewati bagian ending anime secara otomatis sesuai timestamp AniSkip</string>
     <string name="settings_auto_next">Auto-Next Episode</string>
-    <string name="settings_safe_mode">Safe Mode (Saring Ecchi)</string>
+    <string name="settings_safe_mode">Safe Mode (Saring Ecchi &amp; Hentai)</string>
     <string name="settings_haptic_label">Getaran Haptic</string>
     <string name="settings_section_sub_style">TAMPILAN SUBTITLE</string>
 
@@ -645,4 +654,12 @@
     <string name="player_sleep_active_time">Aktif · Berhenti dalam %1$s</string>
     <string name="player_sleep_active_episodes">Aktif · Berhenti setelah %1$d episode selesai</string>
     <string name="player_sleep_inactivity_note">Pengaman otomatis: jika tidak ada sentuhan ke layar lebih dari 15 menit, pemutar video berhenti, aplikasi ditutup, dan layar perangkat diizinkan mati.</string>
+
+    <!-- Studio & Ecchi/Hentai -->
+    <string name="filter_section_studio">STUDIO PEMBUAT</string>
+    <string name="filter_studio_hint">Ketik nama studio (misal: MAPPA, ufotable)...</string>
+    <string name="genre_studios_header">STUDIO PEMBUAT POPULER</string>
+    <string name="detail_studio_label">Studio: %1$s</string>
+    <string name="section_ecchi">Anime Ecchi</string>
+    <string name="section_hentai">Anime Hentai (18+)</string>
 </resources>

@@ -11,12 +11,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -30,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import id.shisen.app.R
+import id.shisen.app.data.service.AniListClient
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -42,7 +48,10 @@ fun CatalogFilterBottomSheet(
     initialSort: String,
     onApply: (format: String, status: String, season: String, year: Int, sort: String) -> Unit,
     onReset: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialStudio: String = "",
+    safeModeEnabled: Boolean = true,
+    onApplyStudio: (String) -> Unit = {}
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var format by remember { mutableStateOf(initialFormat) }
@@ -50,9 +59,11 @@ fun CatalogFilterBottomSheet(
     var season by remember { mutableStateOf(initialSeason) }
     var year by remember { mutableIntStateOf(initialYear) }
     var sort by remember { mutableStateOf(initialSort) }
+    var studio by remember { mutableStateOf(initialStudio) }
 
     val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     val yearOptions = remember { listOf(0) + (currentYear + 1 downTo currentYear - 12).toList() }
+    val studioChips = remember(safeModeEnabled) { AniListClient.visiblePopularStudios(safeModeEnabled) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -157,12 +168,42 @@ fun CatalogFilterBottomSheet(
                 }
             }
 
+            Text(stringResource(R.string.filter_section_studio), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            OutlinedTextField(
+                value = studio,
+                onValueChange = { studio = it },
+                placeholder = { Text(stringResource(R.string.filter_studio_hint)) },
+                singleLine = true,
+                trailingIcon = {
+                    if (studio.isNotEmpty()) {
+                        IconButton(onClick = { studio = "" }) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.dialog_close))
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().testTag("filter_studio_input")
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                studioChips.take(14).forEach { studioName ->
+                    FilterChip(
+                        selected = studio.equals(studioName, ignoreCase = true),
+                        onClick = {
+                            studio = if (studio.equals(studioName, ignoreCase = true)) "" else studioName
+                        },
+                        label = { Text(studioName) },
+                        modifier = Modifier.testTag("filter_studio_chip_${studioName.lowercase().replace(" ", "_")}")
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OutlinedButton(
                     onClick = {
+                        studio = ""
+                        onApplyStudio("")
                         onReset()
                         onDismiss()
                     },
@@ -172,6 +213,7 @@ fun CatalogFilterBottomSheet(
                 }
                 Button(
                     onClick = {
+                        onApplyStudio(studio.trim())
                         onApply(format, status, season, year, sort)
                         onDismiss()
                     },

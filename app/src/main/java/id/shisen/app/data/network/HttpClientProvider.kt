@@ -1,6 +1,9 @@
 package id.shisen.app.data.network
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.Build
 import okhttp3.Cache
 import okhttp3.ConnectionPool
 import okhttp3.Interceptor
@@ -25,6 +28,10 @@ object HttpClientProvider {
 
     @Volatile
     private var appContext: Context? = null
+
+    fun prepare(context: Context) {
+        appContext = context.applicationContext
+    }
 
     fun init(context: Context) {
         appContext = context.applicationContext
@@ -53,6 +60,31 @@ object HttpClientProvider {
 
     fun getDiskCacheSizeBytes(): Long {
         return runCatching { sharedClient?.cache?.size() ?: 0L }.getOrDefault(0L)
+    }
+
+    fun isLoopbackHost(hostname: String): Boolean {
+        val low = hostname.trim().lowercase(Locale.US)
+        return low == "localhost" || low == "127.0.0.1" || low == "::1"
+    }
+
+    fun isNetworkAvailable(context: Context? = appContext): Boolean {
+        val ctx = (context ?: appContext)?.applicationContext ?: return true
+        return runCatching {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return@runCatching true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val net = cm.activeNetwork ?: return@runCatching false
+                val caps = cm.getNetworkCapabilities(net) ?: return@runCatching false
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            } else {
+                @Suppress("DEPRECATION")
+                cm.activeNetworkInfo?.isConnected == true
+            }
+        }.getOrDefault(true)
     }
 
     private fun buildClient(context: Context?): OkHttpClient {

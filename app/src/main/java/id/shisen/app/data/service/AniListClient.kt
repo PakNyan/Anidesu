@@ -21,10 +21,29 @@ object AniListClient {
     private val JSON_MT = "application/json; charset=utf-8".toMediaType()
 
     val OFFICIAL_GENRES = listOf(
-        "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy", "Horror",
+        "Action", "Adventure", "Comedy", "Drama", "Ecchi", "Fantasy", "Hentai", "Horror",
         "Mahou Shoujo", "Mecha", "Music", "Mystery", "Psychological", "Romance",
         "Sci-Fi", "Slice of Life", "Sports", "Supernatural", "Thriller"
     )
+
+    val POPULAR_STUDIOS = listOf(
+        "MAPPA", "ufotable", "Kyoto Animation", "Wit Studio", "A-1 Pictures", "Madhouse",
+        "Bones", "CloverWorks", "Toei Animation", "Sunrise", "Shaft", "Trigger",
+        "Production I.G", "J.C.Staff", "Doga Kobo", "P.A. Works", "White Fox",
+        "David Production", "Science SARU", "CoMix Wave Films", "Studio Bind",
+        "Pink Pineapple", "Bunnywalker", "T-Rex", "PoRO", "Mary Jane", "Queen Bee"
+    )
+
+    private val ADULT_STUDIOS = setOf(
+        "Pink Pineapple", "Bunnywalker", "T-Rex", "PoRO", "Mary Jane", "Queen Bee"
+    )
+
+    fun visibleOfficialGenres(safeMode: Boolean): List<String> =
+        if (safeMode) OFFICIAL_GENRES.filterNot { it.equals("Hentai", true) || it.equals("Ecchi", true) }
+        else OFFICIAL_GENRES
+
+    fun visiblePopularStudios(safeMode: Boolean): List<String> =
+        if (safeMode) POPULAR_STUDIOS.filterNot { it in ADULT_STUDIOS } else POPULAR_STUDIOS
 
     val POPULAR_TAGS = listOf(
         "Isekai", "Reincarnation", "Time Travel", "Martial Arts", "Swordplay", "Magic",
@@ -47,6 +66,7 @@ object AniListClient {
     private const val MEDIA_FIELDS = """
         id
         idMal
+        type
         title { romaji english native }
         synonyms
         coverImage { extraLarge large }
@@ -65,7 +85,7 @@ object AniListClient {
         isAdult
         genres
         description(asHtml: false)
-        studios(isMain: true) { nodes { name } }
+        studios { edges { isMain node { name isAnimationStudio } } }
         nextAiringEpisode { episode airingAt }
         streamingEpisodes { title }
     """
@@ -89,6 +109,7 @@ object AniListClient {
     }
 
     private fun executeGraphQl(query: String, variables: JSONObject, dedupKey: String? = null): JSONObject? {
+        if (!HttpClientProvider.isNetworkAvailable()) return null
         val payload = JSONObject().apply {
             put("query", query)
             put("variables", variables)
@@ -110,11 +131,13 @@ object AniListClient {
             }
         }
 
-        val raw = if (dedupKey != null) {
-            NetworkTwin.executeDedup("anilist:$dedupKey", loader)
-        } else {
-            loader()
-        } ?: return null
+        val raw = runCatching {
+            if (dedupKey != null) {
+                NetworkTwin.executeDedup("anilist:$dedupKey", loader)
+            } else {
+                loader()
+            }
+        }.getOrNull() ?: return null
 
         return runCatching { JSONObject(raw) }.getOrNull()
     }
@@ -122,6 +145,16 @@ object AniListClient {
     fun fetchHomeData(safeMode: Boolean): Map<String, List<Anime>> {
         val (season, year) = currentSeasonAndYear()
         val adultFilter = if (safeMode) ", isAdult: false" else ""
+        val extraNsfwPages = if (!safeMode) {
+            """
+              ecchi: Page(page: 1, perPage: 16) {
+                media(type: ANIME, genre_in: ["Ecchi"], sort: POPULARITY_DESC) { $MEDIA_FIELDS }
+              }
+              hentai: Page(page: 1, perPage: 16) {
+                media(type: ANIME, genre_in: ["Hentai"], isAdult: true, sort: POPULARITY_DESC) { $MEDIA_FIELDS }
+              }
+            """.trimIndent()
+        } else ""
         val q = """
             query (${'$'}season: MediaSeason, ${'$'}year: Int) {
               trending: Page(page: 1, perPage: 16) {
@@ -139,6 +172,7 @@ object AniListClient {
               movies: Page(page: 1, perPage: 12) {
                 media(type: ANIME, format: MOVIE, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
               }
+              $extraNsfwPages
             }
         """.trimIndent()
         val vars = JSONObject().apply {
@@ -153,13 +187,18 @@ object AniListClient {
             return parseMediaArray(arr, safeMode)
         }
 
-        return mapOf(
+        val out = linkedMapOf(
             "trending" to parseSection("trending"),
             "seasonal" to parseSection("seasonal"),
             "popular" to parseSection("popular"),
             "topRated" to parseSection("topRated"),
             "movies" to parseSection("movies")
         )
+        if (!safeMode) {
+            out["ecchi"] = parseSection("ecchi")
+            out["hentai"] = parseSection("hentai")
+        }
+        return out
     }
 
     fun fetchOngoingThreeLane(safeMode: Boolean, page: Int = 1): Map<String, List<Anime>> {
@@ -240,7 +279,7 @@ object AniListClient {
                 val media = item.optJSONObject("media") ?: continue
                 if (!media.optString("type", "ANIME").equals("ANIME", true)) continue
                 val anime = parseMediaNode(media) ?: continue
-                if (safeMode && (anime.isAdult || anime.genres.any { it.equals("Hentai", true) })) continue
+                if (safeMode && (anime.isAdult || anime.genres.any { it.equals("Hentai", true) || it.equals("Ecchi", true) })) continue
                 val airingAtSec = item.optLong("airingAt", 0L)
                 val epNum = item.optInt("episode", 0)
                 if (airingAtSec > 0) {
@@ -273,6 +312,7 @@ object AniListClient {
         query: String? = null,
         genre: String? = null,
         genres: List<String> = emptyList(),
+        studio: String? = null,
         format: String? = null,
         status: String? = null,
         season: String? = null,
@@ -282,6 +322,26 @@ object AniListClient {
         perPage: Int = 24,
         safeMode: Boolean = false
     ): CatalogResult {
+        val cleanStudio = studio?.trim().orEmpty()
+        if (cleanStudio.isNotBlank()) {
+            return fetchCatalogByStudio(
+                studioName = cleanStudio,
+                query = query,
+                genres = buildList {
+                    if (!genre.isNullOrBlank()) add(genre.trim())
+                    genres.forEach { if (it.isNotBlank() && it !in this) add(it.trim()) }
+                },
+                format = format,
+                status = status,
+                season = season,
+                year = year,
+                sort = sort,
+                page = page,
+                perPage = perPage,
+                safeMode = safeMode
+            )
+        }
+
         val officialSet = OFFICIAL_GENRES.map { it.lowercase(Locale.US) }.toSet()
         val combined = buildList {
             if (!genre.isNullOrBlank()) add(genre.trim())
@@ -290,11 +350,12 @@ object AniListClient {
         val genreFilter = combined.filter { it.lowercase(Locale.US) in officialSet }
         val tagFilter = combined.filter { it.lowercase(Locale.US) !in officialSet }
 
+        val cleanQuery = query?.trim().orEmpty()
         val vars = JSONObject().apply {
             put("page", page)
             put("perPage", perPage)
             put("sort", JSONArray().apply { put(sort) })
-            if (!query.isNullOrBlank()) put("search", query.trim())
+            if (cleanQuery.isNotBlank()) put("search", cleanQuery)
             if (genreFilter.isNotEmpty()) put("genre_in", JSONArray(genreFilter))
             if (tagFilter.isNotEmpty()) put("tag_in", JSONArray(tagFilter))
             if (!format.isNullOrBlank() && format != "ALL") put("format", format)
@@ -304,6 +365,21 @@ object AniListClient {
         }
 
         val adultFilter = if (safeMode) ", isAdult: false" else ""
+        val studioClause = if (cleanQuery.length >= 2) {
+            """
+              studioMatches: Page(page: 1, perPage: 3) {
+                studios(search: ${'$'}search, sort: SEARCH_MATCH) {
+                  id
+                  name
+                  media(sort: ${'$'}sort, page: ${'$'}page, perPage: ${'$'}perPage) {
+                    pageInfo { hasNextPage currentPage lastPage }
+                    nodes { $MEDIA_FIELDS }
+                  }
+                }
+              }
+            """.trimIndent()
+        } else ""
+
         val gql = """
             query (
               ${'$'}page: Int, ${'$'}perPage: Int, ${'$'}sort: [MediaSort],
@@ -325,27 +401,211 @@ object AniListClient {
                   seasonYear: ${'$'}seasonYear$adultFilter
                 ) { $MEDIA_FIELDS }
               }
+              $studioClause
             }
         """.trimIndent()
 
         val root = executeGraphQl(gql, vars) ?: return CatalogResult()
-        val pageObj = root.optJSONObject("data")?.optJSONObject("Page") ?: return CatalogResult()
+        val data = root.optJSONObject("data") ?: return CatalogResult()
+        val pageObj = data.optJSONObject("Page") ?: return CatalogResult()
         val pi = pageObj.optJSONObject("pageInfo")
-        val list = parseMediaArray(pageObj.optJSONArray("media"), safeMode)
+        val titleList = parseMediaArray(pageObj.optJSONArray("media"), safeMode)
+
+        if (cleanQuery.length >= 2) {
+            val studioArray = data.optJSONObject("studioMatches")?.optJSONArray("studios")
+            val studioCombined = parseMatchingStudiosMedia(
+                studioArray = studioArray,
+                searchQuery = cleanQuery,
+                titleResultCount = titleList.size,
+                genres = combined,
+                format = format,
+                status = status,
+                season = season,
+                year = year,
+                safeMode = safeMode
+            )
+            if (studioCombined.items.isNotEmpty()) {
+                val merged = (studioCombined.items + titleList).distinctBy { it.anilistId.takeIf { id -> id > 0 } ?: it.slug }
+                return CatalogResult(
+                    items = merged,
+                    hasNextPage = (pi?.optBoolean("hasNextPage", false) == true) || studioCombined.hasNextPage,
+                    currentPage = maxOf(pi?.optInt("currentPage", page) ?: page, studioCombined.currentPage),
+                    totalPages = maxOf(pi?.optInt("lastPage", page) ?: page, studioCombined.totalPages)
+                )
+            }
+        }
+
         return CatalogResult(
-            items = list,
+            items = titleList,
             hasNextPage = pi?.optBoolean("hasNextPage", false) == true,
             currentPage = pi?.optInt("currentPage", page) ?: page,
             totalPages = pi?.optInt("lastPage", page) ?: page
         )
     }
 
-    fun fetchRelationsAndDetails(anilistId: Int, fallbackTitle: String? = null, safeMode: Boolean = false): Pair<Anime?, RelationsResult> {
+    private fun fetchCatalogByStudio(
+        studioName: String,
+        query: String? = null,
+        genres: List<String> = emptyList(),
+        format: String? = null,
+        status: String? = null,
+        season: String? = null,
+        year: Int? = null,
+        sort: String = "POPULARITY_DESC",
+        page: Int = 1,
+        perPage: Int = 24,
+        safeMode: Boolean = false
+    ): CatalogResult {
+        val adultFilter = if (safeMode) ", isAdult: false" else ""
+        val studioSort = when (sort) {
+            "SCORE_DESC", "TRENDING_DESC", "START_DATE_DESC", "START_DATE", "FAVOURITES_DESC", "TITLE_ROMAJI", "POPULARITY_DESC" -> sort
+            else -> "POPULARITY_DESC"
+        }
+        val gql = """
+            query (${'$'}studio: String, ${'$'}page: Int, ${'$'}perPage: Int, ${'$'}sort: [MediaSort]) {
+              Page(page: 1, perPage: 5) {
+                studios(search: ${'$'}studio, sort: SEARCH_MATCH) {
+                  id
+                  name
+                  media(sort: ${'$'}sort, page: ${'$'}page, perPage: ${'$'}perPage) {
+                    pageInfo { hasNextPage currentPage lastPage }
+                    nodes { $MEDIA_FIELDS }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+        val vars = JSONObject().apply {
+            put("studio", studioName)
+            put("page", page)
+            put("perPage", perPage)
+            put("sort", JSONArray().apply { put(studioSort) })
+        }
+        val root = executeGraphQl(gql, vars) ?: return CatalogResult()
+        val studiosArr = root.optJSONObject("data")?.optJSONObject("Page")?.optJSONArray("studios") ?: return CatalogResult()
+        val parsed = parseMatchingStudiosMedia(
+            studioArray = studiosArr,
+            searchQuery = studioName,
+            titleResultCount = 0,
+            genres = genres,
+            format = format,
+            status = status,
+            season = season,
+            year = year,
+            safeMode = safeMode,
+            strictStudioMode = true
+        )
+        val cleanQ = query?.trim().orEmpty()
+        val finalItems = if (cleanQ.isNotBlank()) {
+            parsed.items.filter { a ->
+                a.allSearchTitles().any { it.contains(cleanQ, ignoreCase = true) } ||
+                    a.studio.contains(cleanQ, ignoreCase = true)
+            }
+        } else parsed.items
+        return parsed.copy(items = finalItems)
+    }
+
+    private fun parseMatchingStudiosMedia(
+        studioArray: JSONArray?,
+        searchQuery: String,
+        titleResultCount: Int,
+        genres: List<String>,
+        format: String?,
+        status: String?,
+        season: String?,
+        year: Int?,
+        safeMode: Boolean,
+        strictStudioMode: Boolean = false
+    ): CatalogResult {
+        if (studioArray == null || studioArray.length() == 0) return CatalogResult()
+        val qLower = searchQuery.trim().lowercase(Locale.US)
+        val collected = ArrayList<Anime>()
+        var hasNext = false
+        var currentPage = 1
+        var totalPages = 1
+
+        for (i in 0 until studioArray.length()) {
+            val stObj = studioArray.optJSONObject(i) ?: continue
+            val stName = stObj.optString("name", "").trim()
+            val stLower = stName.lowercase(Locale.US)
+            val isDirectStudioMatch = stLower.contains(qLower) || qLower.contains(stLower)
+            if (!strictStudioMode && !isDirectStudioMatch && titleResultCount > 2) continue
+
+            val mediaConn = stObj.optJSONObject("media") ?: continue
+            val pi = mediaConn.optJSONObject("pageInfo")
+            if (pi?.optBoolean("hasNextPage", false) == true) hasNext = true
+            currentPage = maxOf(currentPage, pi?.optInt("currentPage", 1) ?: 1)
+            totalPages = maxOf(totalPages, pi?.optInt("lastPage", 1) ?: 1)
+
+            val nodes = mediaConn.optJSONArray("nodes")
+            val parsedList = parseMediaArray(nodes, safeMode)
+            for (anime in parsedList) {
+                if (anime.studio.isBlank() && stName.isNotBlank()) {
+                    anime.studio = stName
+                }
+                if (matchesCatalogFilters(anime, genres, format, status, season, year)) {
+                    collected.add(anime)
+                }
+            }
+            if (strictStudioMode && isDirectStudioMatch && collected.isNotEmpty()) {
+                break
+            }
+        }
+        return CatalogResult(
+            items = collected.distinctBy { it.anilistId.takeIf { id -> id > 0 } ?: it.slug },
+            hasNextPage = hasNext,
+            currentPage = currentPage,
+            totalPages = totalPages
+        )
+    }
+
+    private fun matchesCatalogFilters(
+        anime: Anime,
+        genres: List<String>,
+        format: String?,
+        status: String?,
+        season: String?,
+        year: Int?
+    ): Boolean {
+        if (!format.isNullOrBlank() && format != "ALL" && !anime.format.equals(format, ignoreCase = true)) return false
+        if (!status.isNullOrBlank() && status != "ALL" && !anime.status.equals(status, ignoreCase = true)) return false
+        if (!season.isNullOrBlank() && season != "ALL" && !anime.season.equals(season, ignoreCase = true)) return false
+        if (year != null && year > 0 && anime.seasonYear != year) return false
+        if (genres.isNotEmpty()) {
+            val animeGenres = anime.genres.map { it.lowercase(Locale.US) }.toSet()
+            if (genres.any { g -> g.lowercase(Locale.US) !in animeGenres && !anime.synopsis.contains(g, ignoreCase = true) }) {
+                return false
+            }
+        }
+        return true
+    }
+
+    fun fetchRelationsAndDetails(
+        anilistId: Int,
+        fallbackTitle: String? = null,
+        safeMode: Boolean = false,
+        preferredFormat: String? = null
+    ): Pair<Anime?, RelationsResult> {
         val byId = anilistId > 0
+        val cleanFormat = preferredFormat?.takeIf { it.isNotBlank() && it != "ALL" }
         val q = if (byId) {
             """
             query (${'$'}id: Int) {
               Media(id: ${'$'}id, type: ANIME) {
+                $MEDIA_FIELDS
+                relations {
+                  edges {
+                    relationType
+                    node { $MEDIA_FIELDS }
+                  }
+                }
+              }
+            }
+            """.trimIndent()
+        } else if (cleanFormat != null) {
+            """
+            query (${'$'}search: String, ${'$'}format: MediaFormat) {
+              Media(search: ${'$'}search, type: ANIME, format: ${'$'}format) {
                 $MEDIA_FIELDS
                 relations {
                   edges {
@@ -372,9 +632,15 @@ object AniListClient {
             """.trimIndent()
         }
         val vars = JSONObject().apply {
-            if (byId) put("id", anilistId) else put("search", fallbackTitle ?: "")
+            if (byId) {
+                put("id", anilistId)
+            } else {
+                put("search", fallbackTitle ?: "")
+                if (cleanFormat != null) put("format", cleanFormat)
+            }
         }
-        val root = executeGraphQl(q, vars, if (byId) "rel:$anilistId" else "rel:${fallbackTitle.orEmpty()}")
+        val cacheKey = if (byId) "rel:$anilistId" else "rel:${fallbackTitle.orEmpty()}:${cleanFormat.orEmpty()}"
+        val root = executeGraphQl(q, vars, cacheKey)
             ?: return null to RelationsResult()
         val media = root.optJSONObject("data")?.optJSONObject("Media") ?: return null to RelationsResult()
         val mainAnime = parseMediaNode(media)
@@ -390,7 +656,7 @@ object AniListClient {
                 val node = edge.optJSONObject("node") ?: continue
                 if (!node.optString("type", "ANIME").equals("ANIME", true)) continue
                 val relAnime = parseMediaNode(node) ?: continue
-                if (safeMode && (relAnime.isAdult || relAnime.genres.any { it.equals("Hentai", true) })) continue
+                if (safeMode && (relAnime.isAdult || relAnime.genres.any { it.equals("Hentai", true) || it.equals("Ecchi", true) })) continue
                 relAnime.relationType = relType
                 allRelated.add(relAnime)
                 when {
@@ -415,8 +681,10 @@ object AniListClient {
         if (arr == null) return emptyList()
         val list = ArrayList<Anime>(arr.length())
         for (i in 0 until arr.length()) {
-            val a = parseMediaNode(arr.optJSONObject(i)) ?: continue
-            if (safeMode && (a.isAdult || a.genres.any { it.equals("Hentai", true) })) continue
+            val obj = arr.optJSONObject(i) ?: continue
+            if (!obj.optString("type", "ANIME").equals("ANIME", true)) continue
+            val a = parseMediaNode(obj) ?: continue
+            if (safeMode && (a.isAdult || a.genres.any { it.equals("Hentai", true) || it.equals("Ecchi", true) })) continue
             list.add(a)
         }
         return list
@@ -458,13 +726,19 @@ object AniListClient {
         val nextAt = nextEpObj?.optLong("airingAt", 0L) ?: 0L
         val streamingCount = m.optJSONArray("streamingEpisodes")?.length() ?: 0
 
+        val isMovie = format.equals("MOVIE", true)
+        val normalizedTotalEps = if (isMovie) 1 else totalEps
         val releasedCount = when {
-            nextEp > 1 -> nextEp - 1
+            isMovie -> 1
+            status.equals("RELEASING", true) && nextEp > 1 -> nextEp - 1
+            status.equals("RELEASING", true) && streamingCount > 0 -> streamingCount
+            totalEps > 0 && !status.equals("RELEASING", true) -> totalEps
             streamingCount > 0 -> streamingCount
             totalEps > 0 -> totalEps
             else -> 0
         }
         val epsCounter = when {
+            isMovie -> "1 Ep"
             status.equals("RELEASING", true) && nextEp > 1 && totalEps > 0 -> "${nextEp - 1}/$totalEps"
             status.equals("RELEASING", true) && nextEp > 1 -> "Ep ${nextEp - 1}"
             totalEps > 0 -> "$totalEps Ep"
@@ -480,8 +754,7 @@ object AniListClient {
             }
         }
 
-        val studio = m.optJSONObject("studios")?.optJSONArray("nodes")
-            ?.optJSONObject(0)?.optString("name", "").orEmpty()
+        val studio = extractStudioName(m.optJSONObject("studios"))
 
         val rawDesc = m.optString("description", "").takeIf { it != "null" }.orEmpty()
             .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
@@ -507,7 +780,7 @@ object AniListClient {
             status = status,
             synopsis = rawDesc,
             epsCounter = epsCounter,
-            totalEpisodes = totalEps,
+            totalEpisodes = normalizedTotalEps,
             nextAiringEpisode = nextEp,
             nextAiringAt = nextAt,
             genres = genres,
@@ -522,5 +795,32 @@ object AniListClient {
             isAdult = m.optBoolean("isAdult", false),
             streamingEpisodesCount = streamingCount
         )
+    }
+
+    private fun extractStudioName(studiosObj: JSONObject?): String {
+        if (studiosObj == null) return ""
+        val edges = studiosObj.optJSONArray("edges")
+        if (edges != null && edges.length() > 0) {
+            val mainAnim = ArrayList<String>()
+            val mainAny = ArrayList<String>()
+            val fallbackAny = ArrayList<String>()
+            for (i in 0 until edges.length()) {
+                val e = edges.optJSONObject(i) ?: continue
+                val isMain = e.optBoolean("isMain", false)
+                val node = e.optJSONObject("node") ?: continue
+                val name = node.optString("name", "").takeIf { it.isNotBlank() && it != "null" } ?: continue
+                val isAnim = node.optBoolean("isAnimationStudio", true)
+                if (isMain && isAnim) mainAnim.add(name)
+                if (isMain) mainAny.add(name)
+                if (isAnim) fallbackAny.add(name)
+            }
+            val chosen = mainAnim.ifEmpty { mainAny }.ifEmpty { fallbackAny }
+            if (chosen.isNotEmpty()) return chosen.distinct().take(2).joinToString(", ")
+        }
+        return studiosObj.optJSONArray("nodes")
+            ?.optJSONObject(0)
+            ?.optString("name", "")
+            ?.takeIf { it.isNotBlank() && it != "null" }
+            .orEmpty()
     }
 }

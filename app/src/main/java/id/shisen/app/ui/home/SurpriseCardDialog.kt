@@ -205,6 +205,17 @@ fun SurpriseCardDialog(
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
+                                if (anime.studio.isNotBlank()) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = anime.studio,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = ext.goldAccent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.testTag("surprise_studio_label")
+                                    )
+                                }
                                 if (anime.genres.isNotEmpty()) {
                                     Spacer(Modifier.height(4.dp))
                                     Text(

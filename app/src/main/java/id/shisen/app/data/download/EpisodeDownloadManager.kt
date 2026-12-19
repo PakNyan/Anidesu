@@ -108,65 +108,69 @@ class EpisodeDownloadManager private constructor(private val appContext: Context
     @Synchronized
     private fun initLocked() {
         if (initialized) return
-        runBlocking { loadPersistedHeaders() }
+        runCatching { runBlocking { loadPersistedHeaders() } }
 
-        val cacheDir = DownloadStorageHelper.getMediaCacheDir(appContext)
-        databaseProvider = StandaloneDatabaseProvider(appContext)
-        downloadCache = SimpleCache(cacheDir, NoOpCacheEvictor(), databaseProvider!!)
+        runCatching {
+            val cacheDir = DownloadStorageHelper.getMediaCacheDir(appContext)
+            databaseProvider = StandaloneDatabaseProvider(appContext)
+            downloadCache = SimpleCache(cacheDir, NoOpCacheEvictor(), databaseProvider!!)
 
-        val baseOkHttp = OkHttpDataSource.Factory(HttpClientProvider.getClient())
-            .setUserAgent(HttpClientProvider.USER_AGENT)
+            val baseOkHttp = OkHttpDataSource.Factory(HttpClientProvider.getClient())
+                .setUserAgent(HttpClientProvider.USER_AGENT)
 
-        headerInjectingFactory = DataSource.Factory {
-            val upstream = baseOkHttp.createDataSource()
-            object : DataSource {
-                override fun addTransferListener(tl: TransferListener) = upstream.addTransferListener(tl)
-                override fun open(dataSpec: DataSpec): Long {
-                    val merged = HashMap(dataSpec.httpRequestHeaders)
-                    val host = dataSpec.uri.host?.lowercase(Locale.US).orEmpty()
-                    hostHeadersMap[host]?.forEach { (k, v) -> if (k !in merged) merged[k] = v }
-                    if ("Referer" !in merged) {
-                        merged["Referer"] = NetworkConfig.resolveAppropriateReferer(host, "", dataSpec.uri.toString())
+            headerInjectingFactory = DataSource.Factory {
+                val upstream = baseOkHttp.createDataSource()
+                object : DataSource {
+                    override fun addTransferListener(tl: TransferListener) = upstream.addTransferListener(tl)
+                    override fun open(dataSpec: DataSpec): Long {
+                        val merged = HashMap(dataSpec.httpRequestHeaders)
+                        val host = dataSpec.uri.host?.lowercase(Locale.US).orEmpty()
+                        hostHeadersMap[host]?.forEach { (k, v) -> if (k !in merged) merged[k] = v }
+                        if ("Referer" !in merged) {
+                            merged["Referer"] = NetworkConfig.resolveAppropriateReferer(host, "", dataSpec.uri.toString())
+                        }
+                        return upstream.open(dataSpec.buildUpon().setHttpRequestHeaders(merged).build())
                     }
-                    return upstream.open(dataSpec.buildUpon().setHttpRequestHeaders(merged).build())
-                }
 
-                override fun read(buffer: ByteArray, offset: Int, length: Int) = upstream.read(buffer, offset, length)
-                override fun getUri(): Uri? = upstream.uri
-                override fun getResponseHeaders() = upstream.responseHeaders
-                override fun close() = upstream.close()
+                    override fun read(buffer: ByteArray, offset: Int, length: Int) = upstream.read(buffer, offset, length)
+                    override fun getUri(): Uri? = upstream.uri
+                    override fun getResponseHeaders() = upstream.responseHeaders
+                    override fun close() = upstream.close()
+                }
             }
-        }
 
-        media3DownloadManager = DownloadManager(
-            appContext,
-            databaseProvider!!,
-            downloadCache!!,
-            headerInjectingFactory!!,
-            Executors.newFixedThreadPool(2)
-        ).apply {
-            maxParallelDownloads = 2
-            addListener(object : DownloadManager.Listener {
-                override fun onDownloadChanged(
-                    downloadManager: DownloadManager,
-                    download: Download,
-                    finalException: Exception?
-                ) {
-                    scope.launch { syncDownloadToDb(download) }
-                    if (download.state == Download.STATE_DOWNLOADING || download.state == Download.STATE_QUEUED) {
-                        ensureProgressPolling()
+            media3DownloadManager = DownloadManager(
+                appContext,
+                databaseProvider!!,
+                downloadCache!!,
+                headerInjectingFactory!!,
+                Executors.newFixedThreadPool(2)
+            ).apply {
+                maxParallelDownloads = 2
+                addListener(object : DownloadManager.Listener {
+                    override fun onDownloadChanged(
+                        downloadManager: DownloadManager,
+                        download: Download,
+                        finalException: Exception?
+                    ) {
+                        scope.launch { runCatching { syncDownloadToDb(download) } }
+                        if (download.state == Download.STATE_DOWNLOADING || download.state == Download.STATE_QUEUED) {
+                            ensureProgressPolling()
+                        }
                     }
-                }
 
-                override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
-                    scope.launch { repo.deleteDownload(download.request.id) }
-                }
-            })
+                    override fun onDownloadRemoved(downloadManager: DownloadManager, download: Download) {
+                        scope.launch { runCatching { repo.deleteDownload(download.request.id) } }
+                    }
+                })
+            }
+
+            runCatching { runBlocking { syncAllExistingFromMedia3() } }
+            initialized = true
+            ensureProgressPolling()
+        }.onFailure { e ->
+            Log.e(TAG, "initLocked failed: ${e.message}")
         }
-
-        runBlocking { syncAllExistingFromMedia3() }
-        initialized = true
-        ensureProgressPolling()
     }
 
     @Synchronized
@@ -188,7 +192,7 @@ class EpisodeDownloadManager private constructor(private val appContext: Context
     @Synchronized
     fun getCompletedMedia3Download(slug: String?, epNumber: Int): Download? {
         if (slug.isNullOrBlank()) return null
-        if (!initialized) initLocked()
+        if (!initialized) runCatching { initLocked() }
         val dm = media3DownloadManager ?: return null
         return runCatching {
             val id = DownloadEntity.buildId(slug, epNumber)
@@ -203,29 +207,37 @@ class EpisodeDownloadManager private constructor(private val appContext: Context
         targetQuality: String = AppSettings.getPreferredDownloadQuality(appContext),
         onResult: (Boolean, String) -> Unit = { _, _ -> }
     ) {
+        if (!HttpClientProvider.isNetworkAvailable(appContext)) {
+            mainHandler.post { onResult(false, "Tidak ada koneksi internet") }
+            return
+        }
         val resolvedQuality = AppSettings.normalizeDownloadQuality(targetQuality)
         val id = DownloadEntity.buildId(anime.slug, episode.number)
         scope.launch {
-            val existing = repo.getDownloadById(id)
-            if (existing != null && existing.status == DownloadEntity.STATUS_COMPLETED) {
-                mainHandler.post { onResult(false, "Episode sudah diunduh") }
-                return@launch
-            }
-            upsertPendingRecord(anime, episode, id)
-            StreamResolver.resolve(anime, episode, object : StreamResolver.Callback {
-                override fun onSuccess(source: StreamSource) {
-                    scope.launch {
-                        startMedia3Download(anime, episode, source, id, resolvedQuality, onResult)
-                    }
+            runCatching {
+                val existing = repo.getDownloadById(id)
+                if (existing != null && existing.status == DownloadEntity.STATUS_COMPLETED) {
+                    mainHandler.post { onResult(false, "Episode sudah diunduh") }
+                    return@launch
                 }
+                upsertPendingRecord(anime, episode, id)
+                StreamResolver.resolve(anime, episode, object : StreamResolver.Callback {
+                    override fun onSuccess(source: StreamSource) {
+                        scope.launch {
+                            startMedia3Download(anime, episode, source, id, resolvedQuality, onResult)
+                        }
+                    }
 
-                override fun onError(t: Throwable) {
-                    scope.launch {
-                        repo.updateDownloadState(id, DownloadEntity.STATUS_FAILED, 0, 0L, 0L)
-                        mainHandler.post { onResult(false, t.message ?: "Gagal resolve stream") }
+                    override fun onError(t: Throwable) {
+                        scope.launch {
+                            runCatching { repo.updateDownloadState(id, DownloadEntity.STATUS_FAILED, 0, 0L, 0L) }
+                            mainHandler.post { onResult(false, t.message ?: "Gagal resolve stream") }
+                        }
                     }
-                }
-            })
+                })
+            }.onFailure { e ->
+                mainHandler.post { onResult(false, e.message ?: "Gagal memulai unduhan") }
+            }
         }
     }
 
@@ -237,6 +249,10 @@ class EpisodeDownloadManager private constructor(private val appContext: Context
     ) {
         if (episodes.isEmpty()) {
             mainHandler.post { onBatchQueued(0, 0) }
+            return
+        }
+        if (!HttpClientProvider.isNetworkAvailable(appContext)) {
+            mainHandler.post { onBatchQueued(0, episodes.size) }
             return
         }
         val resolvedQuality = AppSettings.normalizeDownloadQuality(targetQuality)
@@ -364,33 +380,45 @@ class EpisodeDownloadManager private constructor(private val appContext: Context
     }
 
     fun pauseDownload(id: String) {
-        DownloadService.sendSetStopReason(appContext, EpisodeDownloadService::class.java, id, STOP_REASON_PAUSED, false)
+        runCatching {
+            DownloadService.sendSetStopReason(appContext, EpisodeDownloadService::class.java, id, STOP_REASON_PAUSED, false)
+        }
         scope.launch {
-            val rec = repo.getDownloadById(id) ?: return@launch
-            repo.updateDownloadState(id, DownloadEntity.STATUS_PAUSED, rec.progress, rec.bytesDownloaded, rec.totalBytes)
+            runCatching {
+                val rec = repo.getDownloadById(id) ?: return@launch
+                repo.updateDownloadState(id, DownloadEntity.STATUS_PAUSED, rec.progress, rec.bytesDownloaded, rec.totalBytes)
+            }
         }
     }
 
     fun resumeDownload(id: String) {
-        DownloadService.sendSetStopReason(appContext, EpisodeDownloadService::class.java, id, Download.STOP_REASON_NONE, false)
+        runCatching {
+            DownloadService.sendSetStopReason(appContext, EpisodeDownloadService::class.java, id, Download.STOP_REASON_NONE, false)
+        }
         scope.launch {
-            val rec = repo.getDownloadById(id) ?: return@launch
-            repo.updateDownloadState(id, DownloadEntity.STATUS_QUEUED, rec.progress, rec.bytesDownloaded, rec.totalBytes)
+            runCatching {
+                val rec = repo.getDownloadById(id) ?: return@launch
+                repo.updateDownloadState(id, DownloadEntity.STATUS_QUEUED, rec.progress, rec.bytesDownloaded, rec.totalBytes)
+            }
         }
     }
 
     fun removeDownload(id: String) {
-        DownloadService.sendRemoveDownload(appContext, EpisodeDownloadService::class.java, id, false)
+        runCatching {
+            DownloadService.sendRemoveDownload(appContext, EpisodeDownloadService::class.java, id, false)
+        }
         scope.launch {
-            val rec = repo.getDownloadById(id)
-            if (rec != null && rec.subtitlePath.isNotEmpty()) {
-                File(rec.subtitlePath).takeIf { it.isFile }?.delete()
+            runCatching {
+                val rec = repo.getDownloadById(id)
+                if (rec != null && rec.subtitlePath.isNotEmpty()) {
+                    File(rec.subtitlePath).takeIf { it.isFile }?.delete()
+                }
+                for (ext in arrayOf(".vtt", ".ai.vtt", ".en.vtt")) {
+                    DownloadStorageHelper.getSubtitleFile(appContext, id, ext).takeIf { it.isFile }?.delete()
+                }
+                repo.deleteDownload(id)
+                DownloadStorageHelper.invalidateUsedBytesCache()
             }
-            for (ext in arrayOf(".vtt", ".ai.vtt", ".en.vtt")) {
-                DownloadStorageHelper.getSubtitleFile(appContext, id, ext).takeIf { it.isFile }?.delete()
-            }
-            repo.deleteDownload(id)
-            DownloadStorageHelper.invalidateUsedBytesCache()
         }
     }
 

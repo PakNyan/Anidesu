@@ -4,10 +4,23 @@ import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.data.model.StreamServerOption
 import id.shisen.app.data.model.StreamSource
+import id.shisen.app.data.network.HttpClientProvider
 import java.util.concurrent.Callable
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+
+enum class StreamProviderFilter(val id: String, val label: String) {
+    AUTO("auto", "Auto (Multi-Tier Waterfall)"),
+    HIANIME("hianime", "HiAnime (Primary · Multi-Sub)"),
+    ANICHAN("anichan", "AniChan (Fast · Direct HLS)"),
+    KICKASSANIME("kickassanime", "KickAssAnime (1080p HLS · Multi-Sub)"),
+    HIANIMES_SE("hianimes_se", "HiAnimes.se (Direct MAL)"),
+    ANIME_INDO("anime_indo", "Anime-Indo (Sub Indo HLS)"),
+    HANIME_TV("hanime_tv", "Hanime.tv (Hentai/Ecchi · HLS/MP4)"),
+    HENTAIMAMA("hentaimama", "HentaiMama (Hentai · Uncensored MP4)"),
+    WATCHHENTAI("watchhentai", "WatchHentai (Hentai · Multi-Mirror)")
+}
 
 object StreamResolver {
     interface Callback {
@@ -20,6 +33,24 @@ object StreamResolver {
     private val resolverPool = Executors.newCachedThreadPool()
 
     fun resolve(anime: Anime, episode: Episode, callback: Callback) {
+        resolve(anime, episode, StreamProviderFilter.AUTO, callback)
+    }
+
+    fun resolve(
+        anime: Anime,
+        episode: Episode,
+        providerFilter: StreamProviderFilter,
+        callback: Callback
+    ) {
+        if (!HttpClientProvider.isNetworkAvailable()) {
+            callback.onError(IllegalStateException("Tidak ada koneksi internet"))
+            return
+        }
+        if (providerFilter != StreamProviderFilter.AUTO) {
+            resolveSpecificProvider(anime, episode, providerFilter, callback)
+            return
+        }
+
         resolverPool.execute {
             try {
                 if (InternetArchiveClient.shouldPreferRawArchiveOverAggregator(anime)) {
@@ -31,52 +62,77 @@ object StreamResolver {
                 }
 
                 val key = "${anime.slug}_${episode.number}"
+                val isAdultOrEcchi = HanimeTvClient.isAdultOrEcchiAnime(anime)
+                val isStrictHentai = anime.isAdult || anime.genres.any {
+                    it.equals("Hentai", true) || it.equals("Erotica", true)
+                }
                 val completionService = java.util.concurrent.ExecutorCompletionService<StreamSource?>(resolverPool)
                 val submittedTasks = mutableListOf<java.util.concurrent.Future<StreamSource?>>()
 
+                if (isAdultOrEcchi) {
+                    submittedTasks.add(completionService.submit(Callable {
+                        HanimeTvClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        HentaiMamaClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        WatchHentaiClient.resolveEpisode(anime, episode.number)
+                    }))
+                }
+
+                submittedTasks.add(completionService.submit(Callable {
+                    AllAnimeClient.resolveEpisode(anime, episode.number)
+                }))
                 if (key !in failedHiAnimeKeys) {
                     submittedTasks.add(completionService.submit(Callable {
                         HiAnimeClient.resolveEpisode(anime, episode.number, allowDubFallback = false)
                     }))
                 }
-                submittedTasks.add(completionService.submit(Callable {
-                    AniChanClient.resolveEpisode(anime, episode.number)
-                }))
-                submittedTasks.add(completionService.submit(Callable {
-                    OtakudesuScraper.resolveEpisode(anime, episode.number)
-                }))
-                submittedTasks.add(completionService.submit(Callable {
-                    AllAnimeClient.resolveEpisode(anime, episode.number)
-                }))
-                submittedTasks.add(completionService.submit(Callable {
-                    HianimesSeClient.resolveEpisode(anime, episode.number)
-                }))
+                if (!isStrictHentai) {
+                    submittedTasks.add(completionService.submit(Callable {
+                        AniChanClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        KickAssAnimeClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        OtakudesuScraper.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        HianimesSeClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AnimeIndoClient.resolveEpisode(anime, episode.number)
+                    }))
+                }
 
                 val gatheredSources = mutableListOf<StreamSource>()
                 val startTime = System.currentTimeMillis()
                 var primaryDispatched: StreamSource? = null
+                var polledCount = 0
 
-                // Initial collection window (up to 1.5 seconds): dispatch immediately when any non-megaplay source is ready
-                val initialWindowMs = 1500L
-                for (i in submittedTasks.indices) {
+                // Jendela awal: segera putar begitu ada sumber non-megaplay yang siap
+                val initialWindowMs = if (isStrictHentai) 2600L else 1500L
+                while (polledCount < submittedTasks.size) {
                     val elapsed = System.currentTimeMillis() - startTime
+                    if (elapsed >= initialWindowMs) break
                     val rem = (initialWindowMs - elapsed).coerceAtLeast(80L)
-                    val completed = completionService.poll(rem, TimeUnit.MILLISECONDS)
-                    if (completed != null) {
-                        runCatching {
-                            val src = completed.get()
-                            if (src != null && !src.isWebEmbed && src.url.isNotBlank()) {
-                                gatheredSources.add(src)
-                                val isMega = src.serverName.contains("megaplay", true) ||
-                                    src.tierLabel.contains("megaplay", true) ||
-                                    src.url.contains("megaplay", true)
-                                if (primaryDispatched == null && !isMega) {
-                                    val currentEnriched = enrichWithAlternates(
-                                        anime, episode.number, gatheredSources, primaryOverride = src, includeAniSkip = false
-                                    )
-                                    primaryDispatched = currentEnriched
-                                    callback.onSuccess(currentEnriched)
-                                }
+                    val completed = completionService.poll(rem, TimeUnit.MILLISECONDS) ?: break
+                    polledCount++
+                    runCatching {
+                        val src = completed.get()
+                        if (src != null && !src.isWebEmbed && src.url.isNotBlank()) {
+                            gatheredSources.add(src)
+                            val isMega = src.serverName.contains("megaplay", true) ||
+                                src.tierLabel.contains("megaplay", true) ||
+                                src.url.contains("megaplay", true)
+                            if (primaryDispatched == null && !isMega) {
+                                val currentEnriched = enrichWithAlternates(
+                                    anime, episode.number, gatheredSources, primaryOverride = src, includeAniSkip = false
+                                )
+                                primaryDispatched = currentEnriched
+                                callback.onSuccess(currentEnriched)
                             }
                         }
                     }
@@ -85,39 +141,47 @@ object StreamResolver {
                     }
                 }
 
-                // If no non-megaplay source completed in initial window, wait for any valid source
+                // Tunggu lebih lama untuk konten Hentai/multi-hop atau jika jendela awal belum mendapat sumber
                 if (primaryDispatched == null) {
-                    val maxWaitMs = 3500L
-                    for (i in gatheredSources.size until submittedTasks.size) {
+                    val maxWaitMs = if (isAdultOrEcchi) 9500L else 3500L
+                    while (polledCount < submittedTasks.size) {
                         val elapsed = System.currentTimeMillis() - startTime
+                        if (elapsed >= maxWaitMs) break
                         val rem = (maxWaitMs - elapsed).coerceAtLeast(80L)
-                        if (rem <= 0 && gatheredSources.isNotEmpty()) break
-                        val completed = completionService.poll(rem, TimeUnit.MILLISECONDS)
-                        if (completed != null) {
-                            runCatching {
-                                val src = completed.get()
-                                if (src != null && !src.isWebEmbed && src.url.isNotBlank()) {
-                                    gatheredSources.add(src)
-                                    if (primaryDispatched == null) {
-                                        val isMega = src.serverName.contains("megaplay", true) ||
-                                            src.tierLabel.contains("megaplay", true) ||
-                                            src.url.contains("megaplay", true)
-                                        if (!isMega || gatheredSources.size == submittedTasks.size) {
-                                            val currentEnriched = enrichWithAlternates(
-                                                anime, episode.number, gatheredSources, primaryOverride = src, includeAniSkip = false
-                                            )
-                                            primaryDispatched = currentEnriched
-                                            callback.onSuccess(currentEnriched)
-                                        }
+                        val completed = completionService.poll(rem, TimeUnit.MILLISECONDS) ?: break
+                        polledCount++
+                        runCatching {
+                            val src = completed.get()
+                            if (src != null && !src.isWebEmbed && src.url.isNotBlank()) {
+                                gatheredSources.add(src)
+                                if (primaryDispatched == null) {
+                                    val isMega = src.serverName.contains("megaplay", true) ||
+                                        src.tierLabel.contains("megaplay", true) ||
+                                        src.url.contains("megaplay", true)
+                                    if (!isMega || polledCount == submittedTasks.size) {
+                                        val currentEnriched = enrichWithAlternates(
+                                            anime, episode.number, gatheredSources, primaryOverride = src, includeAniSkip = false
+                                        )
+                                        primaryDispatched = currentEnriched
+                                        callback.onSuccess(currentEnriched)
                                     }
                                 }
                             }
                         }
+                        if (primaryDispatched != null) break
+                    }
+                    if (primaryDispatched == null && gatheredSources.isNotEmpty()) {
+                        val fallbackSrc = gatheredSources.first()
+                        val currentEnriched = enrichWithAlternates(
+                            anime, episode.number, gatheredSources, primaryOverride = fallbackSrc, includeAniSkip = false
+                        )
+                        primaryDispatched = currentEnriched
+                        callback.onSuccess(currentEnriched)
                     }
                 }
 
                 // Fallbacks: Internet Archive & HiAnime Dub
-                if (primaryDispatched == null) {
+                if (primaryDispatched == null && !isStrictHentai) {
                     InternetArchiveClient.resolveEpisode(anime, episode.number)?.let { src ->
                         gatheredSources.add(src)
                         val enriched = enrichWithAlternates(
@@ -141,15 +205,16 @@ object StreamResolver {
                 }
 
                 if (primaryDispatched == null) {
-                    callback.onError(IllegalStateException("Stream tidak ditemukan di semua server. Coba pilih Web Stream atau ulangi."))
+                    callback.onError(IllegalStateException("Stream tidak ditemukan di semua server. Coba pilih provider lain atau ulangi."))
                     return@execute
                 }
 
-                // Background phase: collect remaining providers & AniSkip timestamps without delaying playback start
-                val totalWindowMs = 4800L
-                while (System.currentTimeMillis() - startTime < totalWindowMs) {
+                // Fase latar belakang: kumpulkan provider tersisa & timestamp AniSkip tanpa menunda pemutaran
+                val totalWindowMs = if (isAdultOrEcchi) 11500L else 4800L
+                while (polledCount < submittedTasks.size && System.currentTimeMillis() - startTime < totalWindowMs) {
                     val rem = (totalWindowMs - (System.currentTimeMillis() - startTime)).coerceAtLeast(80L)
                     val completed = completionService.poll(rem, TimeUnit.MILLISECONDS) ?: break
+                    polledCount++
                     runCatching {
                         val src = completed.get()
                         if (src != null && !src.isWebEmbed && src.url.isNotBlank()) {
@@ -168,7 +233,43 @@ object StreamResolver {
         }
     }
 
+    private fun resolveSpecificProvider(
+        anime: Anime,
+        episode: Episode,
+        providerFilter: StreamProviderFilter,
+        callback: Callback
+    ) {
+        if (!HttpClientProvider.isNetworkAvailable()) {
+            callback.onError(IllegalStateException("Tidak ada koneksi internet"))
+            return
+        }
+        resolverPool.execute {
+            try {
+                val src: StreamSource? = when (providerFilter) {
+                    StreamProviderFilter.HIANIME -> HiAnimeClient.resolveEpisode(anime, episode.number, allowDubFallback = true)
+                    StreamProviderFilter.ANICHAN -> AniChanClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.KICKASSANIME -> KickAssAnimeClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.HIANIMES_SE -> HianimesSeClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANIME_INDO -> AnimeIndoClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.HANIME_TV -> HanimeTvClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.HENTAIMAMA -> HentaiMamaClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.WATCHHENTAI -> WatchHentaiClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.AUTO -> null
+                }
+                if (src != null && !src.isWebEmbed && src.url.isNotBlank()) {
+                    val enriched = enrichWithAlternates(anime, episode.number, listOf(src), primaryOverride = src, includeAniSkip = true)
+                    callback.onSuccess(enriched)
+                } else {
+                    callback.onError(IllegalStateException("Stream tidak tersedia di provider ${providerFilter.label}"))
+                }
+            } catch (t: Throwable) {
+                callback.onError(t)
+            }
+        }
+    }
+
     fun resolveSync(anime: Anime, epNumber: Int): StreamSource? {
+        if (!HttpClientProvider.isNetworkAvailable()) return null
         if (InternetArchiveClient.shouldPreferRawArchiveOverAggregator(anime)) {
             InternetArchiveClient.resolveEpisode(anime, epNumber)?.let { src ->
                 return enrichWithAlternates(anime, epNumber, listOf(src))
@@ -176,19 +277,27 @@ object StreamResolver {
         }
 
         val key = "${anime.slug}_$epNumber"
+        val isAdultOrEcchi = HanimeTvClient.isAdultOrEcchiAnime(anime)
         val completionService = java.util.concurrent.ExecutorCompletionService<StreamSource?>(resolverPool)
         val submittedTasks = mutableListOf<java.util.concurrent.Future<StreamSource?>>()
 
+        if (isAdultOrEcchi) {
+            submittedTasks.add(completionService.submit(Callable { HanimeTvClient.resolveEpisode(anime, epNumber) }))
+            submittedTasks.add(completionService.submit(Callable { HentaiMamaClient.resolveEpisode(anime, epNumber) }))
+            submittedTasks.add(completionService.submit(Callable { WatchHentaiClient.resolveEpisode(anime, epNumber) }))
+        }
+        submittedTasks.add(completionService.submit(Callable { AllAnimeClient.resolveEpisode(anime, epNumber) }))
         if (key !in failedHiAnimeKeys) {
             submittedTasks.add(completionService.submit(Callable { HiAnimeClient.resolveEpisode(anime, epNumber, allowDubFallback = false) }))
         }
         submittedTasks.add(completionService.submit(Callable { AniChanClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { KickAssAnimeClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { OtakudesuScraper.resolveEpisode(anime, epNumber) }))
-        submittedTasks.add(completionService.submit(Callable { AllAnimeClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { HianimesSeClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AnimeIndoClient.resolveEpisode(anime, epNumber) }))
 
         val startTime = System.currentTimeMillis()
-        val maxWaitMs = 5_000L
+        val maxWaitMs = if (isAdultOrEcchi) 9_500L else 5_000L
         val gatheredSources = mutableListOf<StreamSource>()
 
         for (i in submittedTasks.indices) {
@@ -280,8 +389,13 @@ object StreamResolver {
                 val urlLower = opt.url.lowercase()
                 when {
                     nameLower.contains("megaplay") || urlLower.contains("megaplay") -> 99999
+                    nameLower.contains("hanime.tv") -> 80
+                    nameLower.contains("hentaimama") -> 82
+                    nameLower.contains("watchhentai") || nameLower.contains("hentaisea") || nameLower.contains("hentai.tv") -> 84
+                    nameLower.contains("kickassanime") -> 90
                     nameLower.contains("anichan") -> 100
                     nameLower.contains("otakudesu") -> 200
+                    nameLower.contains("anime-indo") -> 220
                     nameLower.contains("zoko") -> 300
                     nameLower.contains("vidplay") || nameLower.contains("vidtube") -> 310
                     nameLower.contains("hianime") -> 400
@@ -295,14 +409,24 @@ object StreamResolver {
     }
 
     private fun attachAniSkipIfNeeded(anime: Anime, epNumber: Int, src: StreamSource): StreamSource {
-        if (src.introStartSec >= 0.0 && src.outroStartSec >= 0.0) return src
-        if (anime.idMal <= 0) return src
-        val skip = AniSkipClient.fetchSkipTimesSync(anime.idMal, epNumber)
+        val rawEmbedded = id.shisen.app.data.model.SkipResult(
+            src.introStartSec,
+            src.introEndSec,
+            src.outroStartSec,
+            src.outroEndSec
+        )
+        val cleanEmbedded = AniSkipClient.sanitizeSkipResult(rawEmbedded)
+        val skip = if ((cleanEmbedded.introStartSec < 0.0 || cleanEmbedded.outroStartSec < 0.0) && anime.idMal > 0) {
+            AniSkipClient.fetchSkipTimesSync(anime.idMal, epNumber)
+        } else {
+            id.shisen.app.data.model.SkipResult()
+        }
+        val merged = AniSkipClient.mergeValidatedSkip(cleanEmbedded, skip)
         return src.copy(
-            introStartSec = if (src.introStartSec >= 0.0) src.introStartSec else skip.introStartSec,
-            introEndSec = if (src.introEndSec >= 0.0) src.introEndSec else skip.introEndSec,
-            outroStartSec = if (src.outroStartSec >= 0.0) src.outroStartSec else skip.outroStartSec,
-            outroEndSec = if (src.outroEndSec >= 0.0) src.outroEndSec else skip.outroEndSec
+            introStartSec = merged.introStartSec,
+            introEndSec = merged.introEndSec,
+            outroStartSec = merged.outroStartSec,
+            outroEndSec = merged.outroEndSec
         )
     }
 

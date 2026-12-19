@@ -71,12 +71,18 @@ object AllAnimeClient {
     }
 
     private fun searchShowId(client: okhttp3.OkHttpClient, anime: Anime): String? {
+        val isAdultOrEcchi = anime.isAdult || anime.genres.any {
+            it.equals("Hentai", true) || it.equals("Ecchi", true) || it.equals("Erotica", true)
+        }
         val titles = anime.allSearchTitles()
-        for (q in TitleMatcher.buildCleanSearchQueries(titles).take(2)) {
+        val queryLimit = if (isAdultOrEcchi) 4 else 2
+        val minScore = if (isAdultOrEcchi) 0.42 else 0.54
+        val matchFormat = if (isAdultOrEcchi && anime.format.uppercase(Locale.US) in setOf("OVA", "ONA", "SPECIAL")) "" else anime.format
+        for (q in TitleMatcher.buildCleanSearchQueries(titles).take(queryLimit)) {
             val vars = JSONObject().apply {
                 put("search", JSONObject().apply {
-                    put("allowAdult", false)
-                    put("allowUnknown", false)
+                    put("allowAdult", isAdultOrEcchi)
+                    put("allowUnknown", isAdultOrEcchi)
                     put("query", q)
                 })
                 put("limit", 15)
@@ -110,7 +116,7 @@ object AllAnimeClient {
                     candIds.add(id)
                 }
             }
-            val bestIdx = TitleMatcher.findBestAnimeMatchIndex(titles, anime.format, cands, minScore = 0.54)
+            val bestIdx = TitleMatcher.findBestAnimeMatchIndex(titles, matchFormat, cands, minScore = minScore)
             if (bestIdx >= 0) return candIds[bestIdx]
         }
         return null

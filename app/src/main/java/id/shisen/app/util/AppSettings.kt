@@ -14,6 +14,8 @@ data class SettingsSnapshot(
     val defaultSubLang: String = "id",
     val safeMode: Boolean = false,
     val autoSkip: Boolean = true,
+    val autoSkipIntro: Boolean = true,
+    val autoSkipOutro: Boolean = true,
     val autoNext: Boolean = true,
     val hapticEnabled: Boolean = true,
     val subTextSizeSp: Float = 18f,
@@ -33,6 +35,8 @@ object AppSettings {
     private const val KEY_DEFAULT_SUB = "default_subtitle_lang"
     private const val KEY_SAFE_MODE = "safe_mode_enabled"
     private const val KEY_AUTO_SKIP = "auto_skip_op_ed"
+    private const val KEY_AUTO_SKIP_INTRO = "auto_skip_intro"
+    private const val KEY_AUTO_SKIP_OUTRO = "auto_skip_outro"
     private const val KEY_AUTO_NEXT = "auto_next_episode"
     private const val KEY_HAPTIC = "haptic_feedback_enabled"
     private const val KEY_SUB_SIZE = "sub_text_size_sp"
@@ -62,13 +66,18 @@ object AppSettings {
 
     fun readSnapshot(context: Context): SettingsSnapshot {
         val p = prefs(context)
+        val legacyAutoSkip = p.getBoolean(KEY_AUTO_SKIP, true)
+        val skipIntro = p.getBoolean(KEY_AUTO_SKIP_INTRO, legacyAutoSkip)
+        val skipOutro = p.getBoolean(KEY_AUTO_SKIP_OUTRO, legacyAutoSkip)
         return SettingsSnapshot(
             themeId = normalizeTheme(p.getString(KEY_THEME, THEME_KUROGANE)),
             layoutMode = normalizeLayout(p.getString(KEY_LAYOUT, "original")),
             language = LocaleHelper.getLanguage(context),
             defaultSubLang = p.getString(KEY_DEFAULT_SUB, "id") ?: "id",
             safeMode = p.getBoolean(KEY_SAFE_MODE, false),
-            autoSkip = p.getBoolean(KEY_AUTO_SKIP, true),
+            autoSkip = skipIntro || skipOutro,
+            autoSkipIntro = skipIntro,
+            autoSkipOutro = skipOutro,
             autoNext = p.getBoolean(KEY_AUTO_NEXT, true),
             hapticEnabled = p.getBoolean(KEY_HAPTIC, true),
             subTextSizeSp = p.getFloat(KEY_SUB_SIZE, 18f).coerceIn(12f, 32f),
@@ -124,10 +133,43 @@ object AppSettings {
         refresh(context)
     }
 
-    fun isAutoSkipEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_AUTO_SKIP, true)
+    fun isAutoSkipEnabled(context: Context): Boolean =
+        isAutoSkipIntroEnabled(context) || isAutoSkipOutroEnabled(context)
 
     fun setAutoSkipEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit().putBoolean(KEY_AUTO_SKIP, enabled).apply()
+        prefs(context).edit()
+            .putBoolean(KEY_AUTO_SKIP, enabled)
+            .putBoolean(KEY_AUTO_SKIP_INTRO, enabled)
+            .putBoolean(KEY_AUTO_SKIP_OUTRO, enabled)
+            .apply()
+        refresh(context)
+    }
+
+    fun isAutoSkipIntroEnabled(context: Context): Boolean {
+        val p = prefs(context)
+        return p.getBoolean(KEY_AUTO_SKIP_INTRO, p.getBoolean(KEY_AUTO_SKIP, true))
+    }
+
+    fun setAutoSkipIntroEnabled(context: Context, enabled: Boolean) {
+        val outro = isAutoSkipOutroEnabled(context)
+        prefs(context).edit()
+            .putBoolean(KEY_AUTO_SKIP_INTRO, enabled)
+            .putBoolean(KEY_AUTO_SKIP, enabled || outro)
+            .apply()
+        refresh(context)
+    }
+
+    fun isAutoSkipOutroEnabled(context: Context): Boolean {
+        val p = prefs(context)
+        return p.getBoolean(KEY_AUTO_SKIP_OUTRO, p.getBoolean(KEY_AUTO_SKIP, true))
+    }
+
+    fun setAutoSkipOutroEnabled(context: Context, enabled: Boolean) {
+        val intro = isAutoSkipIntroEnabled(context)
+        prefs(context).edit()
+            .putBoolean(KEY_AUTO_SKIP_OUTRO, enabled)
+            .putBoolean(KEY_AUTO_SKIP, intro || enabled)
+            .apply()
         refresh(context)
     }
 

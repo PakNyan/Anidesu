@@ -383,6 +383,7 @@ private fun FramelessHeroSlide(
     val pillShape = RoundedCornerShape(ext.cornerRadiusDp.dp)
     val metaLine = buildList {
         if (anime.score > 0.0) add("★ ${String.format(Locale.US, "%.1f", anime.score)}")
+        if (anime.studio.isNotBlank()) add(anime.studio)
         if (anime.seasonYear > 0) add(anime.seasonYear.toString())
         anime.genres.take(2).forEach { add(it) }
     }.joinToString(" · ")
@@ -488,6 +489,7 @@ fun AnimePosterCard(
     val corner = ext.cornerRadiusDp.dp
     val shape = RoundedCornerShape(corner)
     val epOrFormat = when {
+        anime.format.equals("MOVIE", ignoreCase = true) -> "1 Ep"
         showLastPlayedBadge && anime.lastPlayedEp > 0 -> "Ep ${anime.lastPlayedEp}"
         anime.epsCounter.isNotBlank() && anime.epsCounter != "-" -> anime.epsCounter
         anime.totalEpisodes > 0 -> "${anime.totalEpisodes} Ep"
@@ -595,6 +597,16 @@ fun AnimePosterCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (anime.studio.isNotBlank()) {
+                Text(
+                    text = anime.studio,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("anime_studio_${anime.slug}")
+                )
+            }
         }
     }
 }
@@ -650,6 +662,17 @@ fun AnimeEditorialWideCard(
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (anime.studio.isNotBlank()) {
+                    Text(
+                        text = anime.studio,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.testTag("editorial_studio_${anime.slug}")
                     )
                 }
                 if (anime.genres.isNotEmpty()) {
@@ -713,12 +736,17 @@ fun ScheduleRowCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                val subLine = listOfNotNull(
+                    anime.studio.takeIf { it.isNotBlank() },
+                    anime.genres.take(2).joinToString(" · ").takeIf { it.isNotBlank() }
+                ).joinToString(" · ").ifBlank { anime.format }
                 Text(
-                    text = anime.genres.take(3).joinToString(" · ").ifBlank { anime.format },
+                    text = subLine,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.testTag("schedule_studio_${anime.slug}")
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(

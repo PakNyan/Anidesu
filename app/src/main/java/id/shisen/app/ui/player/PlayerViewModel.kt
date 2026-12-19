@@ -10,11 +10,15 @@ import id.shisen.app.data.db.ShisenRepository
 import id.shisen.app.data.download.EpisodeDownloadManager
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
+import id.shisen.app.data.model.SkipResult
 import id.shisen.app.data.model.StreamServerOption
 import id.shisen.app.data.model.StreamSource
 import id.shisen.app.data.model.SubtitleCue
 import id.shisen.app.data.model.SubtitleTrack
+import id.shisen.app.data.network.HttpClientProvider
 import id.shisen.app.data.service.AniListClient
+import id.shisen.app.data.service.AniSkipClient
+import id.shisen.app.data.service.StreamProviderFilter
 import id.shisen.app.data.service.StreamResolver
 import id.shisen.app.data.subtitle.AiSubtitleService
 import id.shisen.app.data.subtitle.AnimeToshoClient
@@ -68,8 +72,12 @@ data class PlayerUiState(
     val currentSpeed: Float = 1.0f,
     val selectedQuality: String = "Auto",
     val availableQualities: List<String> = listOf("Auto", "1080p", "720p", "480p", "360p"),
+    val selectedStreamProvider: StreamProviderFilter = StreamProviderFilter.AUTO,
+    val isResolvingProvider: Boolean = false,
     val activeSkipType: String? = null, // "OP" or "ED"
     val activeSkipEndMs: Long = -1L,
+    val canSkipIntro: Boolean = false,
+    val canSkipOutro: Boolean = false,
     val isLocked: Boolean = false,
     val showControls: Boolean = true,
     val fansubResults: List<FansubSearchItem> = emptyList(),
@@ -114,6 +122,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private val failedStreamUrls = HashSet<String>()
     private var enrichedAnimeSlug: String? = null
     private val episodeRequestSeq = AtomicInteger(0)
+    private val autoSkippedSegments = HashSet<String>()
+    private var prefetchedSkipResult = SkipResult()
+    private var lastSkipActionWallMs: Long = 0L
+    private var lastSkipOriginMs: Long = -1L
+    private var lastSkipTargetMs: Long = -1L
+    private var lastKnownPositionMs: Long = 0L
+    private var lastKnownDurationMs: Long = 0L
 
     init {
         subtitleManager.listener = object : SubtitleManager.Listener {
@@ -154,19 +169,66 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val reqSeq = episodeRequestSeq.incrementAndGet()
         AudioSpeechSyncEngine.reset()
         failedStreamUrls.clear()
+        autoSkippedSegments.clear()
+        prefetchedSkipResult = SkipResult()
+        lastSkipActionWallMs = 0L
+        lastSkipOriginMs = -1L
+        lastSkipTargetMs = -1L
+        lastKnownPositionMs = 0L
+        lastKnownDurationMs = 0L
         subtitleManager.resetEpisodeState()
         if (clearCaches) {
             StreamResolver.clearNegativeCache()
         }
-        PlaybackDataHolder.currentAnime = anime
-        PlaybackDataHolder.currentEpisode = ep
-        if (episodeList.isNotEmpty()) PlaybackDataHolder.currentEpisodeList = episodeList
+        val isMovieInitial = anime.format.equals("MOVIE", true)
+        val normalizedAnime = if (isMovieInitial) {
+            anime.copy(totalEpisodes = 1, epsCounter = "1 Ep")
+        } else {
+            anime
+        }
+        val activeEp = if (isMovieInitial && ep.number != 1) {
+            ep.copy(number = 1, title = normalizedAnime.displayTitle())
+        } else if (isMovieInitial && ep.title.isBlank()) {
+            ep.copy(title = normalizedAnime.displayTitle())
+        } else {
+            ep
+        }
+        val clampedEpisodeList = if (isMovieInitial) {
+            listOf(
+                episodeList.firstOrNull { it.number == 1 }?.copy(title = normalizedAnime.displayTitle())
+                    ?: Episode(
+                        number = 1,
+                        title = normalizedAnime.displayTitle(),
+                        thumbnail = normalizedAnime.bannerImage.ifBlank { normalizedAnime.poster }
+                    )
+            )
+        } else {
+            episodeList
+        }
+
+        PlaybackDataHolder.currentAnime = normalizedAnime
+        PlaybackDataHolder.currentEpisode = activeEp
+        if (clampedEpisodeList.isNotEmpty()) PlaybackDataHolder.currentEpisodeList = clampedEpisodeList
 
         _uiState.update {
+            val resolvedEpisodes = when {
+                clampedEpisodeList.isNotEmpty() -> clampedEpisodeList
+                it.anime.slug == normalizedAnime.slug && it.episodes.isNotEmpty() -> it.episodes
+                else -> {
+                    val fallbackCount = if (isMovieInitial) 1 else normalizedAnime.inferReleasedEpisodeCount().coerceAtLeast(activeEp.number)
+                    (1..fallbackCount).map { num ->
+                        Episode(
+                            number = num,
+                            title = if (isMovieInitial) normalizedAnime.displayTitle() else "Episode $num",
+                            thumbnail = normalizedAnime.bannerImage.ifBlank { normalizedAnime.poster }
+                        )
+                    }
+                }
+            }
             it.copy(
-                anime = anime,
-                episode = ep,
-                episodes = episodeList.ifEmpty { it.episodes },
+                anime = normalizedAnime,
+                episode = activeEp,
+                episodes = resolvedEpisodes,
                 isResolvingStream = true,
                 streamError = null,
                 streamSource = null,
@@ -176,90 +238,133 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 subtitleStatusText = null,
                 isSubtitleLoading = false,
                 subtitleOffsetMs = 0L,
-                subtitleSpeedRatio = 1.0
+                subtitleSpeedRatio = 1.0,
+                activeSkipType = null,
+                activeSkipEndMs = -1L,
+                canSkipIntro = false,
+                canSkipOutro = false
             )
         }
 
+        val hasNetwork = HttpClientProvider.isNetworkAvailable(appCtx)
+
+        // Ambil timestamp AniSkip lebih awal secara paralel agar skip intro/outro siap seketika saat video mulai
+        if (normalizedAnime.idMal > 0 && hasNetwork) {
+            fetchAndApplyAniSkip(normalizedAnime.idMal, activeEp.number, reqSeq)
+        }
+
         // Jalankan pengayaan metadata AniList secara paralel agar tidak menunda pemuatan stream
-        viewModelScope.launch(Dispatchers.IO) {
-            enrichEpisodesIfSparse(anime, ep, reqSeq)
+        if (hasNetwork) {
+            viewModelScope.launch(Dispatchers.IO) {
+                enrichEpisodesIfSparse(normalizedAnime, activeEp, reqSeq)
+            }
         }
 
         viewModelScope.launch(Dispatchers.IO) {
-            if (reqSeq != episodeRequestSeq.get()) return@launch
-            val savedProg: PlaybackProgress = repo.getEpisodeProgress(anime.slug, ep.number)
-            val resumeMs = if (savedProg.shouldResume()) savedProg.progressMs else 0L
+            runCatching {
+                if (reqSeq != episodeRequestSeq.get()) return@launch
+                val savedProg: PlaybackProgress = runCatching {
+                    repo.getEpisodeProgress(normalizedAnime.slug, activeEp.number)
+                }.getOrDefault(PlaybackProgress())
+                val resumeMs = if (savedProg.shouldResume()) savedProg.progressMs else 0L
 
-            // Cek unduhan offline lebih dulu
-            val dlRec = repo.getDownloadById(id.shisen.app.data.db.DownloadEntity.buildId(anime.slug, ep.number))
-            val completedMedia3 = EpisodeDownloadManager.getInstance(appCtx).getCompletedMedia3Download(anime.slug, ep.number)
-            if (reqSeq != episodeRequestSeq.get()) return@launch
-            if (dlRec != null && completedMedia3 != null && dlRec.streamUrl.isNotBlank()) {
-                val offSrc = StreamSource(
-                    url = dlRec.streamUrl,
-                    isHls = dlRec.isHls,
-                    quality = "Offline",
-                    serverName = "Offline Cache",
-                    tierLabel = "Offline"
-                )
-                _uiState.update {
-                    it.copy(
-                        isResolvingStream = false,
-                        streamSource = offSrc,
-                        isOfflinePlayback = true,
-                        resumePositionMs = resumeMs,
-                        streamReloadToken = it.streamReloadToken + 1
+                // Cek unduhan offline lebih dulu
+                val dlRec = runCatching {
+                    repo.getDownloadById(id.shisen.app.data.db.DownloadEntity.buildId(normalizedAnime.slug, activeEp.number))
+                }.getOrNull()
+                val completedMedia3 = runCatching {
+                    EpisodeDownloadManager.getInstance(appCtx).getCompletedMedia3Download(normalizedAnime.slug, activeEp.number)
+                }.getOrNull()
+                if (reqSeq != episodeRequestSeq.get()) return@launch
+                if (dlRec != null && completedMedia3 != null && dlRec.streamUrl.isNotBlank()) {
+                    val offSrc = StreamSource(
+                        url = dlRec.streamUrl,
+                        isHls = dlRec.isHls,
+                        quality = "Offline",
+                        serverName = "Offline Cache",
+                        tierLabel = "Offline"
                     )
-                }
-                if (dlRec.subtitlePath.isNotEmpty()) {
-                    val f = File(dlRec.subtitlePath)
-                    if (f.isFile) subtitleManager.loadLocalFile(f, "id", "offline")
-                }
-                return@launch
-            }
-
-            StreamResolver.resolve(anime, ep, object : StreamResolver.Callback {
-                override fun onSuccess(source: StreamSource) {
-                    if (reqSeq != episodeRequestSeq.get()) return
-                    PlaybackDataHolder.currentStreamSource = source
                     _uiState.update {
                         it.copy(
                             isResolvingStream = false,
-                            streamSource = source,
+                            streamSource = offSrc,
+                            isOfflinePlayback = true,
+                            resumePositionMs = resumeMs,
+                            streamReloadToken = it.streamReloadToken + 1
+                        )
+                    }
+                    if (dlRec.subtitlePath.isNotEmpty()) {
+                        val f = File(dlRec.subtitlePath)
+                        if (f.isFile) subtitleManager.loadLocalFile(f, "id", "offline")
+                    }
+                    return@launch
+                }
+
+                if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+                    _uiState.update {
+                        it.copy(
+                            isResolvingStream = false,
+                            isResolvingProvider = false,
+                            streamError = "Tidak ada koneksi internet. Periksa jaringan atau putar dari daftar Unduhan offline."
+                        )
+                    }
+                    return@launch
+                }
+
+                val activeProvider = _uiState.value.selectedStreamProvider
+            StreamResolver.resolve(normalizedAnime, activeEp, activeProvider, object : StreamResolver.Callback {
+                override fun onSuccess(source: StreamSource) {
+                    if (reqSeq != episodeRequestSeq.get()) return
+                    val mergedSource = applySanitizedSkip(source)
+                    PlaybackDataHolder.currentStreamSource = mergedSource
+                    _uiState.update {
+                        it.copy(
+                            isResolvingStream = false,
+                            isResolvingProvider = false,
+                            streamSource = mergedSource,
                             streamError = null,
                             isOfflinePlayback = false,
                             resumePositionMs = resumeMs,
                             streamReloadToken = it.streamReloadToken + 1
                         )
                     }
-                    val activeAnime = _uiState.value.anime.takeIf { it.slug == anime.slug } ?: anime
+                    val activeAnime = _uiState.value.anime.takeIf { it.slug == normalizedAnime.slug } ?: normalizedAnime
                     subtitleManager.loadFromTracks(
-                        tracks = source.subtitles,
+                        tracks = mergedSource.subtitles,
                         anime = activeAnime,
-                        epNumber = ep.number,
+                        epNumber = activeEp.number,
                         defaultSubLang = AppSettings.getDefaultSubLang(appCtx)
                     )
                 }
 
                 override fun onServersUpdated(updatedSource: StreamSource) {
                     if (reqSeq != episodeRequestSeq.get()) return
-                    PlaybackDataHolder.currentStreamSource = updatedSource
                     _uiState.update { st ->
                         if (reqSeq != episodeRequestSeq.get()) return@update st
                         val cur = st.streamSource
-                        if (cur != null) {
-                            st.copy(
-                                streamSource = cur.copy(
-                                    alternateServers = updatedSource.alternateServers,
-                                    introStartSec = if (cur.introStartSec >= 0.0) cur.introStartSec else updatedSource.introStartSec,
-                                    introEndSec = if (cur.introEndSec >= 0.0) cur.introEndSec else updatedSource.introEndSec,
-                                    outroStartSec = if (cur.outroStartSec >= 0.0) cur.outroStartSec else updatedSource.outroStartSec,
-                                    outroEndSec = if (cur.outroEndSec >= 0.0) cur.outroEndSec else updatedSource.outroEndSec
-                                )
+                        val nextSrc = if (cur != null) {
+                            val combinedSkip = AniSkipClient.mergeValidatedSkip(
+                                SkipResult(cur.introStartSec, cur.introEndSec, cur.outroStartSec, cur.outroEndSec),
+                                SkipResult(updatedSource.introStartSec, updatedSource.introEndSec, updatedSource.outroStartSec, updatedSource.outroEndSec),
+                                if (lastKnownDurationMs > 60_000L) lastKnownDurationMs / 1000.0 else 0.0
+                            )
+                            val finalSkip = AniSkipClient.mergeValidatedSkip(
+                                combinedSkip,
+                                prefetchedSkipResult,
+                                if (lastKnownDurationMs > 60_000L) lastKnownDurationMs / 1000.0 else 0.0
+                            )
+                            cur.copy(
+                                alternateServers = updatedSource.alternateServers,
+                                introStartSec = finalSkip.introStartSec,
+                                introEndSec = finalSkip.introEndSec,
+                                outroStartSec = finalSkip.outroStartSec,
+                                outroEndSec = finalSkip.outroEndSec
                             )
                         } else {
-                            st.copy(streamSource = updatedSource)
+                            applySanitizedSkip(updatedSource)
                         }
+                        PlaybackDataHolder.currentStreamSource = nextSrc
+                        st.copy(streamSource = nextSrc)
                     }
                 }
 
@@ -268,11 +373,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.update {
                         it.copy(
                             isResolvingStream = false,
+                            isResolvingProvider = false,
                             streamError = t.message ?: "Stream tidak tersedia"
                         )
                     }
                 }
             })
+            }.onFailure { err ->
+                if (reqSeq == episodeRequestSeq.get()) {
+                    _uiState.update {
+                        it.copy(
+                            isResolvingStream = false,
+                            isResolvingProvider = false,
+                            streamError = err.message ?: "Gagal memuat stream"
+                        )
+                    }
+                }
+            }
         }
     }
 
@@ -298,26 +415,49 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         var enrichedResult = anime
         runCatching {
             val safe = AppSettings.isSafeModeEnabled(appCtx)
-            val (detailed, _) = AniListClient.fetchRelationsAndDetails(inferredAid, anime.displayTitle(), safe)
+            val aidForLookup = if (inferredAid > 0) inferredAid else 0
+            val (detailed, _) = AniListClient.fetchRelationsAndDetails(
+                anilistId = aidForLookup,
+                fallbackTitle = anime.displayTitle(),
+                safeMode = safe,
+                preferredFormat = anime.format.takeIf { aidForLookup <= 0 && it.isNotBlank() }
+            )
             if (reqSeq != episodeRequestSeq.get()) return enrichedResult
-            if (detailed != null) {
+            val isInitialMovie = anime.format.equals("MOVIE", true)
+            if (detailed != null && (!isInitialMovie || detailed.format.equals("MOVIE", true))) {
                 detailed.slug = anime.slug
-                val airedCount = detailed.inferReleasedEpisodeCount().coerceAtLeast(activeEp.number)
-                val currentList = _uiState.value.episodes
-                val nextEpisodes = if (!detailed.format.equals("MOVIE", true) && airedCount > currentList.size) {
-                    (1..airedCount).map { num ->
-                        currentList.firstOrNull { it.number == num }
-                            ?: Episode(number = num, thumbnail = detailed.bannerImage.ifBlank { detailed.poster })
-                    }
+                val isMovie = detailed.format.equals("MOVIE", true) || isInitialMovie
+                val normalizedDetailed = if (isMovie) {
+                    detailed.copy(format = "MOVIE", totalEpisodes = 1, epsCounter = "1 Ep")
                 } else {
-                    currentList
+                    detailed
                 }
-                PlaybackDataHolder.currentAnime = detailed
+                val airedCount = if (isMovie) 1 else normalizedDetailed.inferReleasedEpisodeCount().coerceAtLeast(activeEp.number)
+                val currentList = _uiState.value.episodes
+                val nextEpisodes = when {
+                    isMovie -> listOf(
+                        currentList.firstOrNull { it.number == 1 }?.copy(title = normalizedDetailed.displayTitle())
+                            ?: Episode(
+                                number = 1,
+                                title = normalizedDetailed.displayTitle(),
+                                thumbnail = normalizedDetailed.bannerImage.ifBlank { normalizedDetailed.poster }
+                            )
+                    )
+                    airedCount > currentList.size -> (1..airedCount).map { num ->
+                        currentList.firstOrNull { it.number == num }
+                            ?: Episode(number = num, thumbnail = normalizedDetailed.bannerImage.ifBlank { normalizedDetailed.poster })
+                    }
+                    else -> currentList
+                }
+                PlaybackDataHolder.currentAnime = normalizedDetailed
                 PlaybackDataHolder.currentEpisodeList = nextEpisodes
-                enrichedResult = detailed
+                enrichedResult = normalizedDetailed
                 _uiState.update { st ->
                     if (reqSeq != episodeRequestSeq.get() || st.anime.slug != anime.slug) st
-                    else st.copy(anime = detailed, episodes = nextEpisodes)
+                    else st.copy(anime = normalizedDetailed, episodes = nextEpisodes)
+                }
+                if (normalizedDetailed.idMal > 0 && normalizedDetailed.idMal != anime.idMal) {
+                    fetchAndApplyAniSkip(normalizedDetailed.idMal, activeEp.number, reqSeq)
                 }
             }
         }
@@ -329,6 +469,15 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val cur = st.streamSource
         if (cur != null && cur.url.isNotBlank()) {
             failedStreamUrls.add(cur.url)
+        }
+
+        if (!st.isOfflinePlayback && !HttpClientProvider.isNetworkAvailable(appCtx)) {
+            _uiState.update {
+                it.copy(
+                    streamError = "Tidak ada koneksi internet. Sambungkan kembali jaringan lalu coba lagi."
+                )
+            }
+            return
         }
 
         // Try next untried Media3 ExoPlayer server first
@@ -383,6 +532,80 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun resolveFromProvider(provider: StreamProviderFilter) {
+        if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+            _uiState.update {
+                it.copy(
+                    isResolvingProvider = false,
+                    toastMessage = "Tidak ada koneksi internet"
+                )
+            }
+            return
+        }
+        val st = _uiState.value
+        val reqSeq = episodeRequestSeq.get()
+        _uiState.update {
+            it.copy(
+                selectedStreamProvider = provider,
+                isResolvingProvider = true,
+                streamError = null
+            )
+        }
+        StreamResolver.resolve(st.anime, st.episode, provider, object : StreamResolver.Callback {
+            override fun onSuccess(source: StreamSource) {
+                if (reqSeq != episodeRequestSeq.get()) return
+                val mergedSource = applySanitizedSkip(source)
+                PlaybackDataHolder.currentStreamSource = mergedSource
+                _uiState.update { cur ->
+                    val mergedAlts = if (provider == StreamProviderFilter.AUTO) {
+                        mergedSource.alternateServers
+                    } else {
+                        (mergedSource.alternateServers + cur.allAvailableServers()).distinctBy { it.url }
+                    }
+                    val updated = mergedSource.copy(alternateServers = mergedAlts)
+                    cur.copy(
+                        isResolvingStream = false,
+                        isResolvingProvider = false,
+                        streamError = null,
+                        streamSource = updated,
+                        streamReloadToken = cur.streamReloadToken + 1,
+                        selectedQuality = mergedSource.quality.ifBlank { cur.selectedQuality },
+                        toastMessage = "Sumber: ${mergedSource.tierLabel}"
+                    )
+                }
+                if (source.subtitles.isNotEmpty() || subtitleManager.currentCues.isEmpty()) {
+                    subtitleManager.loadFromTracks(
+                        tracks = source.subtitles,
+                        anime = st.anime,
+                        epNumber = st.episode.number,
+                        defaultSubLang = AppSettings.getDefaultSubLang(appCtx)
+                    )
+                }
+            }
+
+            override fun onServersUpdated(updatedSource: StreamSource) {
+                if (reqSeq != episodeRequestSeq.get()) return
+                _uiState.update { cur ->
+                    val s = cur.streamSource ?: return@update cur
+                    val combined = (updatedSource.alternateServers + s.alternateServers).distinctBy { it.url }
+                    cur.copy(streamSource = s.copy(alternateServers = combined))
+                }
+            }
+
+            override fun onError(t: Throwable) {
+                if (reqSeq != episodeRequestSeq.get()) return
+                _uiState.update {
+                    val errText = t.message ?: "Provider ${provider.label} gagal dimuat"
+                    it.copy(
+                        isResolvingProvider = false,
+                        streamError = if (it.streamSource == null) errText else it.streamError,
+                        toastMessage = errText
+                    )
+                }
+            }
+        })
+    }
+
     fun selectQuality(quality: String) {
         _uiState.update { it.copy(selectedQuality = quality) }
         val st = _uiState.value
@@ -394,34 +617,257 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun fetchAndApplyAniSkip(malId: Int, epNumber: Int, reqSeq: Int) {
+        if (malId <= 0 || epNumber <= 0) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val skip = AniSkipClient.fetchSkipTimesSync(malId, epNumber)
+            if (reqSeq != episodeRequestSeq.get()) return@launch
+            if (skip.introStartSec < 0.0 && skip.outroStartSec < 0.0) return@launch
+
+            val durSec = if (lastKnownDurationMs > 60_000L) lastKnownDurationMs / 1000.0 else 0.0
+            prefetchedSkipResult = AniSkipClient.mergeValidatedSkip(prefetchedSkipResult, skip, durSec)
+            _uiState.update { st ->
+                if (reqSeq != episodeRequestSeq.get()) return@update st
+                val cur = st.streamSource ?: return@update st
+                val merged = AniSkipClient.mergeValidatedSkip(
+                    SkipResult(cur.introStartSec, cur.introEndSec, cur.outroStartSec, cur.outroEndSec),
+                    prefetchedSkipResult,
+                    durSec
+                )
+                val updated = cur.copy(
+                    introStartSec = merged.introStartSec,
+                    introEndSec = merged.introEndSec,
+                    outroStartSec = merged.outroStartSec,
+                    outroEndSec = merged.outroEndSec
+                )
+                PlaybackDataHolder.currentStreamSource = updated
+                st.copy(streamSource = updated)
+            }
+        }
+    }
+
+    private fun applySanitizedSkip(source: StreamSource): StreamSource {
+        val durSec = if (lastKnownDurationMs > 60_000L) lastKnownDurationMs / 1000.0 else 0.0
+        val merged = AniSkipClient.mergeValidatedSkip(
+            SkipResult(source.introStartSec, source.introEndSec, source.outroStartSec, source.outroEndSec),
+            prefetchedSkipResult,
+            durSec
+        )
+        return source.copy(
+            introStartSec = merged.introStartSec,
+            introEndSec = merged.introEndSec,
+            outroStartSec = merged.outroStartSec,
+            outroEndSec = merged.outroEndSec
+        )
+    }
+
+    fun updateStreamSkipForTesting(source: StreamSource) {
+        val sanitized = applySanitizedSkip(source)
+        _uiState.update { it.copy(streamSource = sanitized) }
+    }
+
+    fun skipIntro(seekAction: (Long) -> Unit) {
+        val src = _uiState.value.streamSource ?: return
+        val durSec = if (lastKnownDurationMs > 60_000L) lastKnownDurationMs / 1000.0 else 0.0
+        val clean = AniSkipClient.sanitizeSkipResult(
+            SkipResult(src.introStartSec, src.introEndSec, src.outroStartSec, src.outroEndSec),
+            durSec
+        )
+        if (clean.introStartSec >= 0.0 && clean.introEndSec > clean.introStartSec) {
+            val startMs = (clean.introStartSec * 1000.0).toLong()
+            val endMs = (clean.introEndSec * 1000.0).toLong()
+            if (lastKnownPositionMs >= endMs - 400L) {
+                _uiState.update { it.copy(toastMessage = "Opening sudah dilewati", canSkipIntro = false) }
+                return
+            }
+
+            val target = computeSkipTargetMs(startMs, endMs, lastKnownDurationMs, isOutro = false)
+            autoSkippedSegments.add("OP")
+            lastSkipActionWallMs = System.currentTimeMillis()
+            lastSkipOriginMs = lastKnownPositionMs
+            lastSkipTargetMs = target
+            lastKnownPositionMs = target
+            seekAction(target)
+            _uiState.update {
+                it.copy(
+                    activeSkipType = if (it.activeSkipType == "OP") null else it.activeSkipType,
+                    activeSkipEndMs = if (it.activeSkipType == "OP") -1L else it.activeSkipEndMs,
+                    canSkipIntro = false,
+                    toastMessage = "Skip Intro"
+                )
+            }
+            return
+        }
+
+        // Fallback saat episode belum punya data AniSkip: lompat +85d hanya jika masih di area awal intro
+        if (lastKnownPositionMs < FALLBACK_INTRO_WINDOW_MS &&
+            (lastKnownDurationMs <= 0L || lastKnownPositionMs + FALLBACK_OP_ED_DURATION_MS < lastKnownDurationMs - 30_000L)
+        ) {
+            val target = lastKnownPositionMs + FALLBACK_OP_ED_DURATION_MS
+            autoSkippedSegments.add("OP")
+            lastSkipActionWallMs = System.currentTimeMillis()
+            lastSkipOriginMs = lastKnownPositionMs
+            lastSkipTargetMs = target
+            lastKnownPositionMs = target
+            seekAction(target)
+            _uiState.update { it.copy(canSkipIntro = false, toastMessage = "Skip Intro (+85 detik)") }
+        } else {
+            _uiState.update { it.copy(toastMessage = "Opening sudah lewat atau timestamp belum tersedia") }
+        }
+    }
+
+    fun skipOutro(seekAction: (Long) -> Unit) {
+        val src = _uiState.value.streamSource ?: return
+        val durSec = if (lastKnownDurationMs > 60_000L) lastKnownDurationMs / 1000.0 else 0.0
+        val clean = AniSkipClient.sanitizeSkipResult(
+            SkipResult(src.introStartSec, src.introEndSec, src.outroStartSec, src.outroEndSec),
+            durSec
+        )
+        if (clean.outroStartSec >= 0.0 && clean.outroEndSec > clean.outroStartSec) {
+            val startMs = (clean.outroStartSec * 1000.0).toLong()
+            val endMs = (clean.outroEndSec * 1000.0).toLong()
+            if (lastKnownPositionMs < startMs - 15_000L) {
+                _uiState.update {
+                    it.copy(toastMessage = "Ending dimulai di ${formatCompactSec(startMs / 1000L)}")
+                }
+                return
+            }
+            if (lastKnownPositionMs >= endMs - 400L) {
+                _uiState.update { it.copy(toastMessage = "Ending sudah dilewati", canSkipOutro = false) }
+                return
+            }
+
+            val target = computeSkipTargetMs(startMs, endMs, lastKnownDurationMs, isOutro = true)
+            autoSkippedSegments.add("ED")
+            lastSkipActionWallMs = System.currentTimeMillis()
+            lastSkipOriginMs = lastKnownPositionMs
+            lastSkipTargetMs = target
+            lastKnownPositionMs = target
+            seekAction(target)
+            _uiState.update {
+                it.copy(
+                    activeSkipType = if (it.activeSkipType == "ED") null else it.activeSkipType,
+                    activeSkipEndMs = if (it.activeSkipType == "ED") -1L else it.activeSkipEndMs,
+                    canSkipOutro = false,
+                    toastMessage = "Skip Outro"
+                )
+            }
+            return
+        }
+
+        // Fallback saat episode belum punya data AniSkip: lompat +85d jika sudah berada di bagian akhir episode
+        if (lastKnownDurationMs > 180_000L) {
+            val tailWindowStart = (lastKnownDurationMs - FALLBACK_OUTRO_TAIL_MS).coerceAtLeast(0L)
+            if (lastKnownPositionMs in tailWindowStart until (lastKnownDurationMs - 3_000L)) {
+                val target = (lastKnownPositionMs + FALLBACK_OP_ED_DURATION_MS)
+                    .coerceAtMost((lastKnownDurationMs - 1_500L).coerceAtLeast(lastKnownPositionMs))
+                autoSkippedSegments.add("ED")
+                lastSkipActionWallMs = System.currentTimeMillis()
+                lastSkipOriginMs = lastKnownPositionMs
+                lastSkipTargetMs = target
+                lastKnownPositionMs = target
+                seekAction(target)
+                _uiState.update { it.copy(canSkipOutro = false, toastMessage = "Skip Outro (+85 detik)") }
+            } else {
+                _uiState.update { it.copy(toastMessage = "Belum masuk bagian Ending") }
+            }
+        } else {
+            _uiState.update { it.copy(toastMessage = "Data timestamp ending belum tersedia") }
+        }
+    }
+
+    fun skipActiveSegment(seekAction: (Long) -> Unit) {
+        when (_uiState.value.activeSkipType) {
+            "OP" -> skipIntro(seekAction)
+            "ED" -> skipOutro(seekAction)
+        }
+    }
+
     fun updatePlaybackPosition(positionMs: Long, durationMs: Long, seekAction: (Long) -> Unit) {
+        val prevPositionMs = lastKnownPositionMs
+        lastKnownPositionMs = positionMs
+        if (durationMs > 0L) lastKnownDurationMs = durationMs
+
         val text = if (_uiState.value.isSubtitleLoading && subtitleManager.currentCues.isEmpty()) {
             ""
         } else {
             subtitleManager.getCurrentSubtitleText(positionMs)
         }
 
+        val nowWall = System.currentTimeMillis()
+        val inSeekCooldown = lastSkipTargetMs > 0L &&
+            nowWall - lastSkipActionWallMs < SKIP_SEEK_COOLDOWN_MS &&
+            positionMs in (lastSkipOriginMs - 1_000L)..(lastSkipTargetMs - 400L)
+
         val src = _uiState.value.streamSource
+        val durSec = if (durationMs > 60_000L) durationMs / 1000.0 else 0.0
         var skipType: String? = null
+        var skipStartMs = -1L
         var skipEndMs = -1L
-        if (src != null) {
-            val posSec = positionMs / 1000.0
-            if (src.introStartSec >= 0.0 && src.introEndSec > src.introStartSec &&
-                posSec in src.introStartSec..src.introEndSec
-            ) {
-                skipType = "OP"
-                skipEndMs = (src.introEndSec * 1000.0).toLong()
-            } else if (src.outroStartSec >= 0.0 && src.outroEndSec > src.outroStartSec &&
-                posSec in src.outroStartSec..src.outroEndSec
-            ) {
-                skipType = "ED"
-                skipEndMs = (src.outroEndSec * 1000.0).toLong()
+        var skipTargetMs = -1L
+        var canIntro = false
+        var canOutro = false
+
+        if (src != null && !inSeekCooldown) {
+            val clean = AniSkipClient.sanitizeSkipResult(
+                SkipResult(src.introStartSec, src.introEndSec, src.outroStartSec, src.outroEndSec),
+                durSec
+            )
+            if (clean.introStartSec >= 0.0 && clean.introEndSec > clean.introStartSec) {
+                val iStart = (clean.introStartSec * 1000.0).toLong()
+                val iEnd = (clean.introEndSec * 1000.0).toLong()
+                val entryMargin = (iStart - MANUAL_SKIP_PRE_WINDOW_MS).coerceAtLeast(0L)
+                canIntro = positionMs in entryMargin until (iEnd - SKIP_END_MARGIN_MS)
+                if (positionMs in iStart until (iEnd - SKIP_END_MARGIN_MS)) {
+                    skipType = "OP"
+                    skipStartMs = iStart
+                    skipEndMs = iEnd
+                    skipTargetMs = computeSkipTargetMs(iStart, iEnd, durationMs, isOutro = false)
+                }
+            }
+            if (clean.outroStartSec >= 0.0 && clean.outroEndSec > clean.outroStartSec) {
+                val oStart = (clean.outroStartSec * 1000.0).toLong()
+                val oEnd = (clean.outroEndSec * 1000.0).toLong()
+                val entryMargin = (oStart - MANUAL_SKIP_PRE_WINDOW_MS).coerceAtLeast(0L)
+                canOutro = positionMs in entryMargin until (oEnd - SKIP_END_MARGIN_MS)
+                if (skipType == null && positionMs in oStart until (oEnd - SKIP_END_MARGIN_MS)) {
+                    skipType = "ED"
+                    skipStartMs = oStart
+                    skipEndMs = oEnd
+                    skipTargetMs = computeSkipTargetMs(oStart, oEnd, durationMs, isOutro = true)
+                }
             }
         }
 
-        if (skipType != null && skipEndMs > positionMs && AppSettings.isAutoSkipEnabled(appCtx)) {
-            seekAction(skipEndMs)
-            _uiState.update { it.copy(toastMessage = "Auto-skip $skipType", activeSkipType = null) }
+        val autoSkipThisSegment = when (skipType) {
+            "OP" -> AppSettings.isAutoSkipIntroEnabled(appCtx)
+            "ED" -> AppSettings.isAutoSkipOutroEnabled(appCtx)
+            else -> false
+        }
+
+        if (skipType != null &&
+            skipTargetMs > positionMs &&
+            skipType !in autoSkippedSegments &&
+            positionMs >= skipStartMs + AUTO_SKIP_ENTRY_GRACE_MS &&
+            positionMs < skipEndMs - AUTO_SKIP_REMAINING_MIN_MS &&
+            autoSkipThisSegment
+        ) {
+            autoSkippedSegments.add(skipType)
+            lastSkipActionWallMs = nowWall
+            lastSkipOriginMs = prevPositionMs.coerceAtLeast(positionMs)
+            lastSkipTargetMs = skipTargetMs
+            lastKnownPositionMs = skipTargetMs
+            seekAction(skipTargetMs)
+            _uiState.update {
+                it.copy(
+                    currentSubtitleText = text,
+                    toastMessage = "Auto-skip $skipType",
+                    activeSkipType = null,
+                    activeSkipEndMs = -1L,
+                    canSkipIntro = if (skipType == "OP") false else canIntro,
+                    canSkipOutro = if (skipType == "ED") false else canOutro
+                )
+            }
             return
         }
 
@@ -429,8 +875,35 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 currentSubtitleText = text,
                 activeSkipType = skipType,
-                activeSkipEndMs = skipEndMs
+                activeSkipEndMs = skipTargetMs,
+                canSkipIntro = canIntro,
+                canSkipOutro = canOutro
             )
+        }
+    }
+
+    companion object {
+        private const val AUTO_SKIP_ENTRY_GRACE_MS = 700L
+        private const val AUTO_SKIP_REMAINING_MIN_MS = 1_500L
+        private const val MANUAL_SKIP_PRE_WINDOW_MS = 1_000L
+        private const val SKIP_END_MARGIN_MS = 400L
+        private const val SKIP_TARGET_CUSHION_MS = 200L
+        private const val SKIP_SEEK_COOLDOWN_MS = 1_500L
+        private const val FALLBACK_OP_ED_DURATION_MS = 85_000L
+        private const val FALLBACK_INTRO_WINDOW_MS = 480_000L
+        private const val FALLBACK_OUTRO_TAIL_MS = 240_000L
+
+        private fun formatCompactSec(totalSec: Long): String {
+            val m = totalSec / 60L
+            val s = totalSec % 60L
+            return "%02d:%02d".format(m, s)
+        }
+
+        fun computeSkipTargetMs(startMs: Long, endMs: Long, durationMs: Long, isOutro: Boolean): Long {
+            val rawTarget = (endMs - SKIP_TARGET_CUSHION_MS).coerceAtLeast(startMs)
+            if (durationMs <= 0L) return rawTarget
+            val endClamp = if (isOutro) durationMs - 500L else durationMs - 1_000L
+            return minOf(rawTarget, endClamp.coerceAtLeast(startMs))
         }
     }
 
@@ -438,18 +911,22 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val st = _uiState.value
         if (st.anime.slug.isBlank() || positionMs <= 0L) return
         viewModelScope.launch {
-            repo.saveHistory(
-                slug = st.anime.slug,
-                title = st.anime.displayTitle(),
-                poster = st.anime.poster,
-                ep = st.episode.number,
-                progressMs = positionMs,
-                durationMs = durationMs,
-                anilistId = st.anime.anilistId.takeIf { it > 0 } ?: st.anime.id,
-                malId = st.anime.idMal,
-                genres = st.anime.genres,
-                seasonYear = st.anime.seasonYear
-            )
+            runCatching {
+                repo.saveHistory(
+                    slug = st.anime.slug,
+                    title = st.anime.displayTitle(),
+                    poster = st.anime.poster,
+                    ep = st.episode.number,
+                    progressMs = positionMs,
+                    durationMs = durationMs,
+                    anilistId = st.anime.anilistId.takeIf { it > 0 } ?: st.anime.id,
+                    malId = st.anime.idMal,
+                    genres = st.anime.genres,
+                    seasonYear = st.anime.seasonYear,
+                    studio = st.anime.studio,
+                    format = st.anime.format
+                )
+            }
         }
     }
 
@@ -470,7 +947,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun forceSmartMergeId() {
         val st = _uiState.value
         val tracks = st.streamSource?.subtitles.orEmpty()
-        val hasAiKey = AiSubtitleService.getKey(appCtx).isNotBlank()
+        val hasAiKey = AiSubtitleService.hasAiConfig(appCtx)
         _uiState.update {
             it.copy(
                 subtitleModeLabel = if (hasAiKey) "AI Fansub ID" else "SmartFansub & Lexicon ID",
@@ -489,7 +966,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val st = _uiState.value
         val tracks = st.streamSource?.subtitles.orEmpty()
         val en = SubtitleTrack.findEnglishTrack(tracks)
-        val hasAiKey = AiSubtitleService.getKey(appCtx).isNotBlank()
+        val hasAiKey = AiSubtitleService.hasAiConfig(appCtx)
         _uiState.update {
             it.copy(
                 subtitleModeLabel = if (hasAiKey) "AI Scene ID" else "DeepTranslate AI ID",
@@ -501,11 +978,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearSubtitleCache(context: Context) {
         viewModelScope.launch(Dispatchers.IO) {
-            val count = SubtitleManager.clearSubtitleCache(context)
+            val count = runCatching { SubtitleManager.clearSubtitleCache(context) }.getOrDefault(0)
             val st = _uiState.value
             val src = st.streamSource
             if (src != null && !st.subtitleModeLabel.equals("Off", ignoreCase = true) &&
-                subtitleManager.currentLanguage.equals("id", ignoreCase = true)
+                subtitleManager.currentLanguage.equals("id", ignoreCase = true) &&
+                !st.isOfflinePlayback &&
+                HttpClientProvider.isNetworkAvailable(appCtx)
             ) {
                 subtitleManager.loadFromTracks(src.subtitles, st.anime, st.episode.number, "id")
             }
@@ -514,6 +993,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun searchFansubSubtitles(queryTitle: String, episode: Int) {
+        if (!HttpClientProvider.isNetworkAvailable(appCtx)) {
+            _uiState.update {
+                it.copy(
+                    isSearchingFansub = false,
+                    fansubResults = emptyList(),
+                    toastMessage = "Tidak ada koneksi internet"
+                )
+            }
+            return
+        }
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.update { it.copy(isSearchingFansub = true, fansubResults = emptyList()) }
             val isMovie = _uiState.value.anime.format.equals("MOVIE", true)

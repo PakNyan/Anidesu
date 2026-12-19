@@ -41,6 +41,9 @@ class DnsFallbackResolver(bootstrapClient: OkHttpClient) : Dns {
 
     override fun lookup(hostname: String): List<InetAddress> {
         val low = hostname.lowercase(Locale.US)
+        if (!HttpClientProvider.isLoopbackHost(low) && !HttpClientProvider.isNetworkAvailable()) {
+            throw UnknownHostException("Offline: $hostname")
+        }
         if (low.endsWith(".cloudflare-dns.com") || low == "dns.google" || low == "1.1.1.1" || low == "8.8.8.8") {
             return Dns.SYSTEM.lookup(hostname)
         }

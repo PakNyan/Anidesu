@@ -130,6 +130,7 @@ fun HomeScreen(
                     uiState = uiState,
                     layoutMode = settings.layoutMode,
                     gridColumns = gridColumns,
+                    safeModeEnabled = settings.safeMode,
                     history = history,
                     bottomSpacer = bottomSpace,
                     listState = berandaListState,
@@ -137,6 +138,7 @@ fun HomeScreen(
                     onAnimeClick = onAnimeClick,
                     onWatchNow = onWatchNow,
                     onSeeCatalog = { viewModel.selectTab(HomeTab.KATALOG) },
+                    onBrowseGenre = viewModel::applySingleGenreAndBrowse,
                     onRefresh = { viewModel.loadHomeData(forceRefresh = true) },
                     onActiveAnimeChanged = { anime ->
                         scope.launch {
@@ -196,14 +198,18 @@ fun HomeScreen(
                             bottomSpacer = bottomSpace,
                             onOpenFilters = { showFilterSheet = true },
                             onResetFilters = viewModel::resetFilters,
+                            onClearStudio = viewModel::clearStudioFilter,
                             onPageChange = viewModel::loadCatalog,
                             onAnimeClick = onAnimeClick
                         )
                         HomeTab.GENRE -> GenreContent(
                             selectedGenres = uiState.selectedGenres,
+                            selectedStudio = uiState.selectedStudio,
+                            safeModeEnabled = settings.safeMode,
                             bottomSpacer = bottomSpace,
                             onGenreClick = viewModel::applySingleGenreAndBrowse,
-                            onToggleGenre = viewModel::toggleGenreFilter
+                            onToggleGenre = viewModel::toggleGenreFilter,
+                            onStudioClick = viewModel::applyStudioFilter
                         )
                         HomeTab.FAVORIT -> FavoritContent(
                             bookmarks = bookmarks,
@@ -231,13 +237,17 @@ fun HomeScreen(
     }
 
     if (showFilterSheet) {
+        var studioDraft by remember(uiState.selectedStudio) { mutableStateOf(uiState.selectedStudio) }
         CatalogFilterBottomSheet(
             initialFormat = uiState.filterFormat,
             initialStatus = uiState.filterStatus,
             initialSeason = uiState.filterSeason,
             initialYear = uiState.filterYear,
             initialSort = uiState.filterSort,
-            onApply = { f, st, se, y, so -> viewModel.updateCatalogFilters(f, st, se, y, so) },
+            initialStudio = uiState.selectedStudio,
+            safeModeEnabled = settings.safeMode,
+            onApplyStudio = { studioDraft = it },
+            onApply = { f, st, se, y, so -> viewModel.updateCatalogFilters(f, st, se, y, so, studioDraft) },
             onReset = viewModel::resetFilters,
             onDismiss = { showFilterSheet = false }
         )
@@ -261,6 +271,7 @@ private fun BerandaContent(
     uiState: HomeUiState,
     layoutMode: String,
     gridColumns: Int,
+    safeModeEnabled: Boolean = true,
     history: List<Anime>,
     bottomSpacer: androidx.compose.ui.unit.Dp,
     listState: androidx.compose.foundation.lazy.LazyListState,
@@ -268,6 +279,7 @@ private fun BerandaContent(
     onAnimeClick: (Anime) -> Unit,
     onWatchNow: (Anime) -> Unit,
     onSeeCatalog: () -> Unit,
+    onBrowseGenre: (String) -> Unit = {},
     onRefresh: () -> Unit,
     onActiveAnimeChanged: ((Anime) -> Unit)? = null
 ) {
@@ -277,6 +289,8 @@ private fun BerandaContent(
     val popular = uiState.homeSections["popular"].orEmpty()
     val topRated = uiState.homeSections["topRated"].orEmpty()
     val movies = uiState.homeSections["movies"].orEmpty()
+    val ecchi = if (!safeModeEnabled) uiState.homeSections["ecchi"].orEmpty() else emptyList()
+    val hentai = if (!safeModeEnabled) uiState.homeSections["hentai"].orEmpty() else emptyList()
 
     if (uiState.isLoadingHome && heroItems.isEmpty() && seasonal.isEmpty()) {
         Column(
@@ -349,17 +363,53 @@ private fun BerandaContent(
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
+            if (ecchi.isNotEmpty()) {
+                item {
+                    ShisenSectionHeader(
+                        title = stringResource(R.string.section_ecchi),
+                        actionLabel = stringResource(R.string.action_see_all),
+                        onActionClick = { onBrowseGenre("Ecchi") },
+                        modifier = Modifier.testTag("section_header_ecchi")
+                    )
+                }
+                items(ecchi.take(6), key = { "ed_ecchi_${it.slug}" }) { anime ->
+                    AnimeEditorialWideCard(
+                        anime = anime,
+                        onClick = { onAnimeClick(anime) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+            if (hentai.isNotEmpty()) {
+                item {
+                    ShisenSectionHeader(
+                        title = stringResource(R.string.section_hentai),
+                        actionLabel = stringResource(R.string.action_see_all),
+                        onActionClick = { onBrowseGenre("Hentai") },
+                        modifier = Modifier.testTag("section_header_hentai")
+                    )
+                }
+                items(hentai.take(6), key = { "ed_hentai_${it.slug}" }) { anime ->
+                    AnimeEditorialWideCard(
+                        anime = anime,
+                        onClick = { onAnimeClick(anime) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
         }
         return
     }
 
     if (layoutMode == "shelf") {
-        val shelfLanes = listOf(
-            "${stringResource(R.string.swimlane_highlights)} (${uiState.seasonLabel})" to seasonal,
-            stringResource(R.string.sort_popular) to popular,
-            stringResource(R.string.swimlane_top_rated) to topRated,
-            stringResource(R.string.filter_type_movie) to movies
-        )
+        val shelfLanes = buildList {
+            add(Triple("${stringResource(R.string.swimlane_highlights)} (${uiState.seasonLabel})", seasonal, onSeeCatalog))
+            add(Triple(stringResource(R.string.sort_popular), popular, onSeeCatalog))
+            add(Triple(stringResource(R.string.swimlane_top_rated), topRated, onSeeCatalog))
+            add(Triple(stringResource(R.string.filter_type_movie), movies, onSeeCatalog))
+            if (ecchi.isNotEmpty()) add(Triple(stringResource(R.string.section_ecchi), ecchi) { onBrowseGenre("Ecchi") })
+            if (hentai.isNotEmpty()) add(Triple(stringResource(R.string.section_hentai), hentai) { onBrowseGenre("Hentai") })
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
@@ -389,10 +439,10 @@ private fun BerandaContent(
                     )
                 }
             }
-            shelfLanes.forEach { (title, list) ->
+            shelfLanes.forEach { (title, list, laneAction) ->
                 if (list.isNotEmpty()) {
                     item {
-                        ShisenSectionHeader(title = title, actionLabel = stringResource(R.string.action_see_all), onActionClick = onSeeCatalog)
+                        ShisenSectionHeader(title = title, actionLabel = stringResource(R.string.action_see_all), onActionClick = laneAction)
                         Spacer(Modifier.height(8.dp))
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -416,6 +466,8 @@ private fun BerandaContent(
     // Default "original" and "compact" feeds with full-bleed frameless recommendation hero on top
     val seasonalRows = seasonal.chunked(gridColumns)
     val popularRows = popular.take(12).chunked(gridColumns)
+    val ecchiRows = ecchi.take(gridColumns * 2).chunked(gridColumns)
+    val hentaiRows = hentai.take(gridColumns * 2).chunked(gridColumns)
 
     LazyColumn(
         state = listState,
@@ -495,6 +547,64 @@ private fun BerandaContent(
                 )
             }
             items(popularRows, key = { row -> "pr_${row.first().slug}" }) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    row.forEach { anime ->
+                        AnimePosterCard(
+                            anime = anime,
+                            onClick = { onAnimeClick(anime) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat((gridColumns - row.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        if (ecchiRows.isNotEmpty()) {
+            item {
+                ShisenSectionHeader(
+                    title = stringResource(R.string.section_ecchi),
+                    actionLabel = stringResource(R.string.action_see_all),
+                    onActionClick = { onBrowseGenre("Ecchi") },
+                    modifier = Modifier.padding(top = 6.dp).testTag("section_header_ecchi")
+                )
+            }
+            items(ecchiRows, key = { row -> "ec_${row.first().slug}" }) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    row.forEach { anime ->
+                        AnimePosterCard(
+                            anime = anime,
+                            onClick = { onAnimeClick(anime) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat((gridColumns - row.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        if (hentaiRows.isNotEmpty()) {
+            item {
+                ShisenSectionHeader(
+                    title = stringResource(R.string.section_hentai),
+                    actionLabel = stringResource(R.string.action_see_all),
+                    onActionClick = { onBrowseGenre("Hentai") },
+                    modifier = Modifier.padding(top = 6.dp).testTag("section_header_hentai")
+                )
+            }
+            items(hentaiRows, key = { row -> "ht_${row.first().slug}" }) { row ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -694,7 +804,8 @@ internal fun KatalogContent(
     onOpenFilters: () -> Unit,
     onResetFilters: () -> Unit,
     onPageChange: (Int) -> Unit,
-    onAnimeClick: (Anime) -> Unit
+    onAnimeClick: (Anime) -> Unit,
+    onClearStudio: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
@@ -709,7 +820,8 @@ internal fun KatalogContent(
                 uiState.filterStatus.takeIf { it != "ALL" },
                 uiState.filterSeason.takeIf { it != "ALL" },
                 uiState.filterYear.takeIf { it > 0 }?.toString(),
-                uiState.filterSort.takeIf { it != "POPULARITY_DESC" }
+                uiState.filterSort.takeIf { it != "POPULARITY_DESC" },
+                uiState.selectedStudio.takeIf { it.isNotBlank() }
             ).size + uiState.selectedGenres.size
 
             OutlinedButton(
@@ -741,7 +853,7 @@ internal fun KatalogContent(
             else -> null
         }
 
-        if (uiState.searchQuery.isNotBlank() || activeSortLabel != null) {
+        if (uiState.searchQuery.isNotBlank() || activeSortLabel != null || uiState.selectedStudio.isNotBlank()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -756,6 +868,14 @@ internal fun KatalogContent(
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.weight(1f, fill = false).testTag("catalog_search_label")
+                    )
+                }
+                if (uiState.selectedStudio.isNotBlank()) {
+                    FilterChip(
+                        selected = true,
+                        onClick = onClearStudio,
+                        label = { Text(stringResource(R.string.detail_studio_label, uiState.selectedStudio)) },
+                        modifier = Modifier.testTag("catalog_studio_label")
                     )
                 }
                 if (activeSortLabel != null) {
@@ -832,10 +952,16 @@ internal fun KatalogContent(
 @Composable
 private fun GenreContent(
     selectedGenres: List<String>,
+    selectedStudio: String = "",
+    safeModeEnabled: Boolean = true,
     bottomSpacer: androidx.compose.ui.unit.Dp,
     onGenreClick: (String) -> Unit,
-    onToggleGenre: (String) -> Unit
+    onToggleGenre: (String) -> Unit,
+    onStudioClick: (String) -> Unit = {}
 ) {
+    val officialGenres = remember(safeModeEnabled) { AniListClient.visibleOfficialGenres(safeModeEnabled) }
+    val popularStudios = remember(safeModeEnabled) { AniListClient.visiblePopularStudios(safeModeEnabled) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomSpacer),
@@ -852,12 +978,34 @@ private fun GenreContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AniListClient.OFFICIAL_GENRES.forEach { genre ->
+                officialGenres.forEach { genre ->
                     FilterChip(
                         selected = genre in selectedGenres,
                         onClick = { onGenreClick(genre) },
                         label = { Text(genre) },
                         modifier = Modifier.testTag("genre_chip_${genre.lowercase().replace(" ", "_")}")
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                text = stringResource(R.string.genre_studios_header),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                popularStudios.forEach { studio ->
+                    FilterChip(
+                        selected = selectedStudio.equals(studio, ignoreCase = true),
+                        onClick = { onStudioClick(studio) },
+                        label = { Text(studio) },
+                        modifier = Modifier.testTag("studio_chip_${studio.lowercase().replace(" ", "_")}")
                     )
                 }
             }

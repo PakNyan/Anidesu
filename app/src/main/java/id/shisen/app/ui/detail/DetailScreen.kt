@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -94,7 +95,8 @@ fun DetailScreen(
     onBack: () -> Unit,
     onPlayEpisode: (Anime, Episode, List<Episode>) -> Unit,
     onSelectRelated: (Anime) -> Unit,
-    onGenreSelected: (String) -> Unit
+    onGenreSelected: (String) -> Unit,
+    onStudioSelected: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     LaunchedEffect(initialAnime.slug) {
@@ -143,7 +145,8 @@ fun DetailScreen(
                             onToggleBookmark = viewModel::toggleBookmark,
                             onOpenBatchDownload = { showBatchDialog = true },
                             onToggleSynopsisLang = viewModel::toggleSynopsisLanguage,
-                            onGenreClick = onGenreSelected
+                            onGenreClick = onGenreSelected,
+                            onStudioClick = onStudioSelected
                         )
                     }
                 }
@@ -186,7 +189,8 @@ fun DetailScreen(
                         onToggleBookmark = viewModel::toggleBookmark,
                         onOpenBatchDownload = { showBatchDialog = true },
                         onToggleSynopsisLang = viewModel::toggleSynopsisLanguage,
-                        onGenreClick = onGenreSelected
+                        onGenreClick = onGenreSelected,
+                        onStudioClick = onStudioSelected
                     )
                 }
 
@@ -269,7 +273,8 @@ private fun DetailHeroAndInfo(
     onToggleBookmark: () -> Unit,
     onOpenBatchDownload: () -> Unit,
     onToggleSynopsisLang: () -> Unit,
-    onGenreClick: (String) -> Unit
+    onGenreClick: (String) -> Unit,
+    onStudioClick: (String) -> Unit = {}
 ) {
     val ext = LocalShisenColors.current
     var synopsisExpanded by remember { mutableStateOf(false) }
@@ -470,13 +475,30 @@ private fun DetailHeroAndInfo(
             }
         }
 
-        // Genres
-        if (anime.genres.isNotEmpty()) {
+        // Studio & Genres
+        val studioTags = remember(anime.studio) {
+            anime.studio.split(',').map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        }
+        if (studioTags.isNotEmpty() || anime.genres.isNotEmpty()) {
             FlowRow(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                studioTags.forEachIndexed { idx, studioName ->
+                    AssistChip(
+                        onClick = { onStudioClick(studioName) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Business,
+                                contentDescription = stringResource(R.string.detail_studio_label, studioName),
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        label = { Text(studioName) },
+                        modifier = Modifier.testTag(if (idx == 0) "detail_studio_chip" else "detail_studio_chip_$idx")
+                    )
+                }
                 anime.genres.forEach { g ->
                     AssistChip(
                         onClick = { onGenreClick(g) },

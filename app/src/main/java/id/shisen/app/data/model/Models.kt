@@ -63,9 +63,15 @@ data class Anime(
     }
 
     fun inferReleasedEpisodeCount(): Int {
-        if (streamingEpisodesCount > 0) return streamingEpisodesCount
-        if (nextAiringEpisode > 1) return nextAiringEpisode - 1
+        if (format.equals("MOVIE", ignoreCase = true)) {
+            return 1
+        }
+        if (status.equals("RELEASING", ignoreCase = true)) {
+            if (nextAiringEpisode > 1) return nextAiringEpisode - 1
+            if (streamingEpisodesCount > 0) return streamingEpisodesCount
+        }
         if (totalEpisodes > 0 && !status.equals("RELEASING", ignoreCase = true)) return totalEpisodes
+        if (streamingEpisodesCount > 0) return streamingEpisodesCount
         val parsed = Regex("\\d+").find(epsCounter)?.value?.toIntOrNull() ?: 0
         if (parsed > 0) return parsed
         return if (totalEpisodes > 0) totalEpisodes else 0

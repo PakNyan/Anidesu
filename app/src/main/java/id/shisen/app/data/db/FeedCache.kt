@@ -37,6 +37,17 @@ object FeedCache {
         }
     }
 
+    suspend fun getStale(context: Context, key: String): List<Anime>? {
+        memCache[key]?.data?.takeIf { it.isNotEmpty() }?.let { return it }
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val raw = ShisenRepository.getInstance(context).getCacheStale("feed_$key")
+                    ?: return@withContext null
+                json.decodeFromString<List<Anime>>(raw)
+            }.getOrNull()
+        }
+    }
+
     suspend fun put(context: Context, key: String, items: List<Anime>, ttlMs: Long = DEFAULT_TTL_MS) {
         if (items.isEmpty()) return
         memCache[key] = CacheSlot(items, System.currentTimeMillis() + ttlMs)

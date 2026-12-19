@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(sleepState.shutdownReason) {
                 if (sleepState.shutdownReason != null) {
-                    stopService(Intent(this@MainActivity, PlaybackService::class.java))
+                    runCatching { stopService(Intent(this@MainActivity, PlaybackService::class.java)) }
                     PlaybackDataHolder.clearPlayback()
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     window.attributes = window.attributes.apply {
@@ -191,11 +191,19 @@ class MainActivity : ComponentActivity() {
                                             navController.navigate(DetailRoute(encodeAnime(anime)))
                                         },
                                         onWatchNow = { anime ->
-                                            PlaybackDataHolder.currentAnime = anime
-                                            val epNum = anime.lastPlayedEp.takeIf { it > 0 } ?: 1
-                                            val total = anime.inferReleasedEpisodeCount().coerceAtLeast(epNum)
-                                            val eps = (1..total).map { n -> Episode(number = n, thumbnail = anime.poster) }
-                                            PlaybackDataHolder.currentEpisode = eps.firstOrNull { it.number == epNum } ?: Episode(1)
+                                            val isMovie = anime.format.equals("MOVIE", ignoreCase = true)
+                                            val normalized = if (isMovie) anime.copy(totalEpisodes = 1, epsCounter = "1 Ep") else anime
+                                            PlaybackDataHolder.currentAnime = normalized
+                                            val epNum = if (isMovie) 1 else normalized.lastPlayedEp.takeIf { it > 0 } ?: 1
+                                            val total = if (isMovie) 1 else normalized.inferReleasedEpisodeCount().coerceAtLeast(epNum)
+                                            val eps = (1..total).map { n ->
+                                                Episode(
+                                                    number = n,
+                                                    title = if (isMovie) normalized.displayTitle() else "Episode $n",
+                                                    thumbnail = normalized.bannerImage.ifBlank { normalized.poster }
+                                                )
+                                            }
+                                            PlaybackDataHolder.currentEpisode = eps.firstOrNull { it.number == epNum } ?: eps.first()
                                             PlaybackDataHolder.currentEpisodeList = eps
                                             navController.navigate(PlayerRoute) { launchSingleTop = true }
                                         },
@@ -224,6 +232,10 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onGenreSelected = { genre ->
                                             homeViewModel.applySingleGenreAndBrowse(genre)
+                                            navController.popBackStack(HomeRoute, inclusive = false)
+                                        },
+                                        onStudioSelected = { studio ->
+                                            homeViewModel.applyStudioFilter(studio)
                                             navController.popBackStack(HomeRoute, inclusive = false)
                                         }
                                     )

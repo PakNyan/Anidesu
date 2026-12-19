@@ -9,14 +9,24 @@ import id.shisen.app.util.AppSettings
 import id.shisen.app.util.LocaleHelper
 import id.shisen.app.util.UpdateApkStore
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
 class ShisenApplication : Application(), ImageLoaderFactory {
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     override fun onCreate() {
         super.onCreate()
         runCatching { LocaleHelper.onAttach(this) }
-        runCatching { HttpClientProvider.init(this) }
+        runCatching { HttpClientProvider.prepare(this) }
         runCatching { AppSettings.refresh(this) }
-        runCatching { UpdateApkStore.cleanupOldUpdates(this) }
         runCatching { EpisodeDownloadManager.getInstance(this).ensureInitializedAsync() }
+        appScope.launch {
+            runCatching { HttpClientProvider.init(this@ShisenApplication) }
+            runCatching { UpdateApkStore.cleanupOldUpdates(this@ShisenApplication) }
+        }
     }
 
     override fun newImageLoader(): ImageLoader {

@@ -20,7 +20,9 @@ data class HistoryEntity(
     @ColumnInfo(name = "anilist_id") val anilistId: Int = 0,
     @ColumnInfo(name = "mal_id") val malId: Int = 0,
     val genres: String = "",
-    @ColumnInfo(name = "season_year") val seasonYear: Int = 0
+    @ColumnInfo(name = "season_year") val seasonYear: Int = 0,
+    val studio: String = "",
+    val format: String = ""
 )
 
 @Entity(
@@ -40,7 +42,8 @@ data class BookmarkEntity(
     @ColumnInfo(name = "eps_counter") val epsCounter: String = "-",
     @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
     @ColumnInfo(name = "anilist_id") val anilistId: Int = 0,
-    @ColumnInfo(name = "mal_id") val malId: Int = 0
+    @ColumnInfo(name = "mal_id") val malId: Int = 0,
+    val studio: String = ""
 )
 
 @Entity(

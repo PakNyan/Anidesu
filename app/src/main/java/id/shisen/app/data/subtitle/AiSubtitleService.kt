@@ -34,10 +34,12 @@ class AiSubtitleService(
         CEREBRAS("Cerebras (Fast)", "csk-..."),
         NVIDIA_NIM("NVIDIA NIM", "nvapi-..."),
         OPENROUTER("OpenRouter", "sk-or-..."),
-        OPENAI("OpenAI", "sk-...");
+        OPENAI("OpenAI", "sk-..."),
+        CUSTOM("Custom Endpoint", "sk-... (opsional untuk Ollama)");
 
         companion object {
-            fun detect(keyOrUrl: String?): Provider {
+            fun detect(keyOrUrl: String?, customBaseUrl: String? = null): Provider {
+                if (!customBaseUrl.isNullOrBlank()) return CUSTOM
                 val trimmed = keyOrUrl?.trim() ?: return GEMINI
                 return when {
                     trimmed.startsWith("gsk_") -> GROQ
@@ -46,7 +48,7 @@ class AiSubtitleService(
                     trimmed.startsWith("sk-or-") -> OPENROUTER
                     trimmed.startsWith("nvapi-") || trimmed.startsWith("nvapi_") -> NVIDIA_NIM
                     trimmed.startsWith("sk-") || trimmed.startsWith("sk_") -> OPENAI
-                    trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("ollama") -> NVIDIA_NIM
+                    trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("ollama") -> CUSTOM
                     else -> GEMINI
                 }
             }
@@ -68,18 +70,21 @@ class AiSubtitleService(
     var customBaseUrl: String? = null
 
     fun getEndpointUrl(provider: Provider, apiKey: String?): String {
-        customBaseUrl?.takeIf { it.isNotEmpty() }?.let {
-            return "${it.trimEnd('/')}/chat/completions"
-        }
-        if (apiKey != null && (apiKey.startsWith("http://") || apiKey.startsWith("https://"))) {
-            val base = apiKey.trimEnd('/')
-            return if (base.endsWith("/v1")) "$base/chat/completions" else "$base/v1/chat/completions"
+        val rawCustom = customBaseUrl?.trim()?.takeIf { it.isNotEmpty() }
+            ?: apiKey?.trim()?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+        if (rawCustom != null) {
+            val base = rawCustom.trimEnd('/')
+            return when {
+                base.endsWith("/chat/completions") -> base
+                base.endsWith("/v1") || base.endsWith("/openai") -> "$base/chat/completions"
+                else -> "$base/v1/chat/completions"
+            }
         }
         return when (provider) {
             Provider.GROQ -> "https://api.groq.com/openai/v1/chat/completions"
             Provider.CEREBRAS -> "https://api.cerebras.ai/v1/chat/completions"
             Provider.NVIDIA_NIM -> "https://integrate.api.nvidia.com/v1/chat/completions"
-            Provider.OPENAI -> "https://api.openai.com/v1/chat/completions"
+            Provider.OPENAI, Provider.CUSTOM -> "https://api.openai.com/v1/chat/completions"
             Provider.OPENROUTER -> "https://openrouter.ai/api/v1/chat/completions"
             Provider.GEMINI -> "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
         }
@@ -115,10 +120,12 @@ class AiSubtitleService(
         }
 
         val candidates = SmartLexicon.extractCandidateTerms(enCues, 80)
+        val savedCustomUrl = context?.let { getCustomBaseUrl(it) }.orEmpty()
+        if (customBaseUrl.isNullOrBlank() && savedCustomUrl.isNotEmpty()) customBaseUrl = savedCustomUrl
         val activeKey = apiKey?.trim()?.takeIf { it.isNotEmpty() } ?: (context?.let { getKey(it) } ?: "")
-        if (candidates.isEmpty() || activeKey.isEmpty()) return merged.toList()
+        if (candidates.isEmpty() || (activeKey.isEmpty() && customBaseUrl.isNullOrBlank())) return merged.toList()
 
-        val provider = Provider.detect(activeKey)
+        val provider = Provider.detect(activeKey, customBaseUrl)
         val effectiveModel = model?.trim()?.takeIf { it.isNotEmpty() }?.let { getEffectiveModel(provider, it) }
             ?: (context?.let { getEffectiveModel(it, provider) } ?: getDefaultModel(provider))
         val reasoning = isReasoningModel(effectiveModel)
@@ -188,13 +195,15 @@ class AiSubtitleService(
             return
         }
 
+        val savedCustomUrl = context?.let { getCustomBaseUrl(it) }.orEmpty()
+        if (customBaseUrl.isNullOrBlank() && savedCustomUrl.isNotEmpty()) customBaseUrl = savedCustomUrl
         val activeKey = apiKey?.trim()?.takeIf { it.isNotEmpty() } ?: (context?.let { getKey(it) } ?: "")
-        if (activeKey.isEmpty()) {
-            callback?.onError("Kunci API LLM belum dikonfigurasi")
+        if (activeKey.isEmpty() && customBaseUrl.isNullOrBlank()) {
+            callback?.onError("Kunci API LLM atau Custom Base URL belum dikonfigurasi")
             return
         }
 
-        val provider = Provider.detect(activeKey)
+        val provider = Provider.detect(activeKey, customBaseUrl)
         val effectiveModel = model?.trim()?.takeIf { it.isNotEmpty() }?.let { getEffectiveModel(provider, it) }
             ?: (context?.let { getEffectiveModel(it, provider) } ?: getDefaultModel(provider))
         val rawCustom = customPrompt ?: (context?.let { getCustomPrompt(it) } ?: "")
@@ -414,12 +423,14 @@ class AiSubtitleService(
             callback?.onError("Tidak ada cue subtitle untuk diterjemahkan")
             return
         }
+        val savedCustomUrl = context?.let { getCustomBaseUrl(it) }.orEmpty()
+        if (customBaseUrl.isNullOrBlank() && savedCustomUrl.isNotEmpty()) customBaseUrl = savedCustomUrl
         val activeKey = apiKey?.trim()?.takeIf { it.isNotEmpty() } ?: (context?.let { getKey(it) } ?: "")
-        if (activeKey.isEmpty()) {
-            callback?.onError("Kunci API LLM belum dikonfigurasi")
+        if (activeKey.isEmpty() && customBaseUrl.isNullOrBlank()) {
+            callback?.onError("Kunci API LLM atau Custom Base URL belum dikonfigurasi")
             return
         }
-        val provider = Provider.detect(activeKey)
+        val provider = Provider.detect(activeKey, customBaseUrl)
         val effectiveModel = model?.trim()?.takeIf { it.isNotEmpty() }?.let { getEffectiveModel(provider, it) }
             ?: (context?.let { getEffectiveModel(it, provider) } ?: getDefaultModel(provider))
         val effectivePrompt = customPrompt?.trim()?.takeIf { it.isNotEmpty() }
@@ -731,8 +742,10 @@ class AiSubtitleService(
             .url(endpointUrl)
             .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
             .header("Content-Type", "application/json")
-        if (apiKey.isNotEmpty()) reqBuilder.header("Authorization", "Bearer $apiKey")
-        if (provider == Provider.GEMINI) reqBuilder.header("x-goog-api-key", apiKey)
+        if (apiKey.isNotEmpty() && !apiKey.startsWith("http://") && !apiKey.startsWith("https://")) {
+            reqBuilder.header("Authorization", "Bearer $apiKey")
+        }
+        if (provider == Provider.GEMINI && apiKey.isNotEmpty()) reqBuilder.header("x-goog-api-key", apiKey)
         if (provider == Provider.OPENROUTER) {
             reqBuilder.header("HTTP-Referer", "https://shisen.app")
             reqBuilder.header("X-Title", "Shisen")
@@ -764,6 +777,7 @@ class AiSubtitleService(
         private const val KEY_PREF_LLM = "byok_llm_api_key"
         private const val KEY_PREF_CUSTOM_PROMPT = "byok_llm_custom_prompt"
         private const val KEY_PREF_MODEL = "byok_llm_custom_model"
+        private const val KEY_PREF_CUSTOM_BASE_URL = "byok_llm_custom_base_url"
         private const val PREF_AI_NAME = "shisen_ai_preferences"
 
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
@@ -791,6 +805,29 @@ class AiSubtitleService(
 
         fun clearKey(context: Context): Boolean =
             SecureStore.getInstance(context).remove(KEY_PREF_LLM)
+
+        fun saveCustomBaseUrl(context: Context, url: String?): Boolean {
+            val sp = aiPrefs(context)
+            return if (url.isNullOrBlank()) {
+                sp.edit().remove(KEY_PREF_CUSTOM_BASE_URL).apply()
+                SecureStore.getInstance(context).remove(KEY_PREF_CUSTOM_BASE_URL)
+            } else {
+                sp.edit().putString(KEY_PREF_CUSTOM_BASE_URL, url.trim()).apply()
+                SecureStore.getInstance(context).putString(KEY_PREF_CUSTOM_BASE_URL, url.trim())
+            }
+        }
+
+        fun getCustomBaseUrl(context: Context): String {
+            val sp = aiPrefs(context)
+            return if (sp.contains(KEY_PREF_CUSTOM_BASE_URL)) {
+                (sp.getString(KEY_PREF_CUSTOM_BASE_URL, "") ?: "").trim()
+            } else {
+                SecureStore.getInstance(context).getString(KEY_PREF_CUSTOM_BASE_URL, "").trim()
+            }
+        }
+
+        fun hasAiConfig(context: Context): Boolean =
+            getKey(context).isNotBlank() || getCustomBaseUrl(context).isNotBlank()
 
         fun saveCustomPrompt(context: Context, prompt: String?): Boolean {
             val sp = aiPrefs(context)
@@ -834,7 +871,8 @@ class AiSubtitleService(
             }
         }
 
-        fun getActiveProvider(context: Context): Provider = Provider.detect(getKey(context))
+        fun getActiveProvider(context: Context): Provider =
+            Provider.detect(getKey(context), getCustomBaseUrl(context))
 
         fun getDefaultModel(provider: Provider): String = when (provider) {
             Provider.CEREBRAS -> "llama3.3-70b"
@@ -843,6 +881,7 @@ class AiSubtitleService(
             Provider.OPENAI -> "gpt-4o-mini"
             Provider.OPENROUTER -> "google/gemini-2.0-flash-exp:free"
             Provider.GEMINI -> "gemini-2.5-flash-lite"
+            Provider.CUSTOM -> "gpt-4o-mini"
         }
 
         fun getAvailableModels(provider: Provider): List<String> = when (provider) {
@@ -852,6 +891,7 @@ class AiSubtitleService(
             Provider.NVIDIA_NIM -> listOf("meta/llama-3.3-70b-instruct", "nvidia/llama-3.1-nemotron-70b-instruct", "deepseek-ai/deepseek-r1")
             Provider.OPENROUTER -> listOf("google/gemini-2.0-flash-exp:free", "meta-llama/llama-3.3-70b-instruct:free", "deepseek/deepseek-r1:free")
             Provider.OPENAI -> listOf("gpt-4o-mini", "gpt-4o", "o3-mini")
+            Provider.CUSTOM -> listOf("gpt-4o-mini", "llama3.3-70b", "qwen2.5:14b")
         }
 
         fun getEffectiveModel(provider: Provider, customModel: String?): String {

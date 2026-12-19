@@ -32,7 +32,7 @@
 
     <!-- Search -->
     <string name="search_capsule">Buscar anime...</string>
-    <string name="search_hint">Escribe el título del anime...</string>
+    <string name="search_hint">Escribe título del anime o estudio...</string>
 
     <!-- Airing Lanes -->
     <string name="lane_all">Todos (3 Pistas)</string>
@@ -169,7 +169,7 @@
     <string name="settings_sub_lang_off">⛔ Desactivado (Off)</string>
     <string name="settings_section_safety">Seguridad y Táctil</string>
     <string name="settings_safemode_title">🛡️ Modo Seguro Shisen</string>
-    <string name="settings_safemode_desc">Excluir contenido adulto/excesivo del catálogo y búsqueda. (Hentai siempre bloqueado).</string>
+    <string name="settings_safemode_desc">Filtrar anime Ecchi, Hentai y contenido +18 del inicio, catálogo y búsqueda.</string>
     <string name="settings_haptic_title">📳 Vibración Táctil</string>
     <string name="settings_haptic_desc">Vibración sutil al operar menús, páginas, seek.</string>
     <string name="settings_section_ai">IA Subtítulos (BYOK)</string>
@@ -513,7 +513,7 @@
     <string name="empty_no_data_title">Sin Datos</string>
     <string name="empty_no_data_desc">El contenido aún no está disponible para esta categoría.</string>
     <string name="empty_blocked_title">Contenido Bloqueado</string>
-    <string name="empty_blocked_desc">El género explícito está bloqueado permanentemente por la política de la aplicación.</string>
+    <string name="empty_blocked_desc">El contenido Ecchi y Hentai está filtrado actualmente por el Modo Seguro.</string>
     <string name="empty_safemode_title">Modo Seguro Activo</string>
     <string name="empty_safemode_desc">La búsqueda de contenido para adultos está restringida por el Modo Seguro. Puedes ajustarlo en Configuración.</string>
     <string name="error_search_failed">Error en la búsqueda</string>
@@ -611,4 +611,10 @@
     <string name="player_sync_toast_applied">Auto-Sync: %1$s</string>
     <string name="player_sync_toast_rescan_waiting">Recopilando diálogos (%1$ds)…</string>
     <string name="player_sync_toast_rescan_no_match">Aún no hay suficientes diálogos (r=%1$.2f)</string>
+    <string name="filter_section_studio">ESTUDIO DE ANIMACIÓN</string>
+    <string name="filter_studio_hint">Escribe el nombre del estudio (ej. MAPPA, ufotable)...</string>
+    <string name="genre_studios_header">ESTUDIOS POPULARES</string>
+    <string name="detail_studio_label">Estudio: %1$s</string>
+    <string name="section_ecchi">Anime Ecchi</string>
+    <string name="section_hentai">Anime Hentai (18+)</string>
 </resources>

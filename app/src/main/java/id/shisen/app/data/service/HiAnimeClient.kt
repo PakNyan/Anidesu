@@ -321,7 +321,7 @@ object HiAnimeClient {
                         }
                         if (href.startsWith("watch/")) href = href.removePrefix("watch/")
                         val display = primaryName.ifBlank { jname }
-                        if (display.isNotBlank() && href.isNotBlank() && !href.contains("hentai", true)) {
+                        if (display.isNotBlank() && href.isNotBlank()) {
                             val cand = id.shisen.app.util.MatchCandidate(
                                 primaryTitle = display,
                                 alternateTitles = listOfNotNull(jname.takeIf { it.isNotBlank() && it != display }),

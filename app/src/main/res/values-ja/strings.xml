@@ -32,7 +32,7 @@
 
     <!-- Search -->
     <string name="search_capsule">アニメを検索...</string>
-    <string name="search_hint">アニメのタイトルを検索...</string>
+    <string name="search_hint">アニメ名や制作スタジオを検索...</string>
 
     <!-- Airing Lanes -->
     <string name="lane_all">全枠 (3コース)</string>
@@ -169,7 +169,7 @@
     <string name="settings_sub_lang_off">⛔ オフ (無効)</string>
     <string name="settings_section_safety">安心機能・触覚振動</string>
     <string name="settings_safemode_title">🛡️ Shisen セーフモード</string>
-    <string name="settings_safemode_desc">成人向け・過激コンテンツをカタログや検索から除外します。(Hentaiは常に完全遮断)。</string>
+    <string name="settings_safemode_desc">Ecchi・Hentai・成人向け作品をホーム、カタログ、検索から非表示にします。</string>
     <string name="settings_haptic_title">📳 触覚振動</string>
     <string name="settings_haptic_desc">メニュー操作、ページ移動、シーク時の微細な振動フィードバック。</string>
     <string name="settings_section_ai">AI 字幕 (BYOK)</string>
@@ -513,7 +513,7 @@
     <string name="empty_no_data_title">データなし</string>
     <string name="empty_no_data_desc">このカテゴリのコンテンツはまだありません。</string>
     <string name="empty_blocked_title">コンテンツ制限</string>
-    <string name="empty_blocked_desc">成人向けジャンルはアプリポリシーによりブロックされています。</string>
+    <string name="empty_blocked_desc">Ecchi・Hentai作品は現在セーフモードで非表示になっています。</string>
     <string name="empty_safemode_title">セーフモード有効</string>
     <string name="empty_safemode_desc">成人向け検索はセーフモードで制限されています。設定で変更できます。</string>
     <string name="error_search_failed">検索に失敗しました</string>
@@ -611,4 +611,10 @@
     <string name="player_sync_toast_applied">自動同期: %1$s</string>
     <string name="player_sync_toast_rescan_waiting">音声ダイアログを収集中 (%1$ds)…</string>
     <string name="player_sync_toast_rescan_no_match">一致する会話がまだ不足しています (r=%1$.2f)</string>
+    <string name="filter_section_studio">制作スタジオ</string>
+    <string name="filter_studio_hint">スタジオ名を入力 (例: MAPPA, ufotable)...</string>
+    <string name="genre_studios_header">人気制作スタジオ</string>
+    <string name="detail_studio_label">スタジオ: %1$s</string>
+    <string name="section_ecchi">Ecchiアニメ</string>
+    <string name="section_hentai">Hentaiアニメ (18+)</string>
 </resources>

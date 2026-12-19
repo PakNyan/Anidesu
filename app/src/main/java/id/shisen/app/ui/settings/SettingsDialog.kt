@@ -55,10 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import id.shisen.app.R
@@ -90,6 +93,7 @@ fun SettingsBottomSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var byokKey by remember { mutableStateOf(AiSubtitleService.getKey(context)) }
+    var byokBaseUrl by remember { mutableStateOf(AiSubtitleService.getCustomBaseUrl(context)) }
     var byokModel by remember { mutableStateOf(AiSubtitleService.getModel(context)) }
     var byokPrompt by remember { mutableStateOf(AiSubtitleService.getCustomPrompt(context)) }
     var cacheSizeText by remember {
@@ -273,10 +277,18 @@ fun SettingsBottomSheet(
             }
 
             SettingSwitchRow(
-                title = stringResource(R.string.settings_auto_skip),
-                checked = settings.autoSkip,
-                tag = "settings_switch_auto_skip",
-                onCheckedChange = { AppSettings.setAutoSkipEnabled(context, it) }
+                title = stringResource(R.string.settings_skip_intro_title),
+                subtitle = stringResource(R.string.settings_skip_intro_desc),
+                checked = settings.autoSkipIntro,
+                tag = "settings_switch_auto_skip_intro",
+                onCheckedChange = { AppSettings.setAutoSkipIntroEnabled(context, it) }
+            )
+            SettingSwitchRow(
+                title = stringResource(R.string.settings_skip_outro_title),
+                subtitle = stringResource(R.string.settings_skip_outro_desc),
+                checked = settings.autoSkipOutro,
+                tag = "settings_switch_auto_skip_outro",
+                onCheckedChange = { AppSettings.setAutoSkipOutroEnabled(context, it) }
             )
             SettingSwitchRow(
                 title = stringResource(R.string.settings_auto_next),
@@ -312,6 +324,11 @@ fun SettingsBottomSheet(
                     color = Color(android.graphics.Color.parseColor(settings.subTextColorHex)),
                     fontSize = androidx.compose.ui.unit.TextUnit(settings.subTextSizeSp, androidx.compose.ui.unit.TextUnitType.Sp),
                     fontWeight = if (settings.subBold) FontWeight.Bold else FontWeight.Medium,
+                    style = TextStyle(
+                        shadow = if (settings.subOutlineEnabled) {
+                            Shadow(color = Color.Black, offset = Offset(1.5f, 1.5f), blurRadius = 3f)
+                        } else null
+                    ),
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
                         .background(Color.Black.copy(alpha = settings.subBgAlpha / 255f))
@@ -338,18 +355,24 @@ fun SettingsBottomSheet(
                     FilterChip(
                         selected = settings.subTextColorHex.equals(hex, true),
                         onClick = { AppSettings.updateSubtitleStyle(context, colorHex = hex) },
-                        label = { Text(name) },
+                        label = { Text(text = name) },
                         modifier = Modifier.testTag("settings_sub_color_$name")
                     )
                 }
             }
+            SettingSwitchRow(
+                title = "Garis Tepi Subtitle (Outline)",
+                checked = settings.subOutlineEnabled,
+                tag = "settings_sub_outline_switch",
+                onCheckedChange = { AppSettings.updateSubtitleStyle(context, outline = it) }
+            )
 
-            // 6. BYOK AI Subtitle Translation (User's own optional key)
+            // 6. BYOK AI Subtitle Translation (Gemini, Groq, Cerebras, NVIDIA NIM, OpenRouter, OpenAI, Custom)
             HorizontalDivider()
             SectionHeader("AI Fansub Subtitle (BYOK Opsional)")
-            val detectedProvider = AiSubtitleService.Provider.detect(byokKey)
+            val detectedProvider = AiSubtitleService.Provider.detect(byokKey, byokBaseUrl)
             Text(
-                text = "Provider terdeteksi: ${detectedProvider.displayName}",
+                text = "Provider aktif: ${detectedProvider.displayName} (Gemini · Groq · Cerebras · NVIDIA NIM · OpenRouter · OpenAI · Custom)",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -363,6 +386,16 @@ fun SettingsBottomSheet(
                     .testTag("settings_byok_key_input")
             )
             OutlinedTextField(
+                value = byokBaseUrl,
+                onValueChange = { byokBaseUrl = it },
+                label = { Text("Custom Endpoint URL (Opsional · Ollama/OpenAI-Compatible)") },
+                placeholder = { Text("https://api.example.com/v1") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("settings_byok_baseurl_input")
+            )
+            OutlinedTextField(
                 value = byokModel,
                 onValueChange = { byokModel = it },
                 label = { Text("Model ID (Opsional, default: ${AiSubtitleService.getDefaultModel(detectedProvider)})") },
@@ -371,6 +404,18 @@ fun SettingsBottomSheet(
                     .fillMaxWidth()
                     .testTag("settings_byok_model_input")
             )
+            val presets = AiSubtitleService.getAvailableModels(detectedProvider)
+            if (presets.isNotEmpty()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    presets.forEach { preset ->
+                        FilterChip(
+                            selected = byokModel.equals(preset, true),
+                            onClick = { byokModel = preset },
+                            label = { Text(preset, style = MaterialTheme.typography.labelSmall) }
+                        )
+                    }
+                }
+            }
             OutlinedTextField(
                 value = byokPrompt,
                 onValueChange = { byokPrompt = it },
@@ -384,9 +429,10 @@ fun SettingsBottomSheet(
                 Button(
                     onClick = {
                         AiSubtitleService.saveKey(context, byokKey)
+                        AiSubtitleService.saveCustomBaseUrl(context, byokBaseUrl)
                         AiSubtitleService.saveModel(context, byokModel)
                         AiSubtitleService.saveCustomPrompt(context, byokPrompt)
-                        onToast("Konfigurasi AI disimpan aman ke SecureStore")
+                        onToast("Konfigurasi AI (${AiSubtitleService.getActiveProvider(context).displayName}) disimpan aman")
                     },
                     modifier = Modifier.testTag("settings_byok_save_button")
                 ) {
@@ -397,12 +443,14 @@ fun SettingsBottomSheet(
                 OutlinedButton(
                     onClick = {
                         byokKey = ""
+                        byokBaseUrl = ""
                         byokModel = ""
                         byokPrompt = ""
                         AiSubtitleService.clearKey(context)
+                        AiSubtitleService.saveCustomBaseUrl(context, "")
                         AiSubtitleService.saveModel(context, "")
                         AiSubtitleService.saveCustomPrompt(context, "")
-                        onToast("Kunci AI dihapus")
+                        onToast("Konfigurasi AI dihapus")
                     },
                     modifier = Modifier.testTag("settings_byok_clear_button")
                 ) {
@@ -596,6 +644,7 @@ private fun SettingSwitchRow(
     title: String,
     checked: Boolean,
     tag: String,
+    subtitle: String? = null,
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
@@ -607,11 +656,24 @@ private fun SettingSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
