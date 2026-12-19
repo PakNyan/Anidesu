@@ -53,7 +53,7 @@ data class Anime(
     }
 
     fun displayTitle(): String =
-        title.ifBlank { englishTitle.ifBlank { romajiTitle.ifBlank { slug } } }
+        romajiTitle.ifBlank { title.ifBlank { nativeTitle.ifBlank { englishTitle.ifBlank { slug } } } }
 
     fun allSearchTitles(): List<String> = buildList {
         if (title.isNotBlank()) add(title)

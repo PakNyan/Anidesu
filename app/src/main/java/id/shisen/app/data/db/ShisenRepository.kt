@@ -204,7 +204,7 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
         if (anime.slug.isBlank()) return@withContext
         val existingAid = dao.getAniListId(anime.slug) ?: 0
         val existingMal = dao.getMalId(anime.slug) ?: 0
-        val safeTitle = anime.title.ifBlank { anime.romajiTitle.ifBlank { anime.slug } }
+        val safeTitle = anime.displayTitle()
         val aid = if (anime.anilistId > 0) anime.anilistId else if (anime.id > 0) anime.id else existingAid
         val mid = if (anime.idMal > 0) anime.idMal else existingMal
         dao.upsertBookmark(

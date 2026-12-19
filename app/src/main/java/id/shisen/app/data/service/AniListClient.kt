@@ -699,7 +699,7 @@ object AniListClient {
         val romaji = tObj?.optString("romaji", "").orEmpty().takeIf { it != "null" }.orEmpty()
         val english = tObj?.optString("english", "").orEmpty().takeIf { it != "null" }.orEmpty()
         val nativeTitle = tObj?.optString("native", "").orEmpty().takeIf { it != "null" }.orEmpty()
-        val displayTitle = english.ifBlank { romaji.ifBlank { nativeTitle } }
+        val displayTitle = romaji.ifBlank { nativeTitle.ifBlank { english } }
 
         val synonyms = ArrayList<String>()
         m.optJSONArray("synonyms")?.let { synArr ->

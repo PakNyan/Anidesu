@@ -170,6 +170,36 @@ class MovieEpisodeStudioAndAdultTest {
     }
 
     @Test
+    fun romajiTitleIsPreferredOverEnglishForDisplay() {
+        val node = JSONObject(
+            """
+            {
+              "id": 16498,
+              "title": { "romaji": "Shingeki no Kyojin", "english": "Attack on Titan", "native": "進撃の巨人" },
+              "format": "TV",
+              "episodes": 25,
+              "averageScore": 85
+            }
+            """.trimIndent()
+        )
+        val parsed = AniListClient.parseMediaNode(node)
+        assertNotNull(parsed)
+        assertEquals("Shingeki no Kyojin", parsed?.title)
+        assertEquals("Shingeki no Kyojin", parsed?.displayTitle())
+        assertEquals("Attack on Titan", parsed?.englishTitle)
+
+        val staleEnglishCached = Anime(
+            id = 16498,
+            anilistId = 16498,
+            slug = "shingeki-no-kyojin-16498",
+            title = "Attack on Titan",
+            romajiTitle = "Shingeki no Kyojin",
+            englishTitle = "Attack on Titan"
+        )
+        assertEquals("Shingeki no Kyojin", staleEnglishCached.displayTitle())
+    }
+
+    @Test
     fun safeModeGatesEcchiHentaiAndAdultStudiosWhileKeepingHanimeProvider() {
         val unsafeGenres = AniListClient.visibleOfficialGenres(safeMode = false)
         assertTrue("Ecchi" in unsafeGenres)
