@@ -662,4 +662,7 @@
     <string name="detail_studio_label">Studio: %1$s</string>
     <string name="section_ecchi">Anime Ecchi</string>
     <string name="section_hentai">Anime Hentai (18+)</string>
+    <string name="section_latest_anime">Anime Terbaru</string>
+    <string name="section_latest_movies">Movie Terbaru</string>
+    <string name="beranda_focus_all">Semua</string>
 </resources>

@@ -88,9 +88,7 @@ data class PlayerUiState(
     val toastMessage: String? = null
 ) {
     fun allAvailableServers(): List<StreamServerOption> {
-        return streamSource?.alternateServers.orEmpty()
-            .filter { !it.isWebEmbed && it.url.isNotBlank() }
-            .distinctBy { it.url }
+        return StreamResolver.sortServerOptions(streamSource?.alternateServers.orEmpty())
     }
 }
 
@@ -650,9 +648,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 PlaybackDataHolder.currentStreamSource = mergedSource
                 _uiState.update { cur ->
                     val mergedAlts = if (provider == StreamProviderFilter.AUTO) {
-                        mergedSource.alternateServers
+                        StreamResolver.sortServerOptions(mergedSource.alternateServers)
                     } else {
-                        (mergedSource.alternateServers + cur.allAvailableServers()).distinctBy { it.url }
+                        StreamResolver.sortServerOptions(mergedSource.alternateServers + cur.allAvailableServers())
                     }
                     val updated = mergedSource.copy(alternateServers = mergedAlts)
                     cur.copy(
@@ -679,7 +677,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 if (reqSeq != episodeRequestSeq.get()) return
                 _uiState.update { cur ->
                     val s = cur.streamSource ?: return@update cur
-                    val combined = (updatedSource.alternateServers + s.alternateServers).distinctBy { it.url }
+                    val combined = StreamResolver.sortServerOptions(updatedSource.alternateServers + s.alternateServers)
                     cur.copy(streamSource = s.copy(alternateServers = combined))
                 }
             }

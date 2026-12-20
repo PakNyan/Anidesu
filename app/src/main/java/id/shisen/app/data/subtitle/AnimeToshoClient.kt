@@ -68,8 +68,12 @@ object AnimeToshoClient {
             .header("User-Agent", HttpClientProvider.USER_AGENT)
             .build()
 
+        val fastClient = HttpClientProvider.getClient().newBuilder()
+            .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
         val results = ArrayList<SubtitleSearchResult>()
-        HttpClientProvider.getClient().newCall(req).execute().use { resp ->
+        fastClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful || resp.body == null) return emptyList()
             val arr = JSONArray(resp.body!!.string())
             for (i in 0 until minOf(arr.length(), 25)) {
@@ -125,7 +129,11 @@ object AnimeToshoClient {
                     .url(url)
                     .header("User-Agent", HttpClientProvider.USER_AGENT)
                     .build()
-                HttpClientProvider.getClient().newCall(req).execute().use { resp ->
+                val fastClient = HttpClientProvider.getClient().newBuilder()
+                    .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                fastClient.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful || resp.body == null) {
                         callback.onError("HTTP ${resp.code}")
                         return@Thread

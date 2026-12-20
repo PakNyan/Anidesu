@@ -231,8 +231,8 @@ class AiSubtitleService(
 
                 val targetReasoning = isReasoningModel(effectiveModel)
                 val tlcClient = httpClient.newBuilder()
-                    .connectTimeout(10, TimeUnit.SECONDS)
-                    .readTimeout(if (targetReasoning) 120L else 25L, TimeUnit.SECONDS)
+                    .connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(if (targetReasoning) 60L else 16L, TimeUnit.SECONDS)
                     .build()
                 val endpointUrl = getEndpointUrl(provider, activeKey)
                 val modelChain = buildModelRotationChain(provider, effectiveModel).ifEmpty { listOf(effectiveModel) }
@@ -241,17 +241,20 @@ class AiSubtitleService(
                     draftCues.map { SubtitleCue(it.startMs, it.endMs, it.text) }.toMutableList()
                 )
 
-                var batchSize = if (provider == Provider.OPENAI) 50 else 40
-                if (targetReasoning && batchSize > 25) batchSize = 20
+                var batchSize = if (provider == Provider.OPENAI) 45 else 35
+                if (targetReasoning && batchSize > 20) batchSize = 20
+                val firstBatchSize = if (targetReasoning) 12 else 15
                 val ranges = ArrayList<IntRange>()
-                var lo = 0
+                val firstHi = minOf(totalCues, firstBatchSize)
+                if (totalCues > 0) ranges.add(0 until firstHi)
+                var lo = firstHi
                 while (lo < totalCues) {
                     val hi = minOf(totalCues, lo + batchSize)
                     ranges.add(lo until hi)
                     lo = hi
                 }
 
-                val baseConc = if (provider == Provider.GEMINI || provider == Provider.OPENAI) 3 else 2
+                val baseConc = if (provider == Provider.GEMINI || provider == Provider.OPENAI || provider == Provider.CEREBRAS) 5 else 3
                 val conc = if (targetReasoning) 1 else minOf(baseConc, maxOf(1, ranges.size))
                 pool = Executors.newFixedThreadPool(conc)
 
@@ -283,7 +286,7 @@ class AiSubtitleService(
                         } else {
                             val ctxStart = maxOf(0, rLo - 4)
                             val ctxLines = (ctxStart until rLo).map {
-                                "${prepLine(enCues[it].text)} -> ${prepLine(draftCues[it].text)}"
+                                "${prepEnLine(enCues[it].text)} -> ${prepLine(draftCues[it].text)}"
                             }
                             var remainingIds = pendingIds.toMutableList()
                             var acceptedAny = false
@@ -444,7 +447,7 @@ class AiSubtitleService(
                 var cacheFile: File? = null
                 if (context != null) {
                     val dir = File(context.cacheDir, "sub_cache").apply { if (!exists()) mkdirs() }
-                    cacheFile = File(dir, "${sha1("${sourceIdentifier}_${effectiveModel}_ai_id_v2")}.json")
+                    cacheFile = File(dir, "${sha1("${sourceIdentifier}_${effectiveModel}_ai_id_v4")}.json")
                 }
                 if (!forceRefresh && cacheFile != null && cacheFile.exists() && cacheFile.length() > 0) {
                     runCatching {
@@ -465,14 +468,17 @@ class AiSubtitleService(
                 val modelChain = buildModelRotationChain(provider, effectiveModel).ifEmpty { listOf(effectiveModel) }
                 val targetReasoning = isReasoningModel(effectiveModel)
                 val aiClient = httpClient.newBuilder()
-                    .connectTimeout(10, TimeUnit.SECONDS)
-                    .readTimeout(if (targetReasoning) 120L else 30L, TimeUnit.SECONDS)
+                    .connectTimeout(5, TimeUnit.SECONDS)
+                    .readTimeout(if (targetReasoning) 60L else 18L, TimeUnit.SECONDS)
                     .build()
 
                 val totalCues = cues.size
-                val batchSize = if (targetReasoning) 20 else 40
+                val batchSize = if (targetReasoning) 20 else 35
+                val firstBatchSize = if (targetReasoning) 12 else 15
                 val ranges = ArrayList<IntRange>()
-                var lo = 0
+                val firstHi = minOf(firstBatchSize, totalCues)
+                if (totalCues > 0) ranges.add(0 until firstHi)
+                var lo = firstHi
                 while (lo < totalCues) {
                     val hi = minOf(lo + batchSize, totalCues)
                     ranges.add(lo until hi)
@@ -487,7 +493,7 @@ class AiSubtitleService(
                 val activeModelIdx = AtomicInteger(0)
                 val lastError = AtomicReference("Model AI gagal merespons")
 
-                val conc = if (targetReasoning) 1 else minOf(3, maxOf(1, numBatches))
+                val conc = if (targetReasoning) 1 else minOf(5, maxOf(1, numBatches))
                 pool = Executors.newFixedThreadPool(conc)
 
                 val tasks = ranges.mapIndexed { bi, range ->
@@ -496,7 +502,7 @@ class AiSubtitleService(
                         val rLo = range.first
                         val rHi = range.last + 1
                         val batchCues = cues.subList(rLo, rHi)
-                        val ctxLines = (maxOf(0, rLo - 4) until rLo).map { prepLine(cues[it].text) }
+                        val ctxLines = (maxOf(0, rLo - 4) until rLo).map { prepEnLine(cues[it].text) }
                         val ids = (1..batchCues.size).toList()
 
                         var parsed = HashMap<Int, String>()
@@ -515,7 +521,7 @@ class AiSubtitleService(
                                         append('\n')
                                     }
                                     append("Terjemahkan ${ids.size} baris berikut (keluarkan format N|terjemahan untuk semua baris):\n")
-                                    for (id in ids) append(id).append('|').append(prepLine(batchCues[id - 1].text)).append('\n')
+                                    for (id in ids) append(id).append('|').append(prepEnLine(batchCues[id - 1].text)).append('\n')
                                 }.trim()
                                 val resp = executeChatCompletion(
                                     aiClient, endpointUrl, provider, activeKey, tryModel,
@@ -650,7 +656,7 @@ class AiSubtitleService(
         sb.append("Terjemahkan & haluskan ${pendingIds.size} baris berikut (N|sumber || draf_gtx):\n")
         for (id in pendingIds) {
             val gIdx = lo + id - 1
-            val enLine = prepLine(enCues[gIdx].text)
+            val enLine = prepEnLine(enCues[gIdx].text)
             val draftLine = prepLine(draftCues[gIdx].text)
             val shownDraft = if (SmartLexicon.isLikelyUntranslatedEnglish(enCues[gIdx].text, draftCues[gIdx].text)) {
                 "[BELUM DITERJEMAHKAN]"
@@ -943,7 +949,11 @@ class AiSubtitleService(
                     t = t.substringAfterLast("||").trim()
                 } else if (t.contains("|") || t.contains("｜")) {
                     val parts = t.split(Regex("[|｜]"))
-                    if (parts.size >= 2) t = parts.last().trim()
+                    if (parts.size == 2 && parts[0].trim().isNotEmpty() &&
+                        SmartLexicon.isLikelyUntranslatedEnglish(parts[0].trim(), parts[0].trim())
+                    ) {
+                        t = parts[1].trim()
+                    }
                 }
                 t = TLC_PREFIX_PATTERN.matcher(t).replaceFirst("").trim()
                 t = t.replace(Regex("(?i)\\s*<br\\s*/?>\\s*"), "\n").trim()
@@ -996,7 +1006,7 @@ class AiSubtitleService(
             if (context == null) return null
             val dir = File(context.cacheDir, "sub_cache").apply { if (!exists()) mkdirs() }
             val promptHash = sha1(customPrompt.trim())
-            val key = sha1("$sourceIdentifier|$effectiveModel|${promptHash}_instant_ai_id_v7")
+            val key = sha1("$sourceIdentifier|$effectiveModel|${promptHash}_instant_ai_id_v9")
             return File(dir, "$key.json")
         }
 
@@ -1040,6 +1050,11 @@ class AiSubtitleService(
                 }
             }
             return t
+        }
+
+        fun prepEnLine(text: String?): String {
+            if (text.isNullOrEmpty()) return ""
+            return prepLine(SmartLexicon.normalizeEnglishOcr(text))
         }
 
         fun prepLine(text: String?): String {

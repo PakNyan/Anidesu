@@ -31,7 +31,9 @@ object DeepTranslateClient {
         "https://translate.terraprint.co/translate"
     )
     private const val MODEL_ID = "ai:3"
-    private const val BATCH_SIZE = 20
+    private const val FIRST_BATCH_SIZE = 10
+    private const val BATCH_SIZE = 25
+    private const val MIRROR_COOLDOWN_MS = 60_000L
 
     private const val PROMPT_PREFIX =
         "[Petunjuk: Terjemahkan dialog English anime berikut ke 100% bahasa Indonesia fansub santai dan luwes " +
@@ -41,12 +43,14 @@ object DeepTranslateClient {
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     private val HTTP_CLIENT by lazy {
         HttpClientProvider.getClient().newBuilder()
-            .connectTimeout(8, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .writeTimeout(10, TimeUnit.SECONDS)
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .writeTimeout(6, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.SECONDS)
             .build()
     }
-    private val EXECUTOR = Executors.newSingleThreadExecutor()
+    private val EXECUTOR = Executors.newCachedThreadPool()
+    private val MIRROR_COOLDOWN_UNTIL = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val SRT_BLOCK_PATTERN = Pattern.compile(
         "(\\d+)\\s*\\r?\\n(\\d{2}:\\d{2}:\\d{2}[,.]\\d{3})\\s*-->\\s*(\\d{2}:\\d{2}:\\d{2}[,.]\\d{3})\\s*\\r?\\n([\\s\\S]*?)(?=(?:\\r?\\n\\s*\\d+\\s*\\r?\\n\\d{2}:\\d{2}:\\d{2}|$))",
         Pattern.MULTILINE
@@ -117,7 +121,9 @@ object DeepTranslateClient {
     ): List<SubtitleCue>? {
         val total = cues.size
         val ranges = ArrayList<IntRange>()
-        var i = 0
+        val firstEnd = minOf(FIRST_BATCH_SIZE, total)
+        ranges.add(0 until firstEnd)
+        var i = firstEnd
         while (i < total) {
             val end = minOf(i + BATCH_SIZE, total)
             ranges.add(i until end)
@@ -127,7 +133,7 @@ object DeepTranslateClient {
         val batchResults = arrayOfNulls<List<SubtitleCue>>(numBatches)
         val completed = java.util.concurrent.atomic.AtomicInteger(0)
         val lock = Any()
-        val pool = Executors.newFixedThreadPool(minOf(3, maxOf(1, numBatches)))
+        val pool = Executors.newFixedThreadPool(minOf(5, maxOf(1, numBatches)))
         try {
             val tasks = ranges.mapIndexed { bi, r ->
                 java.util.concurrent.Callable {
@@ -181,8 +187,10 @@ object DeepTranslateClient {
             put("text", textPayload)
         }.toString()
 
+        val now = System.currentTimeMillis()
         for (i in DEEP_ENDPOINTS.indices) {
             val apiUrl = DEEP_ENDPOINTS[(batchIndex + i) % DEEP_ENDPOINTS.size]
+            if ((MIRROR_COOLDOWN_UNTIL[apiUrl] ?: 0L) > now) continue
             val req = Request.Builder()
                 .url(apiUrl)
                 .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
@@ -190,6 +198,7 @@ object DeepTranslateClient {
                 .header("Referer", "https://deeptranslate.ai/translate")
                 .header("Origin", "https://deeptranslate.ai")
                 .build()
+            var succeeded = false
             runCatching {
                 HTTP_CLIENT.newCall(req).execute().use { resp ->
                     if (resp.isSuccessful && resp.body != null) {
@@ -200,12 +209,14 @@ object DeepTranslateClient {
                             if (parsed != null && parsed.size == batch.size &&
                                 !AiSubtitleService.hasExcessiveUntranslatedEnglish(batch, parsed)
                             ) {
+                                succeeded = true
                                 return parsed
                             }
                         }
                     }
                 }
             }
+            if (!succeeded) MIRROR_COOLDOWN_UNTIL[apiUrl] = System.currentTimeMillis() + MIRROR_COOLDOWN_MS
         }
 
         // 2) Multi-endpoint LibreTranslate & Lingva proxies (line-delimited batch)
@@ -225,7 +236,9 @@ object DeepTranslateClient {
     }
 
     private fun tryTranslateViaLibreProxies(batch: List<SubtitleCue>, batchIndex: Int): List<SubtitleCue>? {
-        val joined = batch.joinToString("\n§§§\n") { it.text.replace("\n", " / ").trim() }
+        val joined = batch.joinToString("\n§§§\n") {
+            SmartLexicon.normalizeEnglishOcr(it.text).replace("\n", " / ").trim()
+        }
         val payload = JSONObject().apply {
             put("q", joined)
             put("source", "en")
@@ -233,13 +246,16 @@ object DeepTranslateClient {
             put("format", "text")
         }.toString()
 
+        val now = System.currentTimeMillis()
         for (i in LIBRE_PROXIES.indices) {
             val url = LIBRE_PROXIES[(batchIndex + i) % LIBRE_PROXIES.size]
+            if ((MIRROR_COOLDOWN_UNTIL[url] ?: 0L) > now) continue
             val req = Request.Builder()
                 .url(url)
                 .post(payload.toRequestBody(JSON_MEDIA_TYPE))
                 .header("User-Agent", HttpClientProvider.USER_AGENT)
                 .build()
+            var succeeded = false
             runCatching {
                 HTTP_CLIENT.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful || resp.body == null) return@use
@@ -250,23 +266,33 @@ object DeepTranslateClient {
                             val clean = SmartLexicon.sanitizeFansubId(lines[k].replace(" / ", "\n").trim(), false)
                             SubtitleCue(batch[k].startMs, batch[k].endMs, clean.ifBlank { batch[k].text })
                         }
-                        if (!AiSubtitleService.hasExcessiveUntranslatedEnglish(batch, out)) return out
+                        if (!AiSubtitleService.hasExcessiveUntranslatedEnglish(batch, out)) {
+                            succeeded = true
+                            return out
+                        }
                     }
                 }
             }
+            if (!succeeded) MIRROR_COOLDOWN_UNTIL[url] = System.currentTimeMillis() + MIRROR_COOLDOWN_MS
         }
         return null
     }
 
     private fun tryTranslateViaLingvaProxies(batch: List<SubtitleCue>, batchIndex: Int): List<SubtitleCue>? {
-        val joined = batch.joinToString("\n###\n") { it.text.replace("\n", " ").trim() }
+        val joined = batch.joinToString("\n###\n") {
+            SmartLexicon.normalizeEnglishOcr(it.text).replace("\n", " ").trim()
+        }
         val encoded = URLEncoder.encode(joined, "UTF-8").replace("+", "%20")
+        val now = System.currentTimeMillis()
         for (i in LINGVA_PROXIES.indices) {
-            val url = LINGVA_PROXIES[(batchIndex + i) % LINGVA_PROXIES.size] + encoded
+            val base = LINGVA_PROXIES[(batchIndex + i) % LINGVA_PROXIES.size]
+            if ((MIRROR_COOLDOWN_UNTIL[base] ?: 0L) > now) continue
+            val url = base + encoded
             val req = Request.Builder()
                 .url(url)
                 .header("User-Agent", HttpClientProvider.USER_AGENT)
                 .build()
+            var succeeded = false
             runCatching {
                 HTTP_CLIENT.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful || resp.body == null) return@use
@@ -277,10 +303,14 @@ object DeepTranslateClient {
                             val clean = SmartLexicon.sanitizeFansubId(lines[k].trim(), false)
                             SubtitleCue(batch[k].startMs, batch[k].endMs, clean.ifBlank { batch[k].text })
                         }
-                        if (!AiSubtitleService.hasExcessiveUntranslatedEnglish(batch, out)) return out
+                        if (!AiSubtitleService.hasExcessiveUntranslatedEnglish(batch, out)) {
+                            succeeded = true
+                            return out
+                        }
                     }
                 }
             }
+            if (!succeeded) MIRROR_COOLDOWN_UNTIL[base] = System.currentTimeMillis() + MIRROR_COOLDOWN_MS
         }
         return null
     }
@@ -291,7 +321,7 @@ object DeepTranslateClient {
         for (c in cues) {
             sb.append(idx).append('\n')
             sb.append(formatSrtTime(c.startMs)).append(" --> ").append(formatSrtTime(c.endMs)).append('\n')
-            sb.append(c.text.trim()).append("\n\n")
+            sb.append(SmartLexicon.normalizeEnglishOcr(c.text).trim()).append("\n\n")
             idx++
         }
         return sb.toString()
@@ -334,8 +364,8 @@ object DeepTranslateClient {
             val md = MessageDigest.getInstance("MD5")
             if (sourceUrl != null) md.update(sourceUrl.toByteArray(StandardCharsets.UTF_8))
             md.update(cues.size.toString().toByteArray(StandardCharsets.UTF_8))
-            "deeptranslate_v2_" + md.digest().joinToString("") { "%02x".format(it) }
-        }.getOrElse { "deeptranslate_v2_${sourceUrl?.hashCode() ?: cues.size}" }
+            "deeptranslate_v4_" + md.digest().joinToString("") { "%02x".format(it) }
+        }.getOrElse { "deeptranslate_v4_${sourceUrl?.hashCode() ?: cues.size}" }
     }
 
     private fun getCacheFile(context: Context?, key: String): File? {

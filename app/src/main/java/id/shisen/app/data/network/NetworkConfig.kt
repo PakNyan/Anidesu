@@ -11,6 +11,9 @@ object NetworkConfig {
         "kickassanime", "kaa.mx", "vidstreaming", "birdstreaming",
         "duckstreaming", "catstreaming", "axplayer", "anime-indo",
         "animepahe", "kwik", "owocdn", "vault-", "samehadaku", "wibufile", "streamwish",
+        "anitaku", "gogoanime", "gogocdn", "embtaku", "s3taku", "playtaku",
+        "kaido", "aniwatchtv", "animekai", "anikai", "megaup",
+        "miruro", "kuramanime", "kurostream", "archive.org",
         "hanime", "highwinds", "hentaimama", "watchhentai", "hentaisea", "hentai.tv"
     )
 
@@ -36,6 +39,14 @@ object NetworkConfig {
             low.contains("anichan") -> "https://anichan.to/"
             low.contains("hianime") -> "https://hianime.at/"
             low.contains("otakudesu") -> "https://ww2.otakudesu.biz/"
+            low.contains("anitaku") || low.contains("gogoanime") ||
+                low.contains("gogocdn") || low.contains("embtaku") ||
+                low.contains("s3taku") || low.contains("playtaku") -> "https://anitaku.bz/"
+            low.contains("kaido") || low.contains("aniwatchtv") -> "https://kaido.to/"
+            low.contains("animekai") || low.contains("anikai") || low.contains("megaup") -> "https://animekai.to/"
+            low.contains("miruro") -> "https://www.miruro.tv/"
+            low.contains("kuramanime") || low.contains("kurostream") -> "https://kuramanime.tel/"
+            low.contains("archive.org") -> "https://archive.org/"
             low.contains("kickassanime") || low.contains("kaa.mx") ||
                 low.contains("vidstreaming") || low.contains("birdstreaming") ||
                 low.contains("duckstreaming") || low.contains("catstreaming") ||

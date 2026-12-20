@@ -583,7 +583,9 @@ fun ServerAndSpeedSheet(
     onToggleAspectMode: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val nativeServers = remember(servers) { servers.filter { !it.isWebEmbed }.distinctBy { it.url } }
+    val nativeServers = remember(servers) {
+        id.shisen.app.data.service.StreamResolver.sortServerOptions(servers)
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
@@ -609,6 +611,7 @@ fun ServerAndSpeedSheet(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     nativeServers.forEach { srv ->
                         val selected = srv.url == currentServerUrl
+                        val isHardsub = srv.isHardsubOption()
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -642,12 +645,28 @@ fun ServerAndSpeedSheet(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f).padding(end = 10.dp)
                             )
-                            Text(
-                                text = srv.quality.ifBlank { "HD" },
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Medium,
-                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (isHardsub) {
+                                    Text(
+                                        text = "Hardsub",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                                Text(
+                                    text = srv.quality.ifBlank { "HD" },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -704,20 +723,36 @@ fun ServerAndSpeedSheet(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(end = 10.dp)
                         )
-                        if (selected) {
-                            if (isResolvingProvider) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(16.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.primary
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (provider.isHardsub) {
+                                Text(
+                                    text = "Hardsub",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Aktif",
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            }
+                            if (selected) {
+                                if (isResolvingProvider) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(16.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = "Aktif",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
                             }
                         }
                     }

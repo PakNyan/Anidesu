@@ -789,7 +789,7 @@ fun ShisenSectionHeader(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier.weight(1f)
         )
         if (actionLabel != null && onActionClick != null) {

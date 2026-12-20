@@ -617,4 +617,7 @@
     <string name="detail_studio_label">スタジオ: %1$s</string>
     <string name="section_ecchi">Ecchiアニメ</string>
     <string name="section_hentai">Hentaiアニメ (18+)</string>
+    <string name="section_latest_anime">最新アニメ</string>
+    <string name="section_latest_movies">最新映画</string>
+    <string name="beranda_focus_all">すべて</string>
 </resources>

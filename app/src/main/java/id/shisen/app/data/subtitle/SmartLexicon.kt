@@ -8,6 +8,15 @@ object SmartLexicon {
     val CORE_PROTECTED_TERMS: List<String> get() = SmartLexiconRules.CORE_PROTECTED_TERMS
 
     private val PLACEHOLDER_RE = Pattern.compile("(?:SX|ZX|QX)\\s*(\\d+)\\s*(?:XZ|ZQ)")
+    private const val BAR_CHARS = "[|¦│┃｜∣ǀ]"
+    private val ID_BAR_START_RE = Regex("(?<=^|[\\n.!?\"'—\\-(])$BAR_CHARS(?=\\s+(?:[a-z]|\\.\\.\\.|…))|(?<=^|\\n)\\s*$BAR_CHARS(?=\\s+[a-z])")
+    private val ID_BAR_ELLIPSIS_RE = Regex("(?<=^|[\\s(\\[{\"'—\\-,.!?;:>])$BAR_CHARS(?=\\.{2,3}|…)")
+    private val ID_BAR_MID_RE = Regex(
+        "(?<=\\s)$BAR_CHARS(?=\\s+(?:nggak|gak|tidak|bukan|mau|bisa|akan|sudah|udah|belum|tahu|tau|rasa|pikir|kira|harus|boleh|pernah|juga|lagi|masih|cuma|hanya|memang|emang|benar|beneran|bilang|kata|lihat|dengar|denger|merasa|ingin|pengen|pergi|datang|pulang|cinta|suka|benci|janji|sumpah|yakin|minta|kasih|kembali|mencoba|coba|melakukan|lakuin|menjadi|jadi|punya|ada|salah|siap|takut|senang|sedih|marah|capek|lelah|lapar|sakit|kaget|bingung|lupa|ingat|paham|ngerti|mengerti|percaya|memberitahumu|memberitahu|berharap|berjanji|mengira|mendengar|melihat|menunggu)\\b)"
+    )
+
+    fun normalizeEnglishOcr(raw: String): String =
+        SmartLexiconRulesExtra.normalizeEnglishOcr(raw)
 
     fun preprocessEnglishForGtx(raw: String): String =
         SmartLexiconRulesExtra.preprocessEnglishForGtx(raw)
@@ -26,11 +35,17 @@ object SmartLexicon {
         extraTerms?.forEach { if (it.isNotBlank()) allTerms.add(it.trim()) }
         val sorted = allTerms.sortedByDescending { it.length }
         if (sorted.isEmpty()) return null
-        val escaped = sorted.map { t ->
+        val sensitive = ArrayList<String>()
+        val insensitive = ArrayList<String>()
+        for (t in sorted) {
             canonicalLookup[t.lowercase(Locale.US)] = t
-            Pattern.quote(t)
+            val q = Pattern.quote(t)
+            if (t.length <= 3) sensitive.add(q) else insensitive.add(q)
         }
-        return Pattern.compile("(?i)\\b(" + escaped.joinToString("|") + ")\\b")
+        val parts = ArrayList<String>()
+        if (insensitive.isNotEmpty()) parts.add("(?i:" + insensitive.joinToString("|") + ")")
+        if (sensitive.isNotEmpty()) parts.add("(?-i:" + sensitive.joinToString("|") + ")")
+        return Pattern.compile("\\b(" + parts.joinToString("|") + ")\\b")
     }
 
     fun maskProtectedTerms(
@@ -82,14 +97,12 @@ object SmartLexicon {
 
     fun sanitizeFansubId(text: String, formalScene: Boolean = false): String {
         var out = text.replace("\u200B", "").trim()
+        // Pulihkan sisa simbol OCR | yang menggantikan kata ganti orang pertama di hasil Indonesia
+        out = ID_BAR_START_RE.replace(out, "Aku")
+        out = ID_BAR_ELLIPSIS_RE.replace(out, "Aku")
+        out = ID_BAR_MID_RE.replace(out, "aku")
         for (rule in SmartLexiconRules.LEXICON_RULES) {
-            if (formalScene && (rule.replacement == "nggak" || rule.replacement == "udah" ||
-                    rule.replacement == "aja" || rule.replacement == "gimana" ||
-                    rule.replacement == "kenapa" || rule.replacement == "kayak gitu" ||
-                    rule.replacement == "kayak gini")
-            ) {
-                continue
-            }
+            if (formalScene && rule.casualOnly) continue
             out = rule.pattern.matcher(out).replaceAll(rule.replacement)
         }
         if (formalScene) {
@@ -97,7 +110,10 @@ object SmartLexicon {
                 .replace(Regex("\\budah\\b", RegexOption.IGNORE_CASE), "sudah")
                 .replace(Regex("\\baja\\b", RegexOption.IGNORE_CASE), "saja")
         }
-        return out.replace(Regex("[ \\t]{2,}"), " ").trim()
+        return out.replace(Regex("\\s+([,.!?;:])"), "$1")
+            .replace("''", "\"")
+            .replace(Regex("[ \\t]{2,}"), " ")
+            .trim()
     }
 
     fun sanitizeCuesWithContext(

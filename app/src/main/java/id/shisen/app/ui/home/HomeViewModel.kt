@@ -46,10 +46,11 @@ data class HomeUiState(
     val recommendedAnime: List<Anime> = emptyList(),
     val isPersonalizedRecommendations: Boolean = false,
     val seasonLabel: String = AniListClient.getCurrentSeasonLabel(),
+    val previousSeasonLabel: String = AniListClient.getPreviousSeasonLabel(),
     // Ongoing 3-lane
     val isLoadingOngoing: Boolean = false,
     val ongoingLanes: Map<String, List<Anime>> = emptyMap(),
-    val ongoingFilter: String = "ALL", // ALL, SEASONAL, LONG_RUNNING, UPCOMING
+    val ongoingFilter: String = "ALL", // ALL, SEASONAL, PREVIOUS, LONG
     // Schedule WIB
     val isLoadingSchedule: Boolean = false,
     val scheduleMap: Map<Int, List<Anime>> = emptyMap(),
@@ -114,7 +115,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                         HomeTab.KATALOG -> loadCatalog(1)
                         HomeTab.TAYANG -> loadOngoing(force = true)
                         HomeTab.JADWAL -> loadSchedule()
-                        else -> Unit
+                        else -> _uiState.update { it.copy(ongoingLanes = emptyMap(), scheduleMap = emptyMap()) }
                     }
                 }
         }
@@ -136,6 +137,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             val safe = AppSettings.isSafeModeEnabled(appCtx)
             if (!forceRefresh) {
                 val cachedTrending = runCatching { FeedCache.get(appCtx, "trending_$safe") }.getOrNull()
+                val cachedLatestAnime = runCatching { FeedCache.get(appCtx, "latestAnime_$safe") }.getOrNull()
+                val cachedLatestMovies = runCatching { FeedCache.get(appCtx, "latestMovies_$safe") }.getOrNull()
                 val cachedSeasonal = runCatching { FeedCache.get(appCtx, "seasonal_$safe") }.getOrNull()
                 val cachedPopular = runCatching { FeedCache.get(appCtx, "popular_$safe") }.getOrNull()
                 val cachedTop = runCatching { FeedCache.get(appCtx, "topRated_$safe") }.getOrNull()
@@ -143,12 +146,15 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 val cachedEcchi = if (!safe) runCatching { FeedCache.get(appCtx, "ecchi_$safe") }.getOrNull() else null
                 val cachedHentai = if (!safe) runCatching { FeedCache.get(appCtx, "hentai_$safe") }.getOrNull() else null
                 if (!cachedTrending.isNullOrEmpty() && !cachedSeasonal.isNullOrEmpty()) {
+                    val resolvedMovies = cachedLatestMovies.orEmpty().ifEmpty { cachedMovies.orEmpty() }
                     val cachedMap = linkedMapOf(
                         "trending" to cachedTrending,
+                        "latestAnime" to cachedLatestAnime.orEmpty(),
+                        "latestMovies" to resolvedMovies,
                         "seasonal" to cachedSeasonal,
                         "popular" to cachedPopular.orEmpty(),
                         "topRated" to cachedTop.orEmpty(),
-                        "movies" to cachedMovies.orEmpty()
+                        "movies" to resolvedMovies
                     )
                     if (!safe) {
                         cachedMap["ecchi"] = cachedEcchi.orEmpty()
@@ -180,12 +186,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             } else {
                 val currentEmpty = _uiState.value.homeSections.values.all { it.isEmpty() }
                 if (currentEmpty) {
+                    val staleMovies = runCatching { FeedCache.getStale(appCtx, "latestMovies_$safe") }.getOrNull().orEmpty()
+                        .ifEmpty { runCatching { FeedCache.getStale(appCtx, "movies_$safe") }.getOrNull().orEmpty() }
                     val staleSections = linkedMapOf(
                         "trending" to runCatching { FeedCache.getStale(appCtx, "trending_$safe") }.getOrNull().orEmpty(),
+                        "latestAnime" to runCatching { FeedCache.getStale(appCtx, "latestAnime_$safe") }.getOrNull().orEmpty(),
+                        "latestMovies" to staleMovies,
                         "seasonal" to runCatching { FeedCache.getStale(appCtx, "seasonal_$safe") }.getOrNull().orEmpty(),
                         "popular" to runCatching { FeedCache.getStale(appCtx, "popular_$safe") }.getOrNull().orEmpty(),
                         "topRated" to runCatching { FeedCache.getStale(appCtx, "topRated_$safe") }.getOrNull().orEmpty(),
-                        "movies" to runCatching { FeedCache.getStale(appCtx, "movies_$safe") }.getOrNull().orEmpty()
+                        "movies" to staleMovies
                     )
                     if (!safe) {
                         staleSections["ecchi"] = runCatching { FeedCache.getStale(appCtx, "ecchi_$safe") }.getOrNull().orEmpty()
@@ -444,6 +454,40 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 filterYear = year,
                 filterSort = sort,
                 selectedStudio = studio.trim(),
+                selectedTab = HomeTab.KATALOG
+            )
+        }
+        loadCatalog(1)
+    }
+
+    fun browseLatestAnime() {
+        _uiState.update {
+            it.copy(
+                searchQuery = "",
+                selectedGenres = emptyList(),
+                selectedStudio = "",
+                filterFormat = "TV",
+                filterStatus = "ALL",
+                filterSeason = "ALL",
+                filterYear = 0,
+                filterSort = "START_DATE_DESC",
+                selectedTab = HomeTab.KATALOG
+            )
+        }
+        loadCatalog(1)
+    }
+
+    fun browseLatestMovies() {
+        _uiState.update {
+            it.copy(
+                searchQuery = "",
+                selectedGenres = emptyList(),
+                selectedStudio = "",
+                filterFormat = "MOVIE",
+                filterStatus = "ALL",
+                filterSeason = "ALL",
+                filterYear = 0,
+                filterSort = "START_DATE_DESC",
                 selectedTab = HomeTab.KATALOG
             )
         }

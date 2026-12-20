@@ -74,9 +74,18 @@ object AllAnimeClient {
         val isAdultOrEcchi = anime.isAdult || anime.genres.any {
             it.equals("Hentai", true) || it.equals("Ecchi", true) || it.equals("Erotica", true)
         }
+        val isClassicOrMovie = (anime.seasonYear in 1950..2012) || anime.format.equals("MOVIE", true)
         val titles = anime.allSearchTitles()
-        val queryLimit = if (isAdultOrEcchi) 4 else 2
-        val minScore = if (isAdultOrEcchi) 0.42 else 0.54
+        val queryLimit = when {
+            isAdultOrEcchi -> 4
+            isClassicOrMovie -> 3
+            else -> 2
+        }
+        val minScore = when {
+            isAdultOrEcchi -> 0.42
+            isClassicOrMovie -> 0.48
+            else -> 0.54
+        }
         val matchFormat = if (isAdultOrEcchi && anime.format.uppercase(Locale.US) in setOf("OVA", "ONA", "SPECIAL")) "" else anime.format
         for (q in TitleMatcher.buildCleanSearchQueries(titles).take(queryLimit)) {
             val vars = JSONObject().apply {

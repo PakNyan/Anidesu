@@ -90,8 +90,9 @@ object AniListClient {
         streamingEpisodes { title }
     """
 
-    private fun currentSeasonAndYear(): Pair<String, Int> {
-        val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jakarta"))
+    internal fun currentSeasonAndYear(
+        cal: Calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jakarta"))
+    ): Pair<String, Int> {
         val month = cal.get(Calendar.MONTH)
         val year = cal.get(Calendar.YEAR)
         val season = when (month) {
@@ -103,9 +104,29 @@ object AniListClient {
         return season to year
     }
 
+    internal fun previousSeasonAndYear(
+        cal: Calendar = Calendar.getInstance(TimeZone.getTimeZone("Asia/Jakarta"))
+    ): Pair<String, Int> {
+        val (curSeason, curYear) = currentSeasonAndYear(cal)
+        return when (curSeason) {
+            "WINTER" -> "FALL" to (curYear - 1)
+            "SPRING" -> "WINTER" to curYear
+            "SUMMER" -> "SPRING" to curYear
+            else -> "SUMMER" to curYear
+        }
+    }
+
+    private fun formatSeasonLabel(season: String, year: Int): String =
+        "${season.lowercase(Locale.US).replaceFirstChar { it.uppercase() }} $year"
+
     fun getCurrentSeasonLabel(): String {
         val (s, y) = currentSeasonAndYear()
-        return "${s.lowercase().replaceFirstChar { it.uppercase() }} $y"
+        return formatSeasonLabel(s, y)
+    }
+
+    fun getPreviousSeasonLabel(): String {
+        val (s, y) = previousSeasonAndYear()
+        return formatSeasonLabel(s, y)
     }
 
     private fun executeGraphQl(query: String, variables: JSONObject, dedupKey: String? = null): JSONObject? {
@@ -160,17 +181,20 @@ object AniListClient {
               trending: Page(page: 1, perPage: 16) {
                 media(type: ANIME, sort: TRENDING_DESC$adultFilter) { $MEDIA_FIELDS }
               }
+              latestAnime: Page(page: 1, perPage: 16) {
+                media(type: ANIME, format_in: [TV, TV_SHORT, ONA, OVA], status_in: [RELEASING, FINISHED], sort: [START_DATE_DESC, POPULARITY_DESC]$adultFilter) { $MEDIA_FIELDS }
+              }
+              latestMovies: Page(page: 1, perPage: 12) {
+                media(type: ANIME, format: MOVIE, status_in: [RELEASING, FINISHED], sort: [START_DATE_DESC, POPULARITY_DESC]$adultFilter) { $MEDIA_FIELDS }
+              }
               seasonal: Page(page: 1, perPage: 16) {
-                media(type: ANIME, season: ${'$'}season, seasonYear: ${'$'}year, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
+                media(type: ANIME, format_in: [TV, TV_SHORT, ONA, OVA], season: ${'$'}season, seasonYear: ${'$'}year, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
               }
               popular: Page(page: 1, perPage: 16) {
-                media(type: ANIME, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
+                media(type: ANIME, format_not: MOVIE, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
               }
               topRated: Page(page: 1, perPage: 16) {
                 media(type: ANIME, sort: SCORE_DESC$adultFilter) { $MEDIA_FIELDS }
-              }
-              movies: Page(page: 1, perPage: 12) {
-                media(type: ANIME, format: MOVIE, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
               }
               $extraNsfwPages
             }
@@ -179,20 +203,30 @@ object AniListClient {
             put("season", season)
             put("year", year)
         }
-        val root = executeGraphQl(q, vars, "home:$season:$year:$safeMode") ?: return emptyMap()
+        val root = executeGraphQl(q, vars, "home_v2:$season:$year:$safeMode") ?: return emptyMap()
         val data = root.optJSONObject("data") ?: return emptyMap()
+        return parseHomeDataJson(data, safeMode)
+    }
 
+    internal fun parseHomeDataJson(data: JSONObject, safeMode: Boolean): Map<String, List<Anime>> {
         fun parseSection(name: String): List<Anime> {
             val arr = data.optJSONObject(name)?.optJSONArray("media") ?: return emptyList()
             return parseMediaArray(arr, safeMode)
         }
 
+        val latestAnime = parseSection("latestAnime")
+            .filterNot { it.format.equals("MOVIE", true) }
+        val latestMovies = (parseSection("latestMovies").ifEmpty { parseSection("movies") })
+            .filter { it.format.equals("MOVIE", true) }
+
         val out = linkedMapOf(
             "trending" to parseSection("trending"),
-            "seasonal" to parseSection("seasonal"),
-            "popular" to parseSection("popular"),
+            "latestAnime" to latestAnime,
+            "latestMovies" to latestMovies,
+            "seasonal" to parseSection("seasonal").filterNot { it.format.equals("MOVIE", true) },
+            "popular" to parseSection("popular").filterNot { it.format.equals("MOVIE", true) },
             "topRated" to parseSection("topRated"),
-            "movies" to parseSection("movies")
+            "movies" to latestMovies
         )
         if (!safeMode) {
             out["ecchi"] = parseSection("ecchi")
@@ -203,36 +237,52 @@ object AniListClient {
 
     fun fetchOngoingThreeLane(safeMode: Boolean, page: Int = 1): Map<String, List<Anime>> {
         val (season, year) = currentSeasonAndYear()
+        val (prevSeason, prevYear) = previousSeasonAndYear()
         val adultFilter = if (safeMode) ", isAdult: false" else ""
         val q = """
-            query (${'$'}season: MediaSeason, ${'$'}year: Int, ${'$'}page: Int) {
-              seasonal: Page(page: ${'$'}page, perPage: 20) {
-                media(type: ANIME, status: RELEASING, season: ${'$'}season, seasonYear: ${'$'}year, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
+            query (${'$'}season: MediaSeason, ${'$'}year: Int, ${'$'}prevSeason: MediaSeason, ${'$'}prevYear: Int, ${'$'}page: Int) {
+              currentSeason: Page(page: ${'$'}page, perPage: 24) {
+                media(type: ANIME, format_not: MOVIE, season: ${'$'}season, seasonYear: ${'$'}year, status_in: [RELEASING, FINISHED], sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
               }
-              longRunning: Page(page: ${'$'}page, perPage: 20) {
-                media(type: ANIME, status: RELEASING, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
+              previousSeason: Page(page: ${'$'}page, perPage: 24) {
+                media(type: ANIME, format_not: MOVIE, season: ${'$'}prevSeason, seasonYear: ${'$'}prevYear, status_in: [RELEASING, FINISHED], sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
               }
-              upcoming: Page(page: ${'$'}page, perPage: 16) {
-                media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
+              longRunning: Page(page: ${'$'}page, perPage: 24) {
+                media(type: ANIME, format_in: [TV, ONA], status: RELEASING, sort: POPULARITY_DESC$adultFilter) { $MEDIA_FIELDS }
               }
             }
         """.trimIndent()
         val vars = JSONObject().apply {
             put("season", season)
             put("year", year)
+            put("prevSeason", prevSeason)
+            put("prevYear", prevYear)
             put("page", page)
         }
-        val root = executeGraphQl(q, vars, "ongoing:$season:$year:$page:$safeMode") ?: return emptyMap()
+        val root = executeGraphQl(q, vars, "ongoing_v2:$season:$year:$prevSeason:$prevYear:$page:$safeMode")
+            ?: return emptyMap()
         val data = root.optJSONObject("data") ?: return emptyMap()
-        val seasonal = parseMediaArray(data.optJSONObject("seasonal")?.optJSONArray("media"), safeMode)
-        val seasonalIds = seasonal.map { it.anilistId }.toSet()
+        return parseOngoingThreeLaneJson(data, safeMode)
+    }
+
+    internal fun parseOngoingThreeLaneJson(data: JSONObject, safeMode: Boolean): Map<String, List<Anime>> {
+        val currentRaw = parseMediaArray(data.optJSONObject("currentSeason")?.optJSONArray("media"), safeMode)
+        val currentReleasing = currentRaw.filter { it.status.equals("RELEASING", true) }
+        val currentSeason = if (currentReleasing.size >= 4) currentReleasing else currentRaw
+        val currentIds = currentSeason.map { it.anilistId }.toSet()
+
+        val prevRaw = parseMediaArray(data.optJSONObject("previousSeason")?.optJSONArray("media"), safeMode)
+            .filterNot { it.anilistId in currentIds }
+        val previousSeason = prevRaw.sortedBy { if (it.status.equals("RELEASING", true)) 0 else 1 }
+        val excludedIds = currentIds + previousSeason.map { it.anilistId }
+
         val longRunning = parseMediaArray(data.optJSONObject("longRunning")?.optJSONArray("media"), safeMode)
-            .filterNot { it.anilistId in seasonalIds }
-        val upcoming = parseMediaArray(data.optJSONObject("upcoming")?.optJSONArray("media"), safeMode)
+            .filterNot { it.anilistId in excludedIds }
+
         return mapOf(
-            "seasonal" to seasonal,
-            "longRunning" to longRunning,
-            "upcoming" to upcoming
+            "currentSeason" to currentSeason,
+            "previousSeason" to previousSeason,
+            "longRunning" to longRunning
         )
     }
 

@@ -67,8 +67,12 @@ object OpenSubtitlesClient {
             .header("Accept", "application/json")
             .build()
 
+        val fastClient = HttpClientProvider.getClient().newBuilder()
+            .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
         val out = ArrayList<SubtitleSearchResult>()
-        HttpClientProvider.getClient().newCall(req).execute().use { resp ->
+        fastClient.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful || resp.body == null) return emptyList()
             val body = resp.body!!.string().trim()
             if (!body.startsWith("[")) return emptyList()
@@ -101,7 +105,11 @@ object OpenSubtitlesClient {
                     .url(url)
                     .header("User-Agent", "TemporaryUserAgent")
                     .build()
-                HttpClientProvider.getClient().newCall(req).execute().use { resp ->
+                val fastClient = HttpClientProvider.getClient().newBuilder()
+                    .connectTimeout(4, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(7, java.util.concurrent.TimeUnit.SECONDS)
+                    .build()
+                fastClient.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful || resp.body == null) {
                         callback.onError("HTTP ${resp.code}")
                         return@Thread

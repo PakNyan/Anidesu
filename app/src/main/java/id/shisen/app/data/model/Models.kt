@@ -131,7 +131,27 @@ data class StreamServerOption(
     val headers: Map<String, String> = emptyMap(),
     val isHls: Boolean = true,
     val isWebEmbed: Boolean = false
-)
+) {
+    fun isHardsubOption(): Boolean {
+        val nameLow = name.lowercase()
+        val urlLow = url.lowercase()
+        if (nameLow.contains("softsub")) return false
+        return category.equals("id", ignoreCase = true) ||
+            nameLow.contains("hardsub") ||
+            nameLow.contains("otakudesu") ||
+            nameLow.contains("samehadaku") ||
+            nameLow.contains("anime-indo") ||
+            nameLow.contains("kuramanime") ||
+            nameLow.contains("putarin") ||
+            nameLow.contains("puterin") ||
+            urlLow.contains("putarin") ||
+            urlLow.contains("puterin") ||
+            urlLow.contains("samehadaku") ||
+            urlLow.contains("otakudesu") ||
+            urlLow.contains("anime-indo") ||
+            urlLow.contains("kuramanime")
+    }
+}
 
 data class StreamSource(
     val url: String,

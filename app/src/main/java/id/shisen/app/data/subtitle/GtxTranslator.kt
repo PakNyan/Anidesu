@@ -33,10 +33,15 @@ object GtxTranslator {
         fun onError()
     }
 
-    private const val BATCH_SIZE = 25
+    private const val FIRST_BATCH_SIZE = 10
+    private const val BATCH_SIZE = 30
     private const val RETRY_CHUNK_SIZE = 5
+    private const val MAX_WORKERS = 6
     private val TEXT_CACHE = ConcurrentHashMap<String, String>()
     private val P_TAG_RE = Pattern.compile("<p\\s+id=[\"']?\\s*(\\d+)\\s*[\"']?\\s*>(.*?)</p>", Pattern.DOTALL)
+
+    @Volatile
+    internal var baseEndpointsOverride: Array<String>? = null
 
     private val ENDPOINTS = arrayOf(
         "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=id",
@@ -45,6 +50,22 @@ object GtxTranslator {
         "https://translate.googleapis.com/translate_a/t?client=dict-chrome-ex&sl=en&tl=id",
         "https://translate.googleapis.com/translate_a/single?client=dict-chrome-ex&sl=en&tl=id&dt=t"
     )
+
+    internal fun activeEndpoints(): Array<String> = baseEndpointsOverride ?: ENDPOINTS
+
+    internal fun computeBatchRanges(totalCues: Int): List<IntRange> {
+        if (totalCues <= 0) return emptyList()
+        val ranges = ArrayList<IntRange>()
+        val firstEnd = minOf(FIRST_BATCH_SIZE, totalCues)
+        ranges.add(0 until firstEnd)
+        var startIdx = firstEnd
+        while (startIdx < totalCues) {
+            val endIdx = minOf(startIdx + BATCH_SIZE, totalCues)
+            ranges.add(startIdx until endIdx)
+            startIdx = endIdx
+        }
+        return ranges
+    }
 
     fun translateAsync(
         context: Context?,
@@ -71,7 +92,7 @@ object GtxTranslator {
             try {
                 var cacheFile: File? = null
                 if (context != null) {
-                    val suffix = if (isEnglishSource) "_gtx_id_v5" else "_gtx_id_${resolvedSourceLang}_v5"
+                    val suffix = if (isEnglishSource) "_gtx_id_v7" else "_gtx_id_${resolvedSourceLang}_v7"
                     val cacheKey = sha1("$sourceIdentifier|$glossarySignature$suffix")
                     val cacheDir = File(context.cacheDir, "sub_cache").apply { if (!exists()) mkdirs() }
                     cacheFile = File(cacheDir, "$cacheKey.json")
@@ -101,31 +122,29 @@ object GtxTranslator {
                 }
 
                 val client = HttpClientProvider.getClient().newBuilder()
-                    .connectTimeout(10, TimeUnit.SECONDS)
-                    .readTimeout(15, TimeUnit.SECONDS)
+                    .connectTimeout(4, TimeUnit.SECONDS)
+                    .readTimeout(8, TimeUnit.SECONDS)
+                    .callTimeout(10, TimeUnit.SECONDS)
                     .build()
 
                 val totalCues = cues.size
-                val ranges = ArrayList<IntRange>()
-                var startIdx = 0
-                while (startIdx < totalCues) {
-                    val endIdx = minOf(startIdx + BATCH_SIZE, totalCues)
-                    ranges.add(startIdx until endIdx)
-                    startIdx = endIdx
-                }
-
+                val ranges = computeBatchRanges(totalCues)
+                val endpoints = activeEndpoints()
                 val numBatches = ranges.size
                 val batchResults = arrayOfNulls<List<SubtitleCue>>(numBatches)
                 val completedCues = AtomicInteger(0)
                 val translatedTotal = AtomicInteger(0)
                 val lock = Any()
-                val pool = Executors.newFixedThreadPool(minOf(3, maxOf(1, numBatches)))
+                val pool = Executors.newFixedThreadPool(minOf(MAX_WORKERS, maxOf(1, numBatches)))
 
                 try {
                     val tasks = ranges.mapIndexed { bi, r ->
                         Callable {
                             val batch = cues.subList(r.first, r.last + 1)
-                            val trTexts = translateBatch(client, batch, maskPattern, canonicalLookup, resolvedSourceLang)
+                            val trTexts = translateBatch(
+                                client, batch, maskPattern, canonicalLookup, resolvedSourceLang,
+                                endpoints, startEpIdx = bi % maxOf(1, endpoints.size)
+                            )
                             val outBatch = ArrayList<SubtitleCue>(batch.size)
                             var batchTranslated = 0
                             for (j in batch.indices) {
@@ -183,19 +202,38 @@ object GtxTranslator {
 
     fun translateBatchSync(cues: List<SubtitleCue>): List<String> {
         if (cues.isEmpty()) return emptyList()
-        if (!HttpClientProvider.isNetworkAvailable()) return cues.map { it.text }
+        if (baseEndpointsOverride == null && !HttpClientProvider.isNetworkAvailable()) return cues.map { it.text }
         val client = HttpClientProvider.getClient().newBuilder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.SECONDS)
             .build()
         val canonicalLookup = HashMap<String, String>()
         val maskPattern = SmartLexicon.compileSafeGtxMaskPattern(null, canonicalLookup)
+        val endpoints = activeEndpoints()
+        val ranges = computeBatchRanges(cues.size)
+        if (ranges.size <= 1) {
+            return translateBatch(client, cues, maskPattern, canonicalLookup, "en", endpoints, 0)
+        }
+        val chunkOut = arrayOfNulls<List<String>>(ranges.size)
+        val pool = Executors.newFixedThreadPool(minOf(4, ranges.size))
+        try {
+            val tasks = ranges.mapIndexed { idx, r ->
+                Callable {
+                    val sub = cues.subList(r.first, r.last + 1)
+                    chunkOut[idx] = translateBatch(
+                        client, sub, maskPattern, canonicalLookup, "en", endpoints, idx % maxOf(1, endpoints.size)
+                    )
+                    null
+                }
+            }
+            pool.invokeAll(tasks).forEach { it.get() }
+        } finally {
+            pool.shutdownNow()
+        }
         val results = ArrayList<String>(cues.size)
-        var i = 0
-        while (i < cues.size) {
-            val end = minOf(i + BATCH_SIZE, cues.size)
-            results.addAll(translateBatch(client, cues.subList(i, end), maskPattern, canonicalLookup, "en"))
-            i = end
+        for (i in ranges.indices) {
+            results.addAll(chunkOut[i] ?: cues.subList(ranges[i].first, ranges[i].last + 1).map { it.text })
         }
         return results
     }
@@ -224,23 +262,25 @@ object GtxTranslator {
         batch: List<SubtitleCue>,
         maskPattern: Pattern?,
         canonicalLookup: Map<String, String>,
-        sourceLang: String
+        sourceLang: String,
+        endpoints: Array<String> = activeEndpoints(),
+        startEpIdx: Int = 0
     ): List<String> {
         val isEn = sourceLang.isEmpty() || sourceLang.equals("en", ignoreCase = true)
         val resolved = arrayOfNulls<String>(batch.size)
         val endpointUsed = translateSliceHtml(
-            client, batch, null, maskPattern, canonicalLookup, sourceLang, isEn, ENDPOINTS, 0, resolved
+            client, batch, null, maskPattern, canonicalLookup, sourceLang, isEn, endpoints, startEpIdx, resolved
         )
         val retryIndices = batch.indices.filter { needsRetry(batch[it].text, resolved[it], isEn) }
-        if (retryIndices.isNotEmpty()) {
-            val nextEp = (endpointUsed + 1) % ENDPOINTS.size
+        if (retryIndices.isNotEmpty() && endpoints.isNotEmpty()) {
+            val nextEp = (endpointUsed + 1) % endpoints.size
             var rStart = 0
             while (rStart < retryIndices.size) {
                 val rEnd = minOf(rStart + RETRY_CHUNK_SIZE, retryIndices.size)
                 val chunk = retryIndices.subList(rStart, rEnd)
                 val chunkOut = arrayOfNulls<String>(chunk.size)
                 translateSliceHtml(
-                    client, batch, chunk, maskPattern, canonicalLookup, sourceLang, isEn, ENDPOINTS, nextEp, chunkOut
+                    client, batch, chunk, maskPattern, canonicalLookup, sourceLang, isEn, endpoints, nextEp, chunkOut
                 )
                 for (k in chunk.indices) {
                     val origIdx = chunk[k]
@@ -251,8 +291,75 @@ object GtxTranslator {
                 }
                 rStart = rEnd
             }
+            val stillStuck = retryIndices.filter { needsRetry(batch[it].text, resolved[it], isEn) }
+            if (stillStuck.isNotEmpty()) {
+                val plainStartEp = (nextEp + 1) % endpoints.size
+                for (origIdx in stillStuck.take(10)) {
+                    val plain = translateSinglePlainFallback(
+                        client, batch[origIdx].text, sourceLang, isEn, endpoints, plainStartEp
+                    )
+                    if (!plain.isNullOrEmpty() && !needsRetry(batch[origIdx].text, plain, isEn)) {
+                        resolved[origIdx] = plain
+                    }
+                }
+            }
         }
         return batch.indices.map { i -> resolved[i]?.takeIf { it.isNotEmpty() } ?: batch[i].text }
+    }
+
+    private fun translateSinglePlainFallback(
+        client: OkHttpClient,
+        rawText: String,
+        sourceLang: String,
+        isEn: Boolean,
+        endpoints: Array<String>,
+        startEpIdx: Int
+    ): String? {
+        val pre = if (isEn) SmartLexicon.preprocessEnglishForGtx(rawText).trim() else rawText.trim()
+        if (pre.isEmpty()) return null
+        val safeSl = sourceLang.trim().lowercase(Locale.US).ifEmpty { "en" }
+        val maxEp = minOf(endpoints.size, 3)
+        for (attempt in 0 until maxEp) {
+            val epIdx = (startEpIdx + attempt) % endpoints.size
+            val endpoint = if (safeSl == "en") endpoints[epIdx] else endpoints[epIdx].replace("sl=en", "sl=$safeSl")
+            try {
+                val formBody = FormBody.Builder().add("q", pre).build()
+                val req = Request.Builder()
+                    .url(endpoint)
+                    .post(formBody)
+                    .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0")
+                    .header("Accept", "*/*")
+                    .build()
+                client.newCall(req).execute().use { resp ->
+                    val respBody = resp.body?.string()
+                    if (resp.isSuccessful && !respBody.isNullOrBlank()) {
+                        val candidate = decodeHtmlEntitiesFallback(extractJsonPayload(respBody)).trim()
+                        if (candidate.isNotEmpty() && !candidate.contains("<p id=") && !needsRetry(rawText, candidate, isEn)) {
+                            return candidate
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        return null
+    }
+
+    private fun decodeHtmlEntitiesFallback(raw: String): String {
+        return raw.replace(Regex("(?i)<br\\s*/?>"), "\n")
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&#x27;", "'")
+            .replace("&apos;", "'")
+            .replace("&ldquo;", "\"")
+            .replace("&rdquo;", "\"")
+            .replace("&lsquo;", "'")
+            .replace("&rsquo;", "'")
+            .replace("&hellip;", "...")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
     }
 
     private fun needsRetry(srcText: String, candidate: String?, isEn: Boolean): Boolean {
@@ -315,12 +422,7 @@ object GtxTranslator {
                             val valStr = runCatching {
                                 Html.fromHtml(rawVal.replace("\n", "<br>"), Html.FROM_HTML_MODE_LEGACY).toString()
                             }.getOrElse {
-                                rawVal.replace(Regex("(?i)<br\\s*/?>"), "\n")
-                                    .replace("&nbsp;", " ")
-                                    .replace("&amp;", "&")
-                                    .replace("&quot;", "\"")
-                                    .replace("&lt;", "<")
-                                    .replace("&gt;", ">")
+                                decodeHtmlEntitiesFallback(rawVal)
                             }
                             map[id] = SmartLexicon.unmaskProtectedTerms(valStr.trim(), slotList)
                         }

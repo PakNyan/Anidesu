@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
@@ -243,5 +244,9 @@ class SkipIntroOutroTest {
         assertFalse(AppSettings.isAutoSkipIntroEnabled(app))
         assertFalse(AppSettings.isAutoSkipOutroEnabled(app))
         composeRule.onNodeWithTag("settings_switch_auto_skip_outro").assertIsOff()
+
+        composeRule.onNodeWithTag("settings_check_update_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_trakteer_button").assertDoesNotExist()
+        composeRule.onNodeWithText("Trakteer").assertDoesNotExist()
     }
 }

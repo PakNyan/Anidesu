@@ -1,8 +1,6 @@
 package id.shisen.app.ui.settings
 
 import android.app.Activity
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,12 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Coffee
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.SdStorage
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -72,7 +68,6 @@ import id.shisen.app.data.network.HttpClientProvider
 import id.shisen.app.data.subtitle.AiSubtitleService
 import id.shisen.app.data.subtitle.SubtitleManager
 import id.shisen.app.util.AppSettings
-import id.shisen.app.util.DeviceUtils
 import id.shisen.app.util.DownloadStorageHelper
 import id.shisen.app.util.LocaleHelper
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +79,7 @@ import kotlinx.coroutines.withContext
 fun SettingsBottomSheet(
     onDismiss: () -> Unit,
     onOpenDownloads: () -> Unit,
-    onCheckUpdate: () -> Unit,
+    @Suppress("UNUSED_PARAMETER") onCheckUpdate: () -> Unit = {},
     onToast: (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -588,42 +583,6 @@ fun SettingsBottomSheet(
                 }
             }
 
-            // 8. Updates & Support
-            HorizontalDivider()
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        onDismiss()
-                        onCheckUpdate()
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("settings_check_update_button")
-                ) {
-                    Icon(Icons.Filled.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("v${DeviceUtils.getAppVersionName(context)}")
-                }
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("https://trakteer.id/asfaraguest"))
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("settings_trakteer_button")
-                ) {
-                    Icon(Icons.Filled.Coffee, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Trakteer")
-                }
-            }
             Spacer(Modifier.height(24.dp))
         }
     }

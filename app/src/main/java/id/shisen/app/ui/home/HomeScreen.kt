@@ -138,6 +138,8 @@ fun HomeScreen(
                     onAnimeClick = onAnimeClick,
                     onWatchNow = onWatchNow,
                     onSeeCatalog = { viewModel.selectTab(HomeTab.KATALOG) },
+                    onBrowseLatestAnime = viewModel::browseLatestAnime,
+                    onBrowseLatestMovies = viewModel::browseLatestMovies,
                     onBrowseGenre = viewModel::applySingleGenreAndBrowse,
                     onRefresh = { viewModel.loadHomeData(forceRefresh = true) },
                     onActiveAnimeChanged = { anime ->
@@ -267,7 +269,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun BerandaContent(
+internal fun BerandaContent(
     uiState: HomeUiState,
     layoutMode: String,
     gridColumns: Int,
@@ -279,6 +281,8 @@ private fun BerandaContent(
     onAnimeClick: (Anime) -> Unit,
     onWatchNow: (Anime) -> Unit,
     onSeeCatalog: () -> Unit,
+    onBrowseLatestAnime: () -> Unit = {},
+    onBrowseLatestMovies: () -> Unit = {},
     onBrowseGenre: (String) -> Unit = {},
     onRefresh: () -> Unit,
     onActiveAnimeChanged: ((Anime) -> Unit)? = null
@@ -286,13 +290,24 @@ private fun BerandaContent(
     val trending = uiState.homeSections["trending"].orEmpty()
     val heroItems = uiState.recommendedAnime.ifEmpty { trending }
     val seasonal = uiState.homeSections["seasonal"].orEmpty()
+    val latestAnime = uiState.homeSections["latestAnime"].orEmpty()
+        .filterNot { it.format.equals("MOVIE", true) }
+        .ifEmpty { seasonal.filterNot { it.format.equals("MOVIE", true) } }
     val popular = uiState.homeSections["popular"].orEmpty()
     val topRated = uiState.homeSections["topRated"].orEmpty()
-    val movies = uiState.homeSections["movies"].orEmpty()
+    val latestMovies = (uiState.homeSections["latestMovies"] ?: uiState.homeSections["movies"])
+        .orEmpty()
+        .filter { it.format.equals("MOVIE", true) }
+        .ifEmpty {
+            (trending + seasonal + popular + topRated)
+                .filter { it.format.equals("MOVIE", true) }
+                .distinctBy { it.slug }
+        }
     val ecchi = if (!safeModeEnabled) uiState.homeSections["ecchi"].orEmpty() else emptyList()
     val hentai = if (!safeModeEnabled) uiState.homeSections["hentai"].orEmpty() else emptyList()
+    var berandaFocus by remember { mutableStateOf("ALL") }
 
-    if (uiState.isLoadingHome && heroItems.isEmpty() && seasonal.isEmpty()) {
+    if (uiState.isLoadingHome && heroItems.isEmpty() && seasonal.isEmpty() && latestAnime.isEmpty() && latestMovies.isEmpty()) {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -309,7 +324,7 @@ private fun BerandaContent(
         return
     }
 
-    if (heroItems.isEmpty() && seasonal.isEmpty() && popular.isEmpty() && history.isEmpty()) {
+    if (heroItems.isEmpty() && latestAnime.isEmpty() && latestMovies.isEmpty() && seasonal.isEmpty() && popular.isEmpty() && history.isEmpty()) {
         EmptyCenterNotice(
             title = if (uiState.homeError) "Katalog Tidak Terhubung" else stringResource(R.string.empty_state_title),
             subtitle = "Periksa koneksi internet Anda lalu ketuk Muat Ulang untuk mengambil daftar anime terbaru.",
@@ -322,7 +337,7 @@ private fun BerandaContent(
     if (layoutMode == "editorial") {
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag("beranda_lazy_column"),
             contentPadding = PaddingValues(bottom = bottomSpacer),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -340,7 +355,13 @@ private fun BerandaContent(
             } else {
                 item { Spacer(Modifier.height(92.dp)) }
             }
-            if (history.isNotEmpty()) {
+            item {
+                BerandaFocusChipsRow(
+                    selectedFocus = berandaFocus,
+                    onSelectFocus = { berandaFocus = it }
+                )
+            }
+            if (berandaFocus == "ALL" && history.isNotEmpty()) {
                 item {
                     HistoryStripSection(
                         history = history,
@@ -349,21 +370,69 @@ private fun BerandaContent(
                     )
                 }
             }
-            item {
-                ShisenSectionHeader(
-                    title = "${stringResource(R.string.badge_this_season)} · ${uiState.seasonLabel}",
-                    actionLabel = stringResource(R.string.action_see_all),
-                    onActionClick = onSeeCatalog
-                )
+            if ((berandaFocus == "ALL" || berandaFocus == "LATEST_ANIME") && latestAnime.isNotEmpty()) {
+                item {
+                    ShisenSectionHeader(
+                        title = stringResource(R.string.section_latest_anime),
+                        actionLabel = stringResource(R.string.action_see_all),
+                        onActionClick = onBrowseLatestAnime,
+                        modifier = Modifier.testTag("section_header_latest_anime")
+                    )
+                }
+                val edAnimeList = if (berandaFocus == "LATEST_ANIME") latestAnime else latestAnime.take(6)
+                items(edAnimeList, key = { "ed_latest_${it.slug}" }) { anime ->
+                    AnimeEditorialWideCard(
+                        anime = anime,
+                        onClick = { onAnimeClick(anime) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
-            items(seasonal, key = { "ed_${it.slug}" }) { anime ->
-                AnimeEditorialWideCard(
-                    anime = anime,
-                    onClick = { onAnimeClick(anime) },
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
+            if ((berandaFocus == "ALL" || berandaFocus == "LATEST_MOVIES") && latestMovies.isNotEmpty()) {
+                item {
+                    ShisenSectionHeader(
+                        title = stringResource(R.string.section_latest_movies),
+                        actionLabel = stringResource(R.string.action_see_all),
+                        onActionClick = onBrowseLatestMovies,
+                        modifier = Modifier.testTag("section_header_latest_movies")
+                    )
+                }
+                val edMovieList = if (berandaFocus == "LATEST_MOVIES") latestMovies else latestMovies.take(6)
+                items(edMovieList, key = { "ed_movie_${it.slug}" }) { anime ->
+                    AnimeEditorialWideCard(
+                        anime = anime,
+                        onClick = { onAnimeClick(anime) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
             }
-            if (ecchi.isNotEmpty()) {
+            if (berandaFocus == "LATEST_MOVIES" && latestMovies.isEmpty()) {
+                item {
+                    EmptyCenterNotice(
+                        title = stringResource(R.string.section_latest_movies),
+                        subtitle = stringResource(R.string.empty_no_data_desc),
+                        actionLabel = "Muat Ulang",
+                        onAction = onRefresh
+                    )
+                }
+            }
+            if (berandaFocus == "ALL" && seasonal.isNotEmpty()) {
+                item {
+                    ShisenSectionHeader(
+                        title = "${stringResource(R.string.badge_this_season)} · ${uiState.seasonLabel}",
+                        actionLabel = stringResource(R.string.action_see_all),
+                        onActionClick = onSeeCatalog
+                    )
+                }
+                items(seasonal, key = { "ed_${it.slug}" }) { anime ->
+                    AnimeEditorialWideCard(
+                        anime = anime,
+                        onClick = { onAnimeClick(anime) },
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+            if (berandaFocus == "ALL" && ecchi.isNotEmpty()) {
                 item {
                     ShisenSectionHeader(
                         title = stringResource(R.string.section_ecchi),
@@ -380,7 +449,7 @@ private fun BerandaContent(
                     )
                 }
             }
-            if (hentai.isNotEmpty()) {
+            if (berandaFocus == "ALL" && hentai.isNotEmpty()) {
                 item {
                     ShisenSectionHeader(
                         title = stringResource(R.string.section_hentai),
@@ -403,16 +472,31 @@ private fun BerandaContent(
 
     if (layoutMode == "shelf") {
         val shelfLanes = buildList {
-            add(Triple("${stringResource(R.string.swimlane_highlights)} (${uiState.seasonLabel})", seasonal, onSeeCatalog))
-            add(Triple(stringResource(R.string.sort_popular), popular, onSeeCatalog))
-            add(Triple(stringResource(R.string.swimlane_top_rated), topRated, onSeeCatalog))
-            add(Triple(stringResource(R.string.filter_type_movie), movies, onSeeCatalog))
-            if (ecchi.isNotEmpty()) add(Triple(stringResource(R.string.section_ecchi), ecchi) { onBrowseGenre("Ecchi") })
-            if (hentai.isNotEmpty()) add(Triple(stringResource(R.string.section_hentai), hentai) { onBrowseGenre("Hentai") })
+            if ((berandaFocus == "ALL" || berandaFocus == "LATEST_ANIME") && latestAnime.isNotEmpty()) {
+                add(Triple(stringResource(R.string.section_latest_anime) to "section_header_latest_anime", latestAnime, onBrowseLatestAnime))
+            }
+            if ((berandaFocus == "ALL" || berandaFocus == "LATEST_MOVIES") && latestMovies.isNotEmpty()) {
+                add(Triple(stringResource(R.string.section_latest_movies) to "section_header_latest_movies", latestMovies, onBrowseLatestMovies))
+            }
+            if (berandaFocus == "ALL" && seasonal.isNotEmpty()) {
+                add(Triple("${stringResource(R.string.swimlane_highlights)} (${uiState.seasonLabel})" to "section_header_seasonal", seasonal, onSeeCatalog))
+            }
+            if (berandaFocus == "ALL" && popular.isNotEmpty()) {
+                add(Triple(stringResource(R.string.sort_popular) to "section_header_popular", popular, onSeeCatalog))
+            }
+            if (berandaFocus == "ALL" && topRated.isNotEmpty()) {
+                add(Triple(stringResource(R.string.swimlane_top_rated) to "section_header_top_rated", topRated, onSeeCatalog))
+            }
+            if (berandaFocus == "ALL" && ecchi.isNotEmpty()) {
+                add(Triple(stringResource(R.string.section_ecchi) to "section_header_ecchi", ecchi) { onBrowseGenre("Ecchi") })
+            }
+            if (berandaFocus == "ALL" && hentai.isNotEmpty()) {
+                add(Triple(stringResource(R.string.section_hentai) to "section_header_hentai", hentai) { onBrowseGenre("Hentai") })
+            }
         }
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag("beranda_lazy_column"),
             contentPadding = PaddingValues(bottom = bottomSpacer),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -430,7 +514,13 @@ private fun BerandaContent(
             } else {
                 item { Spacer(Modifier.height(92.dp)) }
             }
-            if (history.isNotEmpty()) {
+            item {
+                BerandaFocusChipsRow(
+                    selectedFocus = berandaFocus,
+                    onSelectFocus = { berandaFocus = it }
+                )
+            }
+            if (berandaFocus == "ALL" && history.isNotEmpty()) {
                 item {
                     HistoryStripSection(
                         history = history,
@@ -439,10 +529,16 @@ private fun BerandaContent(
                     )
                 }
             }
-            shelfLanes.forEach { (title, list, laneAction) ->
+            shelfLanes.forEach { (titleAndTag, list, laneAction) ->
+                val (title, tag) = titleAndTag
                 if (list.isNotEmpty()) {
                     item {
-                        ShisenSectionHeader(title = title, actionLabel = stringResource(R.string.action_see_all), onActionClick = laneAction)
+                        ShisenSectionHeader(
+                            title = title,
+                            actionLabel = stringResource(R.string.action_see_all),
+                            onActionClick = laneAction,
+                            modifier = Modifier.testTag(tag)
+                        )
                         Spacer(Modifier.height(8.dp))
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp),
@@ -464,6 +560,10 @@ private fun BerandaContent(
     }
 
     // Default "original" and "compact" feeds with full-bleed frameless recommendation hero on top
+    val latestAnimeLimit = if (berandaFocus == "LATEST_ANIME") latestAnime.size else gridColumns * 2
+    val latestMovieLimit = if (berandaFocus == "LATEST_MOVIES") latestMovies.size else gridColumns * 2
+    val latestAnimeRows = latestAnime.take(latestAnimeLimit).chunked(gridColumns)
+    val latestMovieRows = latestMovies.take(latestMovieLimit).chunked(gridColumns)
     val seasonalRows = seasonal.chunked(gridColumns)
     val popularRows = popular.take(12).chunked(gridColumns)
     val ecchiRows = ecchi.take(gridColumns * 2).chunked(gridColumns)
@@ -471,7 +571,7 @@ private fun BerandaContent(
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("beranda_lazy_column"),
         contentPadding = PaddingValues(bottom = bottomSpacer),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -489,7 +589,13 @@ private fun BerandaContent(
         } else {
             item { Spacer(Modifier.height(92.dp)) }
         }
-        if (history.isNotEmpty()) {
+        item {
+            BerandaFocusChipsRow(
+                selectedFocus = berandaFocus,
+                onSelectFocus = { berandaFocus = it }
+            )
+        }
+        if (berandaFocus == "ALL" && history.isNotEmpty()) {
             item {
                 HistoryStripSection(
                     history = history,
@@ -498,46 +604,118 @@ private fun BerandaContent(
                 )
             }
         }
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "${stringResource(R.string.badge_this_season)} · ${uiState.seasonLabel}",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+        if ((berandaFocus == "ALL" || berandaFocus == "LATEST_ANIME") && latestAnimeRows.isNotEmpty()) {
+            item {
+                ShisenSectionHeader(
+                    title = stringResource(R.string.section_latest_anime),
+                    actionLabel = stringResource(R.string.action_see_all),
+                    onActionClick = onBrowseLatestAnime,
+                    modifier = Modifier.testTag("section_header_latest_anime")
                 )
-                TextButton(onClick = onRefresh) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.action_see_all).replace(" ›", ""))
+            }
+            items(latestAnimeRows, key = { row -> "la_${row.first().slug}" }) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    row.forEach { anime ->
+                        AnimePosterCard(
+                            anime = anime,
+                            showReleaseYear = true,
+                            onClick = { onAnimeClick(anime) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat((gridColumns - row.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
-        items(seasonalRows, key = { row -> "sr_${row.first().slug}" }) { row ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                row.forEach { anime ->
-                    AnimePosterCard(
-                        anime = anime,
-                        onClick = { onAnimeClick(anime) },
-                        modifier = Modifier.weight(1f)
+        if ((berandaFocus == "ALL" || berandaFocus == "LATEST_MOVIES") && latestMovieRows.isNotEmpty()) {
+            item {
+                ShisenSectionHeader(
+                    title = stringResource(R.string.section_latest_movies),
+                    actionLabel = stringResource(R.string.action_see_all),
+                    onActionClick = onBrowseLatestMovies,
+                    modifier = Modifier.padding(top = 6.dp).testTag("section_header_latest_movies")
+                )
+            }
+            items(latestMovieRows, key = { row -> "lm_${row.first().slug}" }) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    row.forEach { anime ->
+                        AnimePosterCard(
+                            anime = anime,
+                            showReleaseYear = true,
+                            onClick = { onAnimeClick(anime) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat((gridColumns - row.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        if (berandaFocus == "LATEST_MOVIES" && latestMovieRows.isEmpty()) {
+            item {
+                EmptyCenterNotice(
+                    title = stringResource(R.string.section_latest_movies),
+                    subtitle = stringResource(R.string.empty_no_data_desc),
+                    actionLabel = "Muat Ulang",
+                    onAction = onRefresh
+                )
+            }
+        }
+        if (berandaFocus == "ALL" && seasonalRows.isNotEmpty()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "${stringResource(R.string.badge_this_season)} · ${uiState.seasonLabel}",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
+                    TextButton(onClick = onRefresh) {
+                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_see_all).replace(" ›", ""))
+                    }
                 }
-                repeat((gridColumns - row.size).coerceAtLeast(0)) {
-                    Spacer(modifier = Modifier.weight(1f))
+            }
+            items(seasonalRows, key = { row -> "sr_${row.first().slug}" }) { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    row.forEach { anime ->
+                        AnimePosterCard(
+                            anime = anime,
+                            onClick = { onAnimeClick(anime) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    repeat((gridColumns - row.size).coerceAtLeast(0)) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
-        if (popularRows.isNotEmpty()) {
+        if (berandaFocus == "ALL" && popularRows.isNotEmpty()) {
             item {
                 Text(
                     text = stringResource(R.string.sort_popular),
@@ -566,7 +744,7 @@ private fun BerandaContent(
                 }
             }
         }
-        if (ecchiRows.isNotEmpty()) {
+        if (berandaFocus == "ALL" && ecchiRows.isNotEmpty()) {
             item {
                 ShisenSectionHeader(
                     title = stringResource(R.string.section_ecchi),
@@ -595,7 +773,7 @@ private fun BerandaContent(
                 }
             }
         }
-        if (hentaiRows.isNotEmpty()) {
+        if (berandaFocus == "ALL" && hentaiRows.isNotEmpty()) {
             item {
                 ShisenSectionHeader(
                     title = stringResource(R.string.section_hentai),
@@ -628,6 +806,31 @@ private fun BerandaContent(
 }
 
 @Composable
+private fun BerandaFocusChipsRow(
+    selectedFocus: String,
+    onSelectFocus: (String) -> Unit
+) {
+    val options = listOf(
+        "ALL" to stringResource(R.string.beranda_focus_all),
+        "LATEST_ANIME" to stringResource(R.string.section_latest_anime),
+        "LATEST_MOVIES" to stringResource(R.string.section_latest_movies)
+    )
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(options) { (key, label) ->
+            FilterChip(
+                selected = selectedFocus == key,
+                onClick = { onSelectFocus(key) },
+                label = { Text(label, fontWeight = FontWeight.SemiBold) },
+                modifier = Modifier.testTag("beranda_chip_${key.lowercase()}")
+            )
+        }
+    }
+}
+
+@Composable
 private fun HistoryStripSection(
     history: List<Anime>,
     onAnimeClick: (Anime) -> Unit,
@@ -653,7 +856,7 @@ private fun HistoryStripSection(
 }
 
 @Composable
-private fun TayangContent(
+internal fun TayangContent(
     uiState: HomeUiState,
     gridColumns: Int,
     bottomSpacer: androidx.compose.ui.unit.Dp,
@@ -671,6 +874,10 @@ private fun TayangContent(
         }
         return
     }
+
+    val showCur = (uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "SEASONAL") && cur.isNotEmpty()
+    val showPrev = (uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "PREVIOUS") && prev.isNotEmpty()
+    val showLong = (uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "LONG") && longRun.isNotEmpty()
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(gridColumns),
@@ -691,40 +898,56 @@ private fun TayangContent(
                     FilterChip(
                         selected = uiState.ongoingFilter == key,
                         onClick = { onFilterChanged(key) },
-                        label = { Text(label) }
+                        label = { Text(label) },
+                        modifier = Modifier.testTag("tayang_filter_$key")
                     )
                 }
             }
         }
 
-        if ((uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "SEASONAL") && cur.isNotEmpty()) {
+        if (showCur) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(R.string.lane_cur), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "${stringResource(R.string.lane_cur)} · ${uiState.seasonLabel}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("tayang_header_current")
+                )
             }
             items(cur, key = { "cur_${it.slug}" }) { anime ->
                 AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
             }
         }
 
-        if ((uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "PREVIOUS") && prev.isNotEmpty()) {
+        if (showPrev) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(R.string.lane_prev), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "${stringResource(R.string.lane_prev)} · ${uiState.previousSeasonLabel}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("tayang_header_previous")
+                )
             }
             items(prev, key = { "prev_${it.slug}" }) { anime ->
                 AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
             }
         }
 
-        if ((uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "LONG") && longRun.isNotEmpty()) {
+        if (showLong) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(stringResource(R.string.lane_long), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = stringResource(R.string.lane_long),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.testTag("tayang_header_long")
+                )
             }
             items(longRun, key = { "long_${it.slug}" }) { anime ->
                 AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
             }
         }
 
-        if (cur.isEmpty() && prev.isEmpty() && longRun.isEmpty() && !uiState.isLoadingOngoing) {
+        if (!showCur && !showPrev && !showLong && !uiState.isLoadingOngoing) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyCenterNotice(
                     title = stringResource(R.string.empty_state_title),

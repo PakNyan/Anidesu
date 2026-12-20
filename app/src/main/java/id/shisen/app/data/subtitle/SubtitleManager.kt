@@ -281,15 +281,11 @@ class SubtitleManager(private val context: Context) {
         listener?.onSubtitleStatusChanged("Mencari subtitle Indonesia & fansub...", true)
 
         Thread {
+            val parallelPool = java.util.concurrent.Executors.newFixedThreadPool(4)
             try {
                 val isOnline = HttpClientProvider.isNetworkAvailable(context)
                 val hasAiKey = AiSubtitleService.hasAiConfig(context)
-                var baseEnCues = lastEnglishCues.ifEmpty {
-                    if (isOnline && enTrack != null && enTrack.url.isNotBlank()) {
-                        runCatching { fetchTrackCues(enTrack.url) }.getOrElse { emptyList() }
-                    } else emptyList()
-                }
-                if (baseEnCues.isNotEmpty()) lastEnglishCues = baseEnCues
+                var baseEnCues = lastEnglishCues
 
                 if (!isOnline && baseEnCues.isEmpty()) {
                     if (seq == loadSeq.get()) {
@@ -300,37 +296,60 @@ class SubtitleManager(private val context: Context) {
                     return@Thread
                 }
 
+                val isMovie = anime.format.equals("MOVIE", true)
+                val skipIdFansub = !isOnline || (forceAiRefresh && hasAiKey && (baseEnCues.isNotEmpty() || (enTrack != null && enTrack.url.isNotBlank())))
+
+                // Jalankan pengunduhan track EN, AnimeTosho ID, dan OpenSubtitles ID secara paralel (tanpa menunggu berurutan)
+                val enTrackFuture = if (isOnline && baseEnCues.isEmpty() && enTrack != null && enTrack.url.isNotBlank()) {
+                    parallelPool.submit(java.util.concurrent.Callable {
+                        runCatching { fetchTrackCues(enTrack.url) }.getOrElse { emptyList() }
+                    })
+                } else null
+
+                val toshoIdFuture = if (!skipIdFansub) {
+                    parallelPool.submit(java.util.concurrent.Callable {
+                        fetchFirstValidExternalCues(
+                            animeTitle = anime.displayTitle(),
+                            epNumber = epNumber,
+                            isMovie = isMovie,
+                            langMode = "id",
+                            preferOpenSubtitles = false,
+                            seq = seq
+                        )
+                    })
+                } else null
+
+                val openSubIdFuture = if (!skipIdFansub) {
+                    parallelPool.submit(java.util.concurrent.Callable {
+                        fetchFirstValidExternalCues(
+                            animeTitle = anime.displayTitle(),
+                            epNumber = epNumber,
+                            isMovie = isMovie,
+                            langMode = "id",
+                            preferOpenSubtitles = true,
+                            seq = seq
+                        )
+                    })
+                } else null
+
+                if (enTrackFuture != null) {
+                    baseEnCues = runCatching { enTrackFuture.get(4500, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrElse { emptyList() }
+                    if (baseEnCues.isNotEmpty()) lastEnglishCues = baseEnCues
+                }
+
                 if (seq != loadSeq.get()) return@Thread
 
-                val isMovie = anime.format.equals("MOVIE", true)
-                // Saat forceAiRefresh + BYOK AI aktif, utamakan jalur GTX+/AI jika sumber EN tersedia
-                if (isOnline && !(forceAiRefresh && hasAiKey && baseEnCues.isNotEmpty())) {
-                    // 1. Cek AnimeTosho Fansub ID (selaras timing & isi gap terjemahan saja!)
-                    val toshoId = runCatching {
-                        AnimeToshoClient.searchSync(anime.displayTitle(), epNumber, isMovie, "id")
-                    }.getOrElse { emptyList() }
-
-                    for (cand in toshoId.take(2)) {
-                        var loaded: List<SubtitleCue>? = null
-                        val latch = java.util.concurrent.CountDownLatch(1)
-                        AnimeToshoClient.downloadAndParseAsync(cand.downloadUrl, object : AnimeToshoClient.DownloadCallback {
-                            override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
-                            override fun onError(error: String) { latch.countDown() }
-                        })
-                        latch.await(6, java.util.concurrent.TimeUnit.SECONDS)
-                        if (seq != loadSeq.get()) return@Thread
-                        val extCues = loaded
-                        if (!extCues.isNullOrEmpty()) {
-                            val merged = mergeFansubWithGapsIfValid(baseEnCues, extCues)
-                            if (merged != null) {
-                                if (forceAiRefresh && hasAiKey) {
-                                    // Coba cari EN cues jika belum ada agar AI tetap bisa dipakai
-                                    val resolvedEn = resolveEnglishCues(enTrack, anime, epNumber)
-                                    if (resolvedEn.isNotEmpty()) {
-                                        baseEnCues = resolvedEn
-                                        break
-                                    }
-                                }
+                if (!skipIdFansub) {
+                    val toshoCues = runCatching { toshoIdFuture?.get(3500, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull()
+                    if (seq != loadSeq.get()) return@Thread
+                    if (!toshoCues.isNullOrEmpty()) {
+                        val merged = mergeFansubWithGapsIfValid(baseEnCues, toshoCues)
+                        if (merged != null) {
+                            if (forceAiRefresh && hasAiKey) {
+                                val resolvedEn = resolveEnglishCues(enTrack, anime, epNumber)
+                                if (resolvedEn.isNotEmpty()) baseEnCues = resolvedEn
+                            }
+                            if (!(forceAiRefresh && hasAiKey && baseEnCues.isNotEmpty())) {
                                 currentCues = merged
                                 isSyncingOrTranslating = false
                                 listener?.onSubtitleStatusChanged(null, false)
@@ -340,44 +359,28 @@ class SubtitleManager(private val context: Context) {
                         }
                     }
 
-                    // 2. Cek OpenSubtitles ID (hanya jika belum dapat baseEnCues untuk refresh AI)
-                    if (isOnline && !(forceAiRefresh && hasAiKey && baseEnCues.isNotEmpty())) {
-                        val openSubs = runCatching {
-                            OpenSubtitlesClient.searchSync(anime.displayTitle(), epNumber, isMovie, "id")
-                        }.getOrElse { emptyList() }
-                        for (cand in openSubs.take(2)) {
-                            var loaded: List<SubtitleCue>? = null
-                            val latch = java.util.concurrent.CountDownLatch(1)
-                            OpenSubtitlesClient.downloadAndParseAsync(cand.downloadUrl, object : OpenSubtitlesClient.DownloadCallback {
-                                override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
-                                override fun onError(error: String) { latch.countDown() }
-                            })
-                            latch.await(6, java.util.concurrent.TimeUnit.SECONDS)
-                            if (seq != loadSeq.get()) return@Thread
-                            val extCues = loaded
-                            if (!extCues.isNullOrEmpty()) {
-                                val normalized = SmartLexicon.automateOpenSubtitlesPronouns(extCues)
-                                val merged = mergeFansubWithGapsIfValid(baseEnCues, normalized)
-                                if (merged != null) {
-                                    if (forceAiRefresh && hasAiKey) {
-                                        val resolvedEn = resolveEnglishCues(enTrack, anime, epNumber)
-                                        if (resolvedEn.isNotEmpty()) {
-                                            baseEnCues = resolvedEn
-                                            break
-                                        }
-                                    }
-                                    currentCues = merged
-                                    isSyncingOrTranslating = false
-                                    listener?.onSubtitleStatusChanged(null, false)
-                                    listener?.onCuesReady(merged, "SmartFansub & Lexicon ID")
-                                    return@Thread
-                                }
+                    val openCues = runCatching { openSubIdFuture?.get(2800, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull()
+                    if (seq != loadSeq.get()) return@Thread
+                    if (!openCues.isNullOrEmpty()) {
+                        val normalized = SmartLexicon.automateOpenSubtitlesPronouns(openCues)
+                        val merged = mergeFansubWithGapsIfValid(baseEnCues, normalized)
+                        if (merged != null) {
+                            if (forceAiRefresh && hasAiKey) {
+                                val resolvedEn = resolveEnglishCues(enTrack, anime, epNumber)
+                                if (resolvedEn.isNotEmpty()) baseEnCues = resolvedEn
+                            }
+                            if (!(forceAiRefresh && hasAiKey && baseEnCues.isNotEmpty())) {
+                                currentCues = merged
+                                isSyncingOrTranslating = false
+                                listener?.onSubtitleStatusChanged(null, false)
+                                listener?.onCuesReady(merged, "SmartFansub & Lexicon ID")
+                                return@Thread
                             }
                         }
                     }
                 }
 
-                // 3. Fallback: Cari English cues jika baseEnCues masih kosong agar terjemahan GTX+ / AI tetap berjalan
+                // 3. Fallback paralel: Cari English cues jika baseEnCues masih kosong agar terjemahan GTX+ / AI tetap berjalan
                 if (baseEnCues.isEmpty()) {
                     baseEnCues = resolveEnglishCues(enTrack, anime, epNumber)
                 }
@@ -392,16 +395,18 @@ class SubtitleManager(private val context: Context) {
                 }
 
                 val sourceId = "${anime.slug}_ep$epNumber"
-                val protectedGlossary = if (hasAiKey) {
-                    listener?.onSubtitleStatusChanged("Mengekstrak istilah anime...", true)
-                    aiService.extractProtectedGlossarySync(
-                        context = context,
-                        sourceIdentifier = sourceId,
-                        animeTitle = anime.displayTitle(),
-                        enCues = baseEnCues,
-                        forceRefresh = forceAiRefresh,
-                        isCancelled = { seq != loadSeq.get() }
-                    )
+                // Ekstraksi glosarium dijalankan di background sambil GTX+ langsung mulai menerjemahkan tanpa menunggu AI selesai dulu
+                val glossaryFuture = if (hasAiKey) {
+                    parallelPool.submit(java.util.concurrent.Callable {
+                        aiService.extractProtectedGlossarySync(
+                            context = context,
+                            sourceIdentifier = sourceId,
+                            animeTitle = anime.displayTitle(),
+                            enCues = baseEnCues,
+                            forceRefresh = forceAiRefresh,
+                            isCancelled = { seq != loadSeq.get() }
+                        )
+                    })
                 } else null
 
                 if (seq != loadSeq.get()) return@Thread
@@ -411,7 +416,7 @@ class SubtitleManager(private val context: Context) {
                     context = context,
                     sourceIdentifier = sourceId,
                     cues = baseEnCues,
-                    protectedTerms = protectedGlossary,
+                    protectedTerms = SmartLexicon.CORE_PROTECTED_TERMS.toList(),
                     sourceLang = "en",
                     forceRefresh = forceAiRefresh,
                     callback = object : GtxTranslator.TranslateCallback {
@@ -440,12 +445,15 @@ class SubtitleManager(private val context: Context) {
                             }
                             listener?.onCuesReady(sanitized, "SmartFansub & Lexicon ID")
                             listener?.onSubtitleStatusChanged("Menghaluskan dialog AI (TLC)...", true)
+                            val episodeGlossary = runCatching {
+                                glossaryFuture?.get(1200, java.util.concurrent.TimeUnit.MILLISECONDS)
+                            }.getOrNull() ?: SmartLexicon.CORE_PROTECTED_TERMS.toList()
                             aiService.refineWithTlcAsync(
                                 context = context,
                                 sourceIdentifier = sourceId,
                                 enCues = baseEnCues,
                                 draftCues = sanitized,
-                                episodeGlossary = protectedGlossary,
+                                episodeGlossary = episodeGlossary,
                                 forceRefresh = forceAiRefresh,
                                 isCancelled = { seq != loadSeq.get() },
                                 callback = object : AiSubtitleService.TranslateCuesCallback {
@@ -495,6 +503,8 @@ class SubtitleManager(private val context: Context) {
                     listener?.onSubtitleStatusChanged(null, false)
                     listener?.onError(e.message ?: "Gagal memuat subtitle")
                 }
+            } finally {
+                parallelPool.shutdown()
             }
         }.start()
     }
@@ -635,6 +645,44 @@ class SubtitleManager(private val context: Context) {
         )
     }
 
+    private fun fetchFirstValidExternalCues(
+        animeTitle: String,
+        epNumber: Int,
+        isMovie: Boolean,
+        langMode: String,
+        preferOpenSubtitles: Boolean,
+        seq: Int
+    ): List<SubtitleCue>? {
+        val urls: List<String> = if (preferOpenSubtitles) {
+            runCatching {
+                OpenSubtitlesClient.searchSync(animeTitle, epNumber, isMovie, langMode)
+            }.getOrElse { emptyList() }.take(2).map { it.downloadUrl }
+        } else {
+            runCatching {
+                AnimeToshoClient.searchSync(animeTitle, epNumber, isMovie, langMode)
+            }.getOrElse { emptyList() }.take(2).map { it.downloadUrl }
+        }
+        for (dlUrl in urls) {
+            if (seq != loadSeq.get()) return null
+            var loaded: List<SubtitleCue>? = null
+            val latch = java.util.concurrent.CountDownLatch(1)
+            if (preferOpenSubtitles) {
+                OpenSubtitlesClient.downloadAndParseAsync(dlUrl, object : OpenSubtitlesClient.DownloadCallback {
+                    override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
+                    override fun onError(error: String) { latch.countDown() }
+                })
+            } else {
+                AnimeToshoClient.downloadAndParseAsync(dlUrl, object : AnimeToshoClient.DownloadCallback {
+                    override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
+                    override fun onError(error: String) { latch.countDown() }
+                })
+            }
+            latch.await(3200, java.util.concurrent.TimeUnit.MILLISECONDS)
+            if (!loaded.isNullOrEmpty()) return loaded
+        }
+        return null
+    }
+
     private fun resolveEnglishCues(
         enTrack: SubtitleTrack?,
         anime: Anime,
@@ -656,41 +704,30 @@ class SubtitleManager(private val context: Context) {
             return emptyList()
         }
         val isMovie = anime.format.equals("MOVIE", true)
-        val toshoEn = runCatching {
-            AnimeToshoClient.searchSync(anime.displayTitle(), epNumber, isMovie, "en")
-        }.getOrElse { emptyList() }
-        for (cand in toshoEn.take(2)) {
-            var loaded: List<SubtitleCue>? = null
-            val latch = java.util.concurrent.CountDownLatch(1)
-            AnimeToshoClient.downloadAndParseAsync(cand.downloadUrl, object : AnimeToshoClient.DownloadCallback {
-                override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
-                override fun onError(error: String) { latch.countDown() }
-            })
-            latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
-            val ext = loaded
-            if (!ext.isNullOrEmpty()) {
-                lastEnglishCues = ext
-                return ext
+        val seqNow = loadSeq.get()
+        val enPool = java.util.concurrent.Executors.newFixedThreadPool(2)
+        return try {
+            val ecs = java.util.concurrent.ExecutorCompletionService<List<SubtitleCue>?>(enPool)
+            ecs.submit {
+                fetchFirstValidExternalCues(anime.displayTitle(), epNumber, isMovie, "en", preferOpenSubtitles = false, seq = seqNow)
             }
-        }
-        val openSubsEn = runCatching {
-            OpenSubtitlesClient.searchSync(anime.displayTitle(), epNumber, isMovie, "en")
-        }.getOrElse { emptyList() }
-        for (cand in openSubsEn.take(2)) {
-            var loaded: List<SubtitleCue>? = null
-            val latch = java.util.concurrent.CountDownLatch(1)
-            OpenSubtitlesClient.downloadAndParseAsync(cand.downloadUrl, object : OpenSubtitlesClient.DownloadCallback {
-                override fun onSuccess(cues: List<SubtitleCue>) { loaded = cues; latch.countDown() }
-                override fun onError(error: String) { latch.countDown() }
-            })
-            latch.await(5, java.util.concurrent.TimeUnit.SECONDS)
-            val ext = loaded
-            if (!ext.isNullOrEmpty()) {
-                lastEnglishCues = ext
-                return ext
+            ecs.submit {
+                fetchFirstValidExternalCues(anime.displayTitle(), epNumber, isMovie, "en", preferOpenSubtitles = true, seq = seqNow)
             }
+            val deadline = System.currentTimeMillis() + 5000L
+            for (i in 0 until 2) {
+                val rem = (deadline - System.currentTimeMillis()).coerceAtLeast(100L)
+                val done = ecs.poll(rem, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
+                val ext = runCatching { done.get() }.getOrNull()
+                if (!ext.isNullOrEmpty()) {
+                    lastEnglishCues = ext
+                    return ext
+                }
+            }
+            emptyList()
+        } finally {
+            enPool.shutdownNow()
         }
-        return emptyList()
     }
 
     private fun mergeFansubWithGapsIfValid(
