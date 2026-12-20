@@ -103,11 +103,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
@@ -385,6 +388,20 @@ fun PlayerScreen(
                 if (!isPlayerReleased.get()) isPlaying = playing
             }
 
+            override fun onTracksChanged(tracks: Tracks) {
+                if (isPlayerReleased.get()) return
+                val heights = buildSet {
+                    for (group in tracks.groups) {
+                        if (group.type != C.TRACK_TYPE_VIDEO) continue
+                        for (i in 0 until group.length) {
+                            val h = group.getTrackFormat(i).height
+                            if (h in 144..4320) add(h)
+                        }
+                    }
+                }.sortedDescending()
+                viewModel.updateAdaptiveVideoHeights(heights)
+            }
+
             override fun onPlayerError(error: PlaybackException) {
                 if (isPlayerReleased.get()) return
                 isBuffering = false
@@ -460,6 +477,11 @@ fun PlayerScreen(
         if (!isPlayerReleased.get()) {
             runCatching { exoPlayer.playbackParameters = PlaybackParameters(uiState.currentSpeed) }
         }
+    }
+
+    LaunchedEffect(exoPlayer, uiState.selectedAdaptiveHeight, uiState.streamReloadToken) {
+        if (isPlayerReleased.get()) return@LaunchedEffect
+        applyAdaptiveHeightSelection(exoPlayer, uiState.selectedAdaptiveHeight)
     }
 
     LaunchedEffect(exoPlayer, activeSource?.url) {
@@ -671,6 +693,7 @@ fun PlayerScreen(
                 onOpenSubtitleSheet = { showSubtitleSheet = true },
                 onOpenServerSpeedSheet = { showServerSpeedSheet = true },
                 onOpenQualitySheet = { showQualitySheet = true },
+                onSelectResolution = viewModel::selectResolutionChoice,
                 onOpenSleepSheet = { showSleepSheet = true },
                 onEnterFullscreen = { isFullscreen = true },
                 modifier = Modifier.weight(1f)
@@ -746,7 +769,7 @@ fun PlayerScreen(
     if (showQualitySheet) {
         QualityPickerSheet(
             uiState = uiState,
-            onSelectQuality = viewModel::selectQuality,
+            onSelectResolution = viewModel::selectResolutionChoice,
             onDismiss = { showQualitySheet = false }
         )
     }
@@ -1342,6 +1365,39 @@ private fun VideoPlayerSurface(
                 }
             }
         }
+    }
+}
+
+private fun applyAdaptiveHeightSelection(exoPlayer: ExoPlayer, targetHeightPx: Int?) {
+    runCatching {
+        val builder = exoPlayer.trackSelectionParameters.buildUpon()
+            .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+        if (targetHeightPx == null || targetHeightPx <= 0) {
+            builder
+                .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                .setMinVideoSize(0, 0)
+        } else {
+            // Prioritaskan override track group eksak agar ExoPlayer mengunci tepat pada resolusi yang dipilih
+            val matchedGroup = exoPlayer.currentTracks.groups.firstOrNull { group ->
+                group.type == C.TRACK_TYPE_VIDEO && (0 until group.length).any { idx ->
+                    group.getTrackFormat(idx).height == targetHeightPx
+                }
+            }
+            if (matchedGroup != null) {
+                val trackIndices = (0 until matchedGroup.length).filter { idx ->
+                    matchedGroup.getTrackFormat(idx).height == targetHeightPx
+                }
+                builder
+                    .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                    .setMinVideoSize(0, 0)
+                    .addOverride(TrackSelectionOverride(matchedGroup.mediaTrackGroup, trackIndices))
+            } else {
+                builder
+                    .setMinVideoSize(0, 0)
+                    .setMaxVideoSize(Int.MAX_VALUE, targetHeightPx)
+            }
+        }
+        exoPlayer.trackSelectionParameters = builder.build()
     }
 }
 

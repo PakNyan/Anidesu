@@ -165,7 +165,7 @@ class SleepAndIdleTest {
 
         assertEquals(SleepTimerMode.DURATION, SleepAndIdleManager.state.value.mode)
         assertEquals(15 * 60_000L, SleepAndIdleManager.state.value.remainingDurationMs)
-        composeRule.onNodeWithText("Sleep · 15:00", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Sleep · 15:00", substring = true, ignoreCase = true).performScrollTo().assertIsDisplayed()
 
         // Re-open and test custom 1 hour 15 minutes
         composeRule.onNodeWithTag("portrait_sleep_button").performScrollTo().performClick()
@@ -178,7 +178,7 @@ class SleepAndIdleTest {
 
         assertEquals(SleepTimerMode.DURATION, SleepAndIdleManager.state.value.mode)
         assertEquals(75 * 60_000L, SleepAndIdleManager.state.value.remainingDurationMs)
-        composeRule.onNodeWithText("Sleep · 1:15:00", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Sleep · 1:15:00", substring = true, ignoreCase = true).performScrollTo().assertIsDisplayed()
 
         // Re-open and switch to 2 episodes
         composeRule.onNodeWithTag("portrait_sleep_button").performScrollTo().performClick()
@@ -188,7 +188,7 @@ class SleepAndIdleTest {
 
         assertEquals(SleepTimerMode.EPISODES, SleepAndIdleManager.state.value.mode)
         assertEquals(2, SleepAndIdleManager.state.value.episodesRemaining)
-        composeRule.onNodeWithText("Sleep · 2 Ep").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Sleep · 2 Ep", ignoreCase = true).performScrollTo().assertIsDisplayed()
     }
 }
 

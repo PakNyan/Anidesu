@@ -14,7 +14,9 @@ object NetworkConfig {
         "anitaku", "gogoanime", "gogocdn", "embtaku", "s3taku", "playtaku",
         "kaido", "aniwatchtv", "animekai", "anikai", "megaup",
         "miruro", "kuramanime", "kurostream", "archive.org",
-        "hanime", "highwinds", "hentaimama", "watchhentai", "hentaisea", "hentai.tv"
+        "hanime", "highwinds", "hentaimama", "watchhentai", "hentaisea", "hentai.tv",
+        "animetsu", "anizone", "reanime", "anicrush", "animesuge", "9animetv",
+        "animeowl", "vidlink", "oploverz", "anoboy", "nontonanimeid", "animekompi", "winbu"
     )
 
     fun isMegaCdnHost(host: String?): Boolean {
@@ -31,14 +33,28 @@ object NetworkConfig {
             low.contains("zokoanime") || uLow.contains("zokoanime") -> "https://zokoanime.video/"
             low.contains("vidtube") || uLow.contains("vidtube") -> "https://vidtube.site/"
             low.contains("vidplay") || uLow.contains("vidplay") -> "https://vidplay.online/"
+            low.contains("vidlink") || uLow.contains("vidlink") -> "https://vidlink.pro/"
             low.contains("megaplay") || uLow.contains("megaplay") -> "https://megaplay.buzz/"
             low.contains("megacloud") || uLow.contains("megacloud") -> "https://megacloud.blog/"
             low.contains("dramahot") || low.contains("drama1") -> "https://zokoanime.video/"
             low.contains("putarin") || low.contains("puterin") -> "https://$low/"
             low.contains("allanime") || low.contains("allmanga") -> "https://allmanga.to/"
             low.contains("anichan") -> "https://anichan.to/"
+            low.contains("anikoto") -> "https://anikototv.to/"
+            low.contains("animetsu") -> "https://animetsu.cc/"
+            low.contains("anizone") -> "https://anizone.to/"
+            low.contains("reanime") -> "https://reanime.to/"
+            low.contains("anicrush") -> "https://anicrush.to/"
+            low.contains("animesuge") -> "https://animesugetv.to/"
+            low.contains("9animetv") -> "https://9animetv.to/"
+            low.contains("animeowl") -> "https://animeowl.me/"
             low.contains("hianime") -> "https://hianime.at/"
             low.contains("otakudesu") -> "https://ww2.otakudesu.biz/"
+            low.contains("oploverz") -> "https://oploverz.org/"
+            low.contains("anoboy") -> "https://anoboy.be/"
+            low.contains("nontonanimeid") -> "https://nontonanimeid.boats/"
+            low.contains("animekompi") -> "https://animekompi.fun/"
+            low.contains("winbu") -> "https://winbu.tv/"
             low.contains("anitaku") || low.contains("gogoanime") ||
                 low.contains("gogocdn") || low.contains("embtaku") ||
                 low.contains("s3taku") || low.contains("playtaku") -> "https://anitaku.bz/"

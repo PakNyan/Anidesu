@@ -55,6 +55,111 @@ data class FansubSearchItem(
     val downloadUrl: String
 )
 
+data class ResolutionChoice(
+    val label: String,
+    val heightPx: Int? = null,
+    val serverOption: StreamServerOption? = null
+)
+
+internal fun parseResolutionHeight(raw: String): Int? {
+    val clean = raw.trim().lowercase()
+    if (clean.isBlank() || clean == "auto" || clean == "hls" || clean == "hd") return null
+    val match = Regex("(\\d{3,4})p?").find(clean) ?: return null
+    val h = match.groupValues[1].toIntOrNull() ?: return null
+    return if (h in 144..4320) h else null
+}
+
+internal fun formatResolutionLabel(heightPx: Int): String = "${heightPx}p"
+
+internal fun serverFamilyKey(serverName: String, tierLabel: String = ""): String {
+    val raw = serverName.ifBlank { tierLabel }.trim()
+    if (raw.isBlank()) return ""
+    val beforeDot = raw.substringBefore("·").trim()
+    val beforeDash = beforeDot.substringBefore(" - ").trim()
+    val cleaned = beforeDash
+        .replace(Regex("\\b(2160|1440|1080|720|540|480|360|240)p?\\b", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("\\s+"), " ")
+        .trim()
+    return cleaned.lowercase()
+}
+
+internal fun computeResolutionChoices(
+    currentSource: StreamSource?,
+    adaptiveHeights: List<Int>
+): List<ResolutionChoice> {
+    if (currentSource == null) return emptyList()
+
+    // 1. Prioritaskan resolusi adaptif aktual dari stream HLS yang sedang aktif (>= 2 tinggi unik)
+    val distinctHeights = adaptiveHeights
+        .filter { it in 144..4320 }
+        .distinct()
+        .sortedDescending()
+
+    if (distinctHeights.size >= 2) {
+        return buildList {
+            add(ResolutionChoice(label = "Auto", heightPx = null, serverOption = null))
+            distinctHeights.forEach { h ->
+                add(ResolutionChoice(label = formatResolutionLabel(h), heightPx = h, serverOption = null))
+            }
+        }
+    }
+
+    // 2. Jika bukan multi-rendisi adaptif, cek apakah server yang sama menyediakan link resolusi terpisah
+    val familyKey = serverFamilyKey(currentSource.serverName, currentSource.tierLabel)
+    if (familyKey.isNotBlank()) {
+        val currentCategory = currentSource.alternateServers
+            .firstOrNull { it.url == currentSource.url }
+            ?.category
+            ?.lowercase()
+            ?.trim()
+
+        val familyOptions = currentSource.alternateServers.filter { opt ->
+            !opt.isWebEmbed &&
+                serverFamilyKey(opt.name) == familyKey &&
+                (currentCategory.isNullOrBlank() || opt.category.lowercase().trim() == currentCategory)
+        }
+
+        val byHeight = linkedMapOf<Int, StreamServerOption>()
+        for (opt in familyOptions) {
+            val h = parseResolutionHeight(opt.quality) ?: parseResolutionHeight(opt.name) ?: continue
+            val existing = byHeight[h]
+            if (existing == null || opt.url == currentSource.url || (!existing.isHls && opt.isHls)) {
+                byHeight[h] = opt
+            }
+        }
+
+        val curH = parseResolutionHeight(currentSource.quality) ?: parseResolutionHeight(currentSource.serverName)
+        if (curH != null && curH !in byHeight) {
+            val curOpt = currentSource.alternateServers.firstOrNull { it.url == currentSource.url }
+                ?: StreamServerOption(
+                    name = currentSource.serverName.ifBlank { currentSource.tierLabel },
+                    url = currentSource.url,
+                    quality = formatResolutionLabel(curH),
+                    category = currentCategory.orEmpty().ifBlank { "sub" },
+                    headers = currentSource.headers,
+                    isHls = currentSource.isHls,
+                    isWebEmbed = currentSource.isWebEmbed
+                )
+            byHeight[curH] = curOpt
+        }
+
+        if (byHeight.size >= 2) {
+            return byHeight.entries
+                .sortedByDescending { it.key }
+                .map { (h, opt) ->
+                    ResolutionChoice(
+                        label = formatResolutionLabel(h),
+                        heightPx = h,
+                        serverOption = opt
+                    )
+                }
+        }
+    }
+
+    // 3. Tidak ada pilihan resolusi ganda -> sembunyikan pemilih
+    return emptyList()
+}
+
 data class PlayerUiState(
     val anime: Anime = Anime(),
     val episode: Episode = Episode(1),
@@ -74,7 +179,8 @@ data class PlayerUiState(
     val subtitleSpeedRatio: Double = 1.0,
     val currentSpeed: Float = 1.0f,
     val selectedQuality: String = "Auto",
-    val availableQualities: List<String> = listOf("Auto", "1080p", "720p", "480p", "360p"),
+    val adaptiveVideoHeights: List<Int> = emptyList(),
+    val selectedAdaptiveHeight: Int? = null,
     val selectedStreamProvider: StreamProviderFilter = StreamProviderFilter.AUTO,
     val isResolvingProvider: Boolean = false,
     val activeSkipType: String? = null, // "OP" or "ED"
@@ -89,6 +195,10 @@ data class PlayerUiState(
 ) {
     fun allAvailableServers(): List<StreamServerOption> {
         return StreamResolver.sortServerOptions(streamSource?.alternateServers.orEmpty())
+    }
+
+    fun resolveAvailableResolutions(): List<ResolutionChoice> {
+        return computeResolutionChoices(streamSource, adaptiveVideoHeights)
     }
 }
 
@@ -329,6 +439,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 isSubtitleLoading = false,
                 subtitleOffsetMs = 0L,
                 subtitleSpeedRatio = 1.0,
+                selectedQuality = "Auto",
+                adaptiveVideoHeights = emptyList(),
+                selectedAdaptiveHeight = null,
                 activeSkipType = null,
                 activeSkipEndMs = -1L,
                 canSkipIntro = false,
@@ -617,7 +730,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 streamError = null,
                 streamSource = updatedSource,
                 streamReloadToken = it.streamReloadToken + 1,
-                selectedQuality = option.quality.ifBlank { it.selectedQuality }
+                selectedQuality = option.quality.ifBlank { "Auto" },
+                adaptiveVideoHeights = emptyList(),
+                selectedAdaptiveHeight = null
             )
         }
     }
@@ -659,7 +774,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         streamError = null,
                         streamSource = updated,
                         streamReloadToken = cur.streamReloadToken + 1,
-                        selectedQuality = mergedSource.quality.ifBlank { cur.selectedQuality },
+                        selectedQuality = mergedSource.quality.ifBlank { "Auto" },
+                        adaptiveVideoHeights = emptyList(),
+                        selectedAdaptiveHeight = null,
                         toastMessage = "Sumber: ${mergedSource.tierLabel}"
                     )
                 }
@@ -696,14 +813,63 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         })
     }
 
+    fun updateAdaptiveVideoHeights(heights: List<Int>) {
+        val normalized = heights.filter { it in 144..4320 }.distinct().sortedDescending()
+        _uiState.update { cur ->
+            if (cur.adaptiveVideoHeights == normalized) cur
+            else cur.copy(
+                adaptiveVideoHeights = normalized,
+                selectedAdaptiveHeight = cur.selectedAdaptiveHeight?.takeIf { it in normalized },
+                selectedQuality = if (cur.selectedAdaptiveHeight != null && cur.selectedAdaptiveHeight !in normalized) {
+                    "Auto"
+                } else if (normalized.size >= 2 && cur.selectedAdaptiveHeight == null &&
+                    parseResolutionHeight(cur.selectedQuality) != null &&
+                    cur.streamSource?.isHls == true
+                ) {
+                    "Auto"
+                } else {
+                    cur.selectedQuality
+                }
+            )
+        }
+    }
+
+    fun selectResolutionChoice(choice: ResolutionChoice) {
+        val targetServer = choice.serverOption
+        if (targetServer != null) {
+            if (targetServer.url != _uiState.value.streamSource?.url) {
+                switchToStreamServer(targetServer)
+            }
+            _uiState.update {
+                it.copy(
+                    selectedQuality = choice.label,
+                    selectedAdaptiveHeight = null,
+                    toastMessage = "Resolusi: ${choice.label}"
+                )
+            }
+            return
+        }
+        _uiState.update {
+            it.copy(
+                selectedQuality = choice.label,
+                selectedAdaptiveHeight = choice.heightPx,
+                toastMessage = if (choice.heightPx == null) "Resolusi: Auto" else "Resolusi: ${choice.label}"
+            )
+        }
+    }
+
     fun selectQuality(quality: String) {
-        _uiState.update { it.copy(selectedQuality = quality) }
-        val st = _uiState.value
-        val match = st.streamSource?.alternateServers?.firstOrNull { it.quality.equals(quality, true) }
+        val choice = _uiState.value.resolveAvailableResolutions()
+            .firstOrNull { it.label.equals(quality, true) }
+        if (choice != null) {
+            selectResolutionChoice(choice)
+            return
+        }
+        val match = _uiState.value.streamSource?.alternateServers?.firstOrNull {
+            it.quality.equals(quality, true)
+        }
         if (match != null) {
             switchToStreamServer(match)
-        } else {
-            _uiState.update { it.copy(toastMessage = "Kualitas diatur ke $quality") }
         }
     }
 

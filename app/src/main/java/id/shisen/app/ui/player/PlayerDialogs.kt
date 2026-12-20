@@ -797,21 +797,11 @@ fun ServerAndSpeedSheet(
 @Composable
 fun QualityPickerSheet(
     uiState: PlayerUiState,
-    onSelectQuality: (String) -> Unit,
+    onSelectResolution: (ResolutionChoice) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val qualities = remember(uiState.streamSource) {
-        val set = LinkedHashSet<String>()
-        set.add("Auto")
-        set.add("1080p")
-        set.add("720p")
-        set.add("480p")
-        set.add("360p")
-        uiState.streamSource?.quality?.takeIf { it.isNotBlank() }?.let { set.add(it) }
-        uiState.streamSource?.alternateServers.orEmpty().forEach { srv ->
-            if (srv.quality.isNotBlank()) set.add(srv.quality)
-        }
-        set.toList()
+    val choices = remember(uiState.streamSource, uiState.adaptiveVideoHeights) {
+        uiState.resolveAvailableResolutions()
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -827,12 +817,16 @@ fun QualityPickerSheet(
                 fontWeight = FontWeight.Bold
             )
             HorizontalDivider()
-            qualities.forEach { q ->
-                val selected = uiState.selectedQuality.equals(q, true)
+            choices.forEach { choice ->
+                val selected = if (choice.serverOption != null) {
+                    choice.serverOption.url == uiState.streamSource?.url
+                } else {
+                    choice.heightPx == uiState.selectedAdaptiveHeight
+                }
                 ListItem(
                     headlineContent = {
                         Text(
-                            text = q,
+                            text = choice.label,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                         )
@@ -842,10 +836,10 @@ fun QualityPickerSheet(
                     } else null,
                     modifier = Modifier
                         .clickable {
-                            onSelectQuality(q)
+                            onSelectResolution(choice)
                             onDismiss()
                         }
-                        .testTag("quality_option_$q")
+                        .testTag("quality_option_${choice.label}")
                 )
             }
             Spacer(Modifier.height(16.dp))

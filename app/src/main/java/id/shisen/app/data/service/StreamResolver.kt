@@ -23,12 +23,26 @@ enum class StreamProviderFilter(val id: String, val label: String, val isHardsub
     KICKASSANIME("kickassanime", "KickAssAnime (1080p HLS · Multi-Sub)"),
     HIANIMES_SE("hianimes_se", "HiAnimes.se (Direct MAL)"),
     ARCHIVE_ORG("archive_org", "Internet Archive (Anime Lawas & Movie)"),
+    ANIKOTO("anikoto", "Anikoto (Multi-Sub · HLS)"),
+    ANIMETSU("animetsu", "Animetsu (Direct AniList · HLS)"),
+    ANIZONE("anizone", "AniZone (Softsub · HLS)"),
+    REANIME("reanime", "ReAnime (Modern · HLS)"),
+    ANICRUSH("anicrush", "AniCrush (Multi-Server · HLS)"),
+    ANIMESUGE("animesuge", "AnimeSuge (Klasik & Seasonal · HLS)"),
+    NINEANIME_TV("9animetv", "9AnimeTV (Mirror · HLS)"),
+    ANIMEOWL("animeowl", "AnimeOwl (Klasik & Movie · HLS)"),
+    VIDLINK_MAL("vidlink_mal", "VidLink (Direct MAL · HLS)"),
     HANIME_TV("hanime_tv", "Hanime.tv (Hentai/Ecchi · HLS/MP4)"),
     HENTAIMAMA("hentaimama", "HentaiMama (Hentai · Uncensored MP4)"),
     WATCHHENTAI("watchhentai", "WatchHentai (Hentai · Multi-Mirror)"),
     KURAMANIME("kuramanime", "Kuramanime (Sub Indo · Klasik & Movie Hardsub)", isHardsub = true),
     SAMEHADAKU("samehadaku", "Samehadaku (Sub Indo · HLS)", isHardsub = true),
-    ANIME_INDO("anime_indo", "Anime-Indo (Sub Indo HLS)", isHardsub = true)
+    ANIME_INDO("anime_indo", "Anime-Indo (Sub Indo HLS)", isHardsub = true),
+    OPLOVERZ("oploverz", "Oploverz (Sub Indo · Hardsub)", isHardsub = true),
+    ANOBOY("anoboy", "Anoboy (Sub Indo · Hardsub)", isHardsub = true),
+    NONTONANIME_ID("nontonanimeid", "NontonAnimeID (Sub Indo · Hardsub)", isHardsub = true),
+    ANIMEKOMPI("animekompi", "AnimeKompi (Sub Indo · Hardsub)", isHardsub = true),
+    WINBU("winbu", "Winbu (Sub Indo · Hardsub)", isHardsub = true)
 }
 
 object StreamResolver {
@@ -127,6 +141,33 @@ object StreamResolver {
                     submittedTasks.add(completionService.submit(Callable {
                         HianimesSeClient.resolveEpisode(anime, episode.number)
                     }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        VidLinkMalClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AnimetsuClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AnikotoClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AniCrushClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AniZoneClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        ReAnimeClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AnimeSugeClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        NineAnimeTvClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AnimeOwlClient.resolveEpisode(anime, episode.number)
+                    }))
                     if (isClassicOrMovie) {
                         submittedTasks.add(completionService.submit(Callable {
                             InternetArchiveClient.resolveEpisode(anime, episode.number)
@@ -143,6 +184,21 @@ object StreamResolver {
                     }))
                     submittedTasks.add(completionService.submit(Callable {
                         AnimeIndoClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        OploverzClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AnoboyClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        NontonAnimeIdClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        AnimeKompiClient.resolveEpisode(anime, episode.number)
+                    }))
+                    submittedTasks.add(completionService.submit(Callable {
+                        WinbuClient.resolveEpisode(anime, episode.number)
                     }))
                 }
 
@@ -292,12 +348,26 @@ object StreamResolver {
                     StreamProviderFilter.KICKASSANIME -> KickAssAnimeClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.HIANIMES_SE -> HianimesSeClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.ARCHIVE_ORG -> InternetArchiveClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANIKOTO -> AnikotoClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANIMETSU -> AnimetsuClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANIZONE -> AniZoneClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.REANIME -> ReAnimeClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANICRUSH -> AniCrushClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANIMESUGE -> AnimeSugeClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.NINEANIME_TV -> NineAnimeTvClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANIMEOWL -> AnimeOwlClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.VIDLINK_MAL -> VidLinkMalClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.HANIME_TV -> HanimeTvClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.HENTAIMAMA -> HentaiMamaClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.WATCHHENTAI -> WatchHentaiClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.KURAMANIME -> KuramanimeClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.SAMEHADAKU -> SamehadakuClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.ANIME_INDO -> AnimeIndoClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.OPLOVERZ -> OploverzClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANOBOY -> AnoboyClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.NONTONANIME_ID -> NontonAnimeIdClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.ANIMEKOMPI -> AnimeKompiClient.resolveEpisode(anime, episode.number)
+                    StreamProviderFilter.WINBU -> WinbuClient.resolveEpisode(anime, episode.number)
                     StreamProviderFilter.AUTO -> null
                 }
                 if (src != null && !src.isWebEmbed && src.url.isNotBlank()) {
@@ -344,6 +414,15 @@ object StreamResolver {
         submittedTasks.add(completionService.submit(Callable { AniChanClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { KickAssAnimeClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { HianimesSeClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { VidLinkMalClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AnimetsuClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AnikotoClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AniCrushClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AniZoneClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { ReAnimeClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AnimeSugeClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { NineAnimeTvClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AnimeOwlClient.resolveEpisode(anime, epNumber) }))
         if (isClassicOrMovie) {
             submittedTasks.add(completionService.submit(Callable { InternetArchiveClient.resolveEpisode(anime, epNumber) }))
         }
@@ -351,6 +430,11 @@ object StreamResolver {
         submittedTasks.add(completionService.submit(Callable { OtakudesuScraper.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { SamehadakuClient.resolveEpisode(anime, epNumber) }))
         submittedTasks.add(completionService.submit(Callable { AnimeIndoClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { OploverzClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AnoboyClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { NontonAnimeIdClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { AnimeKompiClient.resolveEpisode(anime, epNumber) }))
+        submittedTasks.add(completionService.submit(Callable { WinbuClient.resolveEpisode(anime, epNumber) }))
 
         val startTime = System.currentTimeMillis()
         val maxWaitMs = if (isAdultOrEcchi) 9_500L else 5_000L
@@ -404,12 +488,22 @@ object StreamResolver {
             label.contains("otakudesu") ||
             label.contains("anime-indo") ||
             label.contains("kuramanime") ||
+            label.contains("oploverz") ||
+            label.contains("anoboy") ||
+            label.contains("nontonanimeid") ||
+            label.contains("animekompi") ||
+            label.contains("winbu") ||
             urlLow.contains("putarin") ||
             urlLow.contains("puterin") ||
             urlLow.contains("samehadaku") ||
             urlLow.contains("otakudesu") ||
             urlLow.contains("anime-indo") ||
-            urlLow.contains("kuramanime")
+            urlLow.contains("kuramanime") ||
+            urlLow.contains("oploverz") ||
+            urlLow.contains("anoboy") ||
+            urlLow.contains("nontonanimeid") ||
+            urlLow.contains("animekompi") ||
+            urlLow.contains("winbu")
     }
 
     private fun selectBestPrimarySource(sources: List<StreamSource>): StreamSource =
@@ -481,7 +575,12 @@ object StreamResolver {
                         nameLower.contains("otakudesu") -> 100_200
                         nameLower.contains("anime-indo") -> 100_220
                         nameLower.contains("kuramanime") -> 100_240
-                        nameLower.contains("animekai") -> 100_260
+                        nameLower.contains("oploverz") -> 100_260
+                        nameLower.contains("anoboy") -> 100_280
+                        nameLower.contains("nontonanimeid") -> 100_300
+                        nameLower.contains("animekompi") -> 100_320
+                        nameLower.contains("winbu") -> 100_340
+                        nameLower.contains("animekai") -> 100_360
                         else -> 100_500
                     }
                 } else {
@@ -493,11 +592,20 @@ object StreamResolver {
                         nameLower.contains("kickassanime") -> 90
                         nameLower.contains("animepahe") || nameLower.contains("kwik") -> 92
                         nameLower.contains("miruro") -> 93
+                        nameLower.contains("animetsu") -> 94
                         nameLower.contains("vidplay") && nameLower.contains("direct mal") -> 95
+                        nameLower.contains("vidlink") -> 96
                         nameLower.contains("anichan") -> 100
+                        nameLower.contains("anikoto") -> 105
+                        nameLower.contains("anicrush") -> 110
+                        nameLower.contains("anizone") -> 112
+                        nameLower.contains("reanime") -> 115
                         nameLower.contains("kaido") -> 120
                         nameLower.contains("animekai") -> 130
+                        nameLower.contains("animesuge") -> 132
+                        nameLower.contains("9animetv") -> 135
                         nameLower.contains("gogoanime") || nameLower.contains("anitaku") -> 140
+                        nameLower.contains("animeowl") -> 145
                         nameLower.contains("zoko") -> 300
                         nameLower.contains("vidplay") || nameLower.contains("vidtube") -> 310
                         nameLower.contains("hianime") -> 400

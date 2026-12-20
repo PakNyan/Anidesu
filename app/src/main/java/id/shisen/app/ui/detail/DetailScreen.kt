@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -54,6 +56,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,9 +74,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import id.shisen.app.R
@@ -83,7 +89,11 @@ import id.shisen.app.data.download.EpisodeDownloadManager
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.ui.home.AnimePosterCard
+import id.shisen.app.ui.theme.AnidesuUiArchetype
 import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
+import id.shisen.app.ui.theme.ShinkansenPerforatedVerticalTear
+import id.shisen.app.ui.theme.ShinkansenTicketBadge
 import id.shisen.app.util.AppSettings
 import java.util.Locale
 
@@ -115,7 +125,12 @@ fun DetailScreen(
     val anime = uiState.anime
     val downloadsByEp = remember(downloads) { downloads.associateBy { it.epNumber } }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
         if (widthSizeClass == WindowWidthSizeClass.Expanded) {
             Row(
                 modifier = Modifier
@@ -210,6 +225,7 @@ fun DetailScreen(
                 }
             }
         }
+        }
     }
 
     if (showBatchDialog) {
@@ -277,6 +293,7 @@ private fun DetailHeroAndInfo(
     onStudioClick: (String) -> Unit = {}
 ) {
     val ext = LocalShisenColors.current
+    val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     var synopsisExpanded by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -291,13 +308,20 @@ private fun DetailHeroAndInfo(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Black.copy(alpha = 0.45f),
-                                Color.Black.copy(alpha = 0.25f),
-                                MaterialTheme.colorScheme.background
+                        if (ext.isLight) {
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.22f),
+                                0.35f to MaterialTheme.colorScheme.background.copy(alpha = 0.65f),
+                                0.62f to MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                                1.0f to MaterialTheme.colorScheme.background
                             )
-                        )
+                        } else {
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.45f),
+                                0.42f to MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
+                                1.0f to MaterialTheme.colorScheme.background
+                            )
+                        }
                     )
             )
             IconButton(
@@ -307,11 +331,18 @@ private fun DetailHeroAndInfo(
                     .padding(10.dp)
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.55f))
+                    .background(
+                        if (ext.isLight) MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)
+                        else Color.Black.copy(alpha = 0.55f)
+                    )
                     .align(Alignment.TopStart)
                     .testTag("detail_back_button")
             ) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
+                Icon(
+                    Icons.AutoMirrored.Rounded.ArrowBack,
+                    contentDescription = "Kembali",
+                    tint = if (ext.isLight) MaterialTheme.colorScheme.onSurface else Color.White
+                )
             }
 
             Row(
@@ -321,20 +352,25 @@ private fun DetailHeroAndInfo(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.Bottom
             ) {
-                AsyncImage(
-                    model = anime.poster.ifBlank { anime.bannerImage },
-                    contentDescription = anime.displayTitle(),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .width(104.dp)
-                        .height(148.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                )
+                Surface(
+                    shape = RoundedCornerShape(if (isShinkansen) 10.dp else 14.dp),
+                    border = if (isShinkansen) BorderStroke(1.dp, ext.cardBorder) else null
+                ) {
+                    AsyncImage(
+                        model = anime.poster.ifBlank { anime.bannerImage },
+                        contentDescription = anime.displayTitle(),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .width(104.dp)
+                            .height(148.dp)
+                    )
+                }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = anime.displayTitle(),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -350,7 +386,11 @@ private fun DetailHeroAndInfo(
                         if (anime.score > 0.0) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Icon(Icons.Rounded.Star, contentDescription = null, tint = ext.accentGold, modifier = Modifier.size(16.dp))
-                                Text(String.format(Locale.US, "%.1f", anime.score), style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    text = String.format(Locale.US, "%.1f", anime.score),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
                             }
                         }
                         Text(
@@ -369,42 +409,214 @@ private fun DetailHeroAndInfo(
             }
         }
 
-        // Action CTA row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Button(
-                onClick = onPlayResume,
-                enabled = uiState.episodes.isNotEmpty(),
-                modifier = Modifier.weight(1f).height(48.dp).testTag("detail_play_button")
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    if (uiState.lastWatchedEp > 0) "Lanjut Ep ${uiState.lastWatchedEp}"
-                    else "Putar Ep 1",
-                    maxLines = 1
-                )
+        if (isShinkansen) {
+            val statusBadge = when {
+                anime.status.equals("RELEASING", ignoreCase = true) -> "TAYANG"
+                anime.status.equals("FINISHED", ignoreCase = true) -> "SELESAI"
+                anime.format.isNotBlank() -> anime.format.uppercase(Locale.US)
+                else -> "JADWAL"
             }
-            OutlinedButton(
-                onClick = onToggleBookmark,
-                modifier = Modifier.height(48.dp).testTag("detail_bookmark_button")
-            ) {
-                Icon(
-                    imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                    contentDescription = stringResource(R.string.detail_favorite),
-                    tint = if (isBookmarked) ext.accentGold else MaterialTheme.colorScheme.onSurface
-                )
+            val playLabel = if (uiState.lastWatchedEp > 0) {
+                "LANJUT EPISODE · EP ${String.format(Locale.US, "%02d", uiState.lastWatchedEp)}"
+            } else {
+                "TONTON EPISODE · EP 01"
             }
-            OutlinedButton(
-                onClick = onOpenBatchDownload,
-                enabled = uiState.episodes.isNotEmpty(),
-                modifier = Modifier.height(48.dp).testTag("detail_batch_download_button")
+
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, ext.cardBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .testTag("detail_shinkansen_timetable_strip")
             ) {
-                Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.download_batch_button))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Shinkansen nose cobalt livery stripe
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(3.dp)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                    // Station header row
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "新幹線 · JADWAL STASIUN",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.8.sp,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        ShinkansenTicketBadge(
+                            text = statusBadge,
+                            filled = false,
+                            borderColor = ext.cardBorder
+                        )
+                    }
+                    ShinkansenDashedHorizontalLine(
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    )
+                    // 4-column station timetable
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val yearLabel = if (anime.seasonYear > 0) "${anime.seasonYear}年" else anime.format.ifBlank { "TV" }
+                        val epsLabel = if (anime.totalEpisodes > 0) {
+                            "${uiState.episodes.size.coerceAtLeast(anime.totalEpisodes)} EP"
+                        } else {
+                            anime.epsCounter.ifBlank { "-" }
+                        }
+                        val studioLabel = anime.studio.ifBlank { "-" }.uppercase(Locale.US)
+
+                        DetailTimetableCell(label = "TAHUN", value = yearLabel, modifier = Modifier.weight(0.85f))
+                        VerticalDivider(modifier = Modifier.height(30.dp), color = ext.cardBorder)
+                        DetailTimetableCell(label = "EPISODE", value = epsLabel, modifier = Modifier.weight(0.9f))
+                        VerticalDivider(modifier = Modifier.height(30.dp), color = ext.cardBorder)
+                        DetailTimetableCell(label = "STUDIO", value = studioLabel, modifier = Modifier.weight(1.35f))
+                        VerticalDivider(modifier = Modifier.height(30.dp), color = ext.cardBorder)
+                        DetailTimetableCell(label = "AUDIO", value = "JPN/SUB", modifier = Modifier.weight(0.9f))
+                    }
+                    ShinkansenDashedHorizontalLine(color = ext.cardBorder)
+                    // Full-width uncut Cobalt Ticket CTA + secondary action strip
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onPlayResume,
+                            enabled = uiState.episodes.isNotEmpty(),
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("detail_play_button")
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = playLabel,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = onToggleBookmark,
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isBookmarked) ext.accentGold.copy(alpha = 0.65f) else ext.cardBorder
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("detail_bookmark_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                                    contentDescription = stringResource(R.string.detail_favorite),
+                                    tint = if (isBookmarked) ext.accentGold else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (isBookmarked) "TERSIMPAN" else "SIMPAN",
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onOpenBatchDownload,
+                                enabled = uiState.episodes.isNotEmpty(),
+                                shape = RoundedCornerShape(6.dp),
+                                border = BorderStroke(1.dp, ext.cardBorder),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("detail_batch_download_button")
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Download,
+                                    contentDescription = stringResource(R.string.download_batch_button),
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "UNDUH BATCH",
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            // Action CTA row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val ctaShape = RoundedCornerShape(ext.cornerRadiusDp.dp)
+                Button(
+                    onClick = onPlayResume,
+                    enabled = uiState.episodes.isNotEmpty(),
+                    shape = ctaShape,
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("detail_play_button")
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = if (uiState.lastWatchedEp > 0) "Lanjut Ep ${uiState.lastWatchedEp}" else "Putar Ep 1",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = onToggleBookmark,
+                    shape = ctaShape,
+                    modifier = Modifier.height(48.dp).testTag("detail_bookmark_button")
+                ) {
+                    Icon(
+                        imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                        contentDescription = stringResource(R.string.detail_favorite),
+                        tint = if (isBookmarked) ext.accentGold else MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                OutlinedButton(
+                    onClick = onOpenBatchDownload,
+                    enabled = uiState.episodes.isNotEmpty(),
+                    shape = ctaShape,
+                    modifier = Modifier.height(48.dp).testTag("detail_batch_download_button")
+                ) {
+                    Icon(Icons.Rounded.Download, contentDescription = stringResource(R.string.download_batch_button))
+                }
             }
         }
 
@@ -650,6 +862,41 @@ private fun androidx.compose.foundation.lazy.LazyListScope.episodeAndRelationIte
     }
 }
 
+@Composable
+private fun DetailTimetableCell(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.sp,
+            letterSpacing = 0.7.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EpisodeGridCard(
@@ -662,64 +909,165 @@ private fun EpisodeGridCard(
     modifier: Modifier = Modifier
 ) {
     val ext = LocalShisenColors.current
+    val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     val frac = if (progress != null && progress.durationMs > 0L) {
         (progress.progressMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)
     } else 0f
 
-    val cardShape = RoundedCornerShape(ext.cornerRadiusDp.dp)
+    val cardShape = RoundedCornerShape(if (isShinkansen) 6.dp else ext.cornerRadiusDp.dp)
     Card(
         shape = cardShape,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(
-            0.5.dp,
-            if (isWatched) MaterialTheme.colorScheme.primary.copy(alpha = 0.45f) else ext.cardBorder
+            if (isShinkansen) 1.dp else 0.5.dp,
+            if (isWatched) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else ext.cardBorder
         ),
         modifier = modifier
             .clip(cardShape)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("episode_card_${episode.number}")
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (isShinkansen) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Episode ${episode.number}",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (download?.status == DownloadEntity.STATUS_COMPLETED) {
-                        Icon(
-                            Icons.Rounded.CheckCircle,
-                            contentDescription = "Offline Siap",
-                            tint = ext.badgeSuccess,
-                            modifier = Modifier.size(16.dp)
+                Box(
+                    modifier = Modifier
+                        .width(48.dp)
+                        .fillMaxHeight()
+                        .background(
+                            if (isWatched) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.primaryContainer
                         )
-                    } else if (download?.status == DownloadEntity.STATUS_DOWNLOADING) {
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            text = "${download.progress}%",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            text = "EP",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isWatched) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                            else MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = String.format(Locale.US, "%02d", episode.number),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isWatched) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
-                    if (isWatched) {
-                        Icon(
-                            Icons.Rounded.CheckCircle,
-                            contentDescription = "Ditonton",
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(15.dp)
+                }
+                ShinkansenPerforatedVerticalTear(
+                    lineColor = if (isWatched) MaterialTheme.colorScheme.primary.copy(alpha = 0.65f) else ext.cardBorder,
+                    cutoutBackground = MaterialTheme.colorScheme.background,
+                    notchRadius = 4.dp
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 6.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Episode ${episode.number}",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (download?.status == DownloadEntity.STATUS_COMPLETED) {
+                                Icon(
+                                    Icons.Rounded.CheckCircle,
+                                    contentDescription = "Offline Siap",
+                                    tint = ext.badgeSuccess,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            } else if (download?.status == DownloadEntity.STATUS_DOWNLOADING) {
+                                Text(
+                                    text = "${download.progress}%",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (isWatched) {
+                                Icon(
+                                    Icons.Rounded.CheckCircle,
+                                    contentDescription = "Ditonton",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (frac > 0.02f) {
+                        LinearProgressIndicator(
+                            progress = { frac },
+                            modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                         )
                     }
                 }
             }
-            if (frac > 0.02f) {
-                LinearProgressIndicator(
-                    progress = { frac },
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape)
-                )
+        } else {
+            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Episode ${episode.number}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (download?.status == DownloadEntity.STATUS_COMPLETED) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = "Offline Siap",
+                                tint = ext.badgeSuccess,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else if (download?.status == DownloadEntity.STATUS_DOWNLOADING) {
+                            Text(
+                                text = "${download.progress}%",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        if (isWatched) {
+                            Icon(
+                                Icons.Rounded.CheckCircle,
+                                contentDescription = "Ditonton",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    }
+                }
+                if (frac > 0.02f) {
+                    LinearProgressIndicator(
+                        progress = { frac },
+                        modifier = Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }

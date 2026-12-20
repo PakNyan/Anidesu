@@ -20,6 +20,7 @@ fun anidesuTypographyFor(themeId: String): Typography {
         AppSettings.THEME_SUMI -> PlayfairDisplayFamily
         AppSettings.THEME_YOZORA -> NewsreaderFamily
         AppSettings.THEME_MATCHA -> PlusJakartaSansFamily
+        AppSettings.THEME_SHINKANSEN -> SpaceGroteskFamily
         else -> SpaceGroteskFamily
     }
 

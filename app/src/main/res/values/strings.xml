@@ -130,7 +130,7 @@
     <!-- Settings Dialog -->
     <string name="settings_title">PENGATURAN</string>
     <string name="settings_subtitle">Konfigurasi Tema, Bahasa, Safe Mode, Haptic, &amp; AI</string>
-    <string name="settings_section_theme">TAMPILAN &amp; TEMA ANIME</string>
+    <string name="settings_section_theme">PALET SHINKANSEN RAIL</string>
     <string name="settings_group_appearance">TAMPILAN &amp; BAHASA</string>
     <string name="settings_group_playback_sub">PEMUTARAN &amp; SUBTITLE</string>
     <string name="settings_group_storage">UNDUHAN &amp; PENYIMPANAN</string>

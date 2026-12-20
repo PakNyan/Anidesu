@@ -8,7 +8,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.Locale
 
 data class SettingsSnapshot(
-    val themeId: String = "kurogane",
+    val themeId: String = "shinkansen",
+    val appearanceMode: String = "light",
     val layoutMode: String = "original",
     val language: String = "in",
     val defaultSubLang: String = "id",
@@ -31,6 +32,7 @@ data class SettingsSnapshot(
 object AppSettings {
     private const val PREF_NAME = "anidesu_prefs"
     private const val KEY_THEME = "app_theme_v2"
+    private const val KEY_APPEARANCE = "app_appearance_mode_v1"
     private const val KEY_LAYOUT = "ui_layout_mode"
     private const val KEY_DEFAULT_SUB = "default_subtitle_lang"
     private const val KEY_SAFE_MODE = "safe_mode_enabled"
@@ -48,11 +50,16 @@ object AppSettings {
     private const val KEY_DL_QUALITY = "preferred_download_quality"
     private const val KEY_STORAGE_TYPE = "download_storage_type"
 
+    const val THEME_SHINKANSEN = "shinkansen"
     const val THEME_KUROGANE = "kurogane"
     const val THEME_SUMI = "sumi"
     const val THEME_WASHI = THEME_SUMI
     const val THEME_MATCHA = "matcha"
     const val THEME_YOZORA = "yozora"
+
+    const val APPEARANCE_LIGHT = "light"
+    const val APPEARANCE_DARK = "dark"
+    const val APPEARANCE_SYSTEM = "system"
 
     private val _state = MutableStateFlow(SettingsSnapshot())
     val state: StateFlow<SettingsSnapshot> = _state.asStateFlow()
@@ -70,7 +77,8 @@ object AppSettings {
         val skipIntro = p.getBoolean(KEY_AUTO_SKIP_INTRO, legacyAutoSkip)
         val skipOutro = p.getBoolean(KEY_AUTO_SKIP_OUTRO, legacyAutoSkip)
         return SettingsSnapshot(
-            themeId = normalizeTheme(p.getString(KEY_THEME, THEME_KUROGANE)),
+            themeId = normalizeTheme(p.getString(KEY_THEME, THEME_SHINKANSEN)),
+            appearanceMode = normalizeAppearanceMode(p.getString(KEY_APPEARANCE, APPEARANCE_LIGHT)),
             layoutMode = normalizeLayout(p.getString(KEY_LAYOUT, "original")),
             language = LocaleHelper.getLanguage(context),
             defaultSubLang = p.getString(KEY_DEFAULT_SUB, "id") ?: "id",
@@ -91,7 +99,7 @@ object AppSettings {
         )
     }
 
-    fun getTheme(context: Context): String = normalizeTheme(prefs(context).getString(KEY_THEME, THEME_KUROGANE))
+    fun getTheme(context: Context): String = normalizeTheme(prefs(context).getString(KEY_THEME, THEME_SHINKANSEN))
 
     fun setTheme(context: Context, themeId: String) {
         prefs(context).edit().putString(KEY_THEME, normalizeTheme(themeId)).apply()
@@ -99,10 +107,36 @@ object AppSettings {
     }
 
     fun normalizeTheme(raw: String?): String = when (raw?.lowercase(Locale.US)) {
+        THEME_KUROGANE -> THEME_KUROGANE
         "sumi", "washi" -> THEME_SUMI
         THEME_MATCHA -> THEME_MATCHA
         THEME_YOZORA -> THEME_YOZORA
-        else -> THEME_KUROGANE
+        else -> THEME_SHINKANSEN
+    }
+
+    fun getAppearanceMode(context: Context): String =
+        normalizeAppearanceMode(prefs(context).getString(KEY_APPEARANCE, APPEARANCE_LIGHT))
+
+    fun setAppearanceMode(context: Context, mode: String) {
+        prefs(context).edit().putString(KEY_APPEARANCE, normalizeAppearanceMode(mode)).apply()
+        refresh(context)
+    }
+
+    fun toggleLightDark(context: Context, currentlyDark: Boolean) {
+        val next = if (currentlyDark) APPEARANCE_LIGHT else APPEARANCE_DARK
+        setAppearanceMode(context, next)
+    }
+
+    fun normalizeAppearanceMode(raw: String?): String = when (raw?.lowercase(Locale.US)) {
+        APPEARANCE_DARK -> APPEARANCE_DARK
+        APPEARANCE_SYSTEM -> APPEARANCE_SYSTEM
+        else -> APPEARANCE_LIGHT
+    }
+
+    fun resolveIsDark(appearanceMode: String, systemIsDark: Boolean): Boolean = when (normalizeAppearanceMode(appearanceMode)) {
+        APPEARANCE_DARK -> true
+        APPEARANCE_SYSTEM -> systemIsDark
+        else -> false
     }
 
     fun getLayoutMode(context: Context): String = normalizeLayout(prefs(context).getString(KEY_LAYOUT, "original"))
@@ -112,12 +146,7 @@ object AppSettings {
         refresh(context)
     }
 
-    fun normalizeLayout(raw: String?): String = when (raw?.lowercase(Locale.US)) {
-        "editorial" -> "editorial"
-        "compact" -> "compact"
-        "shelf" -> "shelf"
-        else -> "original"
-    }
+    fun normalizeLayout(@Suppress("UNUSED_PARAMETER") raw: String?): String = "original"
 
     fun getDefaultSubLang(context: Context): String = prefs(context).getString(KEY_DEFAULT_SUB, "id") ?: "id"
 

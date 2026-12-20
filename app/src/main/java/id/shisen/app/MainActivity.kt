@@ -21,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -150,10 +151,14 @@ class MainActivity : ComponentActivity() {
                 homeViewModel.consumeToast()
             }
 
-            LaunchedEffect(isPlayerDestinationActive) {
+            val systemIsDark = isSystemInDarkTheme()
+            val isDarkAppearance = AppSettings.resolveIsDark(settings.appearanceMode, systemIsDark)
+
+            LaunchedEffect(isPlayerDestinationActive, isDarkAppearance) {
                 val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-                controller.isAppearanceLightStatusBars = false
-                controller.isAppearanceLightNavigationBars = false
+                val useLightSystemBars = !isDarkAppearance && !isPlayerDestinationActive
+                controller.isAppearanceLightStatusBars = useLightSystemBars
+                controller.isAppearanceLightNavigationBars = useLightSystemBars
                 if (isPlayerDestinationActive) {
                     wasPlayerActive = true
                 } else {
@@ -168,7 +173,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            ShisenTheme(themeId = settings.themeId) {
+            ShisenTheme(themeId = settings.themeId, isDark = isDarkAppearance) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (!isPlayerDestinationActive) {
                         ShisenAtmosphericBackdrop(themeId = settings.themeId)

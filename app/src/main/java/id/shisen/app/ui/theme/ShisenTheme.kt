@@ -13,6 +13,12 @@ import androidx.compose.ui.unit.dp
 import id.shisen.app.util.AppSettings
 
 fun shapesForTheme(themeId: String): Shapes = when (themeId) {
+    AppSettings.THEME_SHINKANSEN -> Shapes(
+        small = RoundedCornerShape(6.dp),
+        medium = RoundedCornerShape(8.dp),
+        large = RoundedCornerShape(10.dp),
+        extraLarge = RoundedCornerShape(14.dp)
+    )
     AppSettings.THEME_SUMI -> Shapes(
         small = RoundedCornerShape(4.dp),
         medium = RoundedCornerShape(6.dp),
@@ -41,11 +47,13 @@ fun shapesForTheme(themeId: String): Shapes = when (themeId) {
 
 @Composable
 fun ShisenTheme(
-    themeId: String = AppSettings.THEME_KUROGANE,
+    themeId: String = AppSettings.THEME_SHINKANSEN,
+    isDark: Boolean? = null,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = shisenColorSchemeFor(themeId)
-    val extended = shisenExtendedColorsFor(themeId)
+    val resolvedDark = isDark ?: (themeId != AppSettings.THEME_SHINKANSEN)
+    val colorScheme = shisenColorSchemeFor(themeId, resolvedDark)
+    val extended = shisenExtendedColorsFor(themeId, resolvedDark)
     val typography = anidesuTypographyFor(themeId)
     val shapes = shapesForTheme(themeId)
 

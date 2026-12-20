@@ -142,6 +142,11 @@ data class StreamServerOption(
             nameLow.contains("samehadaku") ||
             nameLow.contains("anime-indo") ||
             nameLow.contains("kuramanime") ||
+            nameLow.contains("oploverz") ||
+            nameLow.contains("anoboy") ||
+            nameLow.contains("nontonanimeid") ||
+            nameLow.contains("animekompi") ||
+            nameLow.contains("winbu") ||
             nameLow.contains("putarin") ||
             nameLow.contains("puterin") ||
             urlLow.contains("putarin") ||
@@ -149,7 +154,12 @@ data class StreamServerOption(
             urlLow.contains("samehadaku") ||
             urlLow.contains("otakudesu") ||
             urlLow.contains("anime-indo") ||
-            urlLow.contains("kuramanime")
+            urlLow.contains("kuramanime") ||
+            urlLow.contains("oploverz") ||
+            urlLow.contains("anoboy") ||
+            urlLow.contains("nontonanimeid") ||
+            urlLow.contains("animekompi") ||
+            urlLow.contains("winbu")
     }
 }
 
