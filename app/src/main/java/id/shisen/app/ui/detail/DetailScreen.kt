@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Business
@@ -108,7 +109,8 @@ fun DetailScreen(
     onSelectRelated: (Anime) -> Unit,
     onGenreSelected: (String) -> Unit,
     onStudioSelected: (String) -> Unit = {},
-    onOpenAmvStudio: (Anime, List<Episode>) -> Unit = { _, _ -> }
+    onOpenAmvStudio: (Anime, List<Episode>) -> Unit = { _, _ -> },
+    onOpenEssayStudio: (Anime, List<Episode>) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     LaunchedEffect(initialAnime.slug) {
@@ -162,6 +164,7 @@ fun DetailScreen(
                             onToggleBookmark = viewModel::toggleBookmark,
                             onOpenBatchDownload = { showBatchDialog = true },
                             onOpenAmvStudio = { onOpenAmvStudio(anime, uiState.episodes) },
+                            onOpenEssayStudio = { onOpenEssayStudio(anime, uiState.episodes) },
                             onToggleSynopsisLang = viewModel::toggleSynopsisLanguage,
                             onGenreClick = onGenreSelected,
                             onStudioClick = onStudioSelected
@@ -207,6 +210,7 @@ fun DetailScreen(
                         onToggleBookmark = viewModel::toggleBookmark,
                         onOpenBatchDownload = { showBatchDialog = true },
                         onOpenAmvStudio = { onOpenAmvStudio(anime, uiState.episodes) },
+                        onOpenEssayStudio = { onOpenEssayStudio(anime, uiState.episodes) },
                         onToggleSynopsisLang = viewModel::toggleSynopsisLanguage,
                         onGenreClick = onGenreSelected,
                         onStudioClick = onStudioSelected
@@ -293,6 +297,7 @@ private fun DetailHeroAndInfo(
     onToggleBookmark: () -> Unit,
     onOpenBatchDownload: () -> Unit,
     onOpenAmvStudio: () -> Unit = {},
+    onOpenEssayStudio: () -> Unit = {},
     onToggleSynopsisLang: () -> Unit,
     onGenreClick: (String) -> Unit,
     onStudioClick: (String) -> Unit = {}
@@ -599,6 +604,31 @@ private fun DetailHeroAndInfo(
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = onOpenEssayStudio,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("detail_essay_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.AutoStories,
+                                contentDescription = "Buat Esai YouTube",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "BUAT ESAI YOUTUBE (AI)",
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1
                             )
                         }

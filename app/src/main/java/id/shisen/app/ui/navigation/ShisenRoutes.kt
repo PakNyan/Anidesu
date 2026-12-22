@@ -15,3 +15,6 @@ object PlayerRoute
 
 @Serializable
 object AmvStudioRoute
+
+@Serializable
+object EssayStudioRoute

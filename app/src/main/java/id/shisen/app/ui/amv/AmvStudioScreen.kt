@@ -100,7 +100,8 @@ import java.util.Locale
 fun AmvStudioScreen(
     viewModel: AmvStudioViewModel,
     onBack: () -> Unit,
-    onToast: (String) -> Unit
+    onToast: (String) -> Unit,
+    onOpenEssayStudio: (id.shisen.app.data.model.Anime?, List<id.shisen.app.data.model.Episode>) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     val ext = LocalShisenColors.current
@@ -240,6 +241,26 @@ fun AmvStudioScreen(
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = {
+                        onOpenEssayStudio(uiState.selectedAnime, uiState.availableEpisodes)
+                    },
+                    shape = RoundedCornerShape(4.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                    modifier = Modifier
+                        .padding(end = 6.dp)
+                        .height(48.dp)
+                        .testTag("amv_open_essay_button")
+                ) {
+                    Text(
+                        text = "ESAI YT",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
                 ShinkansenTicketBadge(

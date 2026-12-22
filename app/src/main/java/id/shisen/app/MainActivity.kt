@@ -51,10 +51,14 @@ import id.shisen.app.ui.amv.AmvStudioViewModel
 import id.shisen.app.ui.detail.DetailScreen
 import id.shisen.app.ui.detail.DetailViewModel
 import id.shisen.app.ui.downloads.DownloadsBottomSheet
+import id.shisen.app.ui.essay.EssayStudioHolder
+import id.shisen.app.ui.essay.EssayStudioScreen
+import id.shisen.app.ui.essay.EssayStudioViewModel
 import id.shisen.app.ui.home.HomeScreen
 import id.shisen.app.ui.home.HomeViewModel
 import id.shisen.app.ui.navigation.AmvStudioRoute
 import id.shisen.app.ui.navigation.DetailRoute
+import id.shisen.app.ui.navigation.EssayStudioRoute
 import id.shisen.app.ui.navigation.HomeRoute
 import id.shisen.app.ui.navigation.PlayerRoute
 import id.shisen.app.ui.player.PlaybackService
@@ -260,6 +264,10 @@ class MainActivity : ComponentActivity() {
                                                 preselected = episodes.take(3).map { it.number }.toSet()
                                             )
                                             navController.navigate(AmvStudioRoute) { launchSingleTop = true }
+                                        },
+                                        onOpenEssayStudio = { anime, episodes ->
+                                            EssayStudioHolder.setSelection(anime = anime, episodes = episodes)
+                                            navController.navigate(EssayStudioRoute) { launchSingleTop = true }
                                         }
                                     )
                                 }
@@ -290,6 +298,19 @@ class MainActivity : ComponentActivity() {
                                     val amvVm: AmvStudioViewModel = viewModel()
                                     AmvStudioScreen(
                                         viewModel = amvVm,
+                                        onBack = { navController.popBackStack() },
+                                        onToast = { msg -> homeViewModel.showToast(msg) },
+                                        onOpenEssayStudio = { anime, episodes ->
+                                            EssayStudioHolder.setSelection(anime = anime, episodes = episodes)
+                                            navController.navigate(EssayStudioRoute) { launchSingleTop = true }
+                                        }
+                                    )
+                                }
+
+                                composable<EssayStudioRoute> {
+                                    val essayVm: EssayStudioViewModel = viewModel()
+                                    EssayStudioScreen(
+                                        viewModel = essayVm,
                                         onBack = { navController.popBackStack() },
                                         onToast = { msg -> homeViewModel.showToast(msg) }
                                     )

@@ -324,6 +324,12 @@ object AmvHlsClipFetcher {
         return enriched
     }
 
+    /**
+     * Resolve playlist HLS terbaik (prioritas tanpa watermark) beserta rentang OP/ED AniSkip secara otomatis.
+     */
+    suspend fun resolveEpisodeHls(anime: Anime, episode: Episode): ResolvedHlsEpisode? =
+        getOrResolveEpisode(anime, episode)
+
     private fun attachAniSkipToResolved(
         anime: Anime,
         epNum: Int,
