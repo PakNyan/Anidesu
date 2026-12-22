@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -75,6 +76,7 @@ import id.shisen.app.data.model.Episode
 import id.shisen.app.ui.theme.AnidesuUiArchetype
 import id.shisen.app.ui.theme.LocalShisenColors
 import id.shisen.app.ui.theme.ShinkansenPerforatedVerticalTear
+import id.shisen.app.ui.theme.ShinkansenTicketBadge
 import id.shisen.app.util.SleepTimerState
 import java.util.Locale
 
@@ -92,6 +94,7 @@ fun PortraitWatchContent(
     onOpenQualitySheet: () -> Unit,
     onSelectResolution: (ResolutionChoice) -> Unit = {},
     onOpenSleepSheet: () -> Unit = {},
+    onOpenAmvStudio: () -> Unit = {},
     onEnterFullscreen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -156,74 +159,130 @@ fun PortraitWatchContent(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                if (isShinkansen) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, ext.cardBorder),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text(
-                            text = uiState.anime.displayTitle(),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("portrait_anime_title")
-                        )
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                shape = RoundedCornerShape(6.dp)
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(2.5.dp)
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "新幹線 · KABIN PEMUTARAN",
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.7.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        maxLines = 1
+                                    )
+                                    ShinkansenTicketBadge(
+                                        text = "EPISODE ${uiState.episode.number}",
+                                        filled = true
+                                    )
+                                }
                                 Text(
-                                    text = "Episode ${uiState.episode.number}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    text = uiState.anime.displayTitle(),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.testTag("portrait_anime_title")
                                 )
-                            }
-                            val sourceMeta = listOfNotNull(
-                                uiState.streamSource?.tierLabel?.takeIf { it.isNotBlank() },
-                                uiState.streamSource?.quality?.takeIf { it.isNotBlank() },
-                                uiState.subtitleModeLabel.takeIf { it.isNotBlank() }
-                            ).joinToString(" · ")
-                            if (sourceMeta.isNotBlank()) {
-                                Text(
-                                    text = sourceMeta,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                val sourceMeta = listOfNotNull(
+                                    uiState.streamSource?.tierLabel?.takeIf { it.isNotBlank() },
+                                    uiState.streamSource?.quality?.takeIf { it.isNotBlank() },
+                                    uiState.subtitleModeLabel.takeIf { it.isNotBlank() }
+                                ).joinToString(" · ")
+                                if (sourceMeta.isNotBlank()) {
+                                    Text(
+                                        text = sourceMeta.uppercase(Locale.US),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 10.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                if (isShinkansen) {
-                    // Single-row 4-button railway control strip (Prev | Next | Subtitle | Server)
-                    Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(1.dp, ext.cardBorder),
+                // Single-row 4-button railway control strip (Prev | Next | Subtitle | Server)
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, ext.cardBorder),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(if (isShinkansen) "shinkansen_player_control_strip" else "player_control_strip")
+                ) {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .testTag("shinkansen_player_control_strip")
+                            .height(48.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        if (isShinkansen) {
+                            ShinkansenPlayerStripButton(
+                                icon = Icons.Rounded.SkipPrevious,
+                                label = "Prev",
+                                enabled = hasPrev,
+                                onClick = onPreviousEpisode,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("portrait_prev_ep_button")
+                            )
+                            VerticalDivider(modifier = Modifier.height(26.dp), color = ext.cardBorder)
+                            ShinkansenPlayerStripButton(
+                                icon = Icons.Rounded.SkipNext,
+                                label = "Next",
+                                enabled = hasNext,
+                                onClick = onNextEpisode,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("portrait_next_ep_button")
+                            )
+                            VerticalDivider(modifier = Modifier.height(26.dp), color = ext.cardBorder)
+                            ShinkansenPlayerStripButton(
+                                icon = Icons.Rounded.Subtitles,
+                                label = "Subtitle",
+                                enabled = true,
+                                onClick = onOpenSubtitleSheet,
+                                modifier = Modifier
+                                    .weight(1.1f)
+                                    .testTag("portrait_subtitle_button")
+                            )
+                            VerticalDivider(modifier = Modifier.height(26.dp), color = ext.cardBorder)
+                            ShinkansenPlayerStripButton(
+                                icon = Icons.Rounded.Tune,
+                                label = "Server",
+                                enabled = true,
+                                onClick = onOpenServerSpeedSheet,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("portrait_server_button")
+                            )
+                        } else {
                             ShinkansenPlayerStripButton(
                                 icon = Icons.Rounded.SkipPrevious,
                                 label = "Prev",
@@ -265,7 +324,9 @@ fun PortraitWatchContent(
                             )
                         }
                     }
+                }
 
+                if (isShinkansen) {
                     // Compact secondary utility row
                     Row(
                         modifier = Modifier
@@ -273,25 +334,7 @@ fun PortraitWatchContent(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (resolutionChoices.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = onOpenQualitySheet,
-                                shape = RoundedCornerShape(6.dp),
-                                border = BorderStroke(1.dp, ext.cardBorder),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("portrait_quality_button")
-                            ) {
-                                Text(
-                                    text = "RESOLUSI: ${uiState.selectedQuality}",
-                                    fontFamily = FontFamily.Monospace,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1
-                                )
-                            }
-                        }
+
 
                         OutlinedButton(
                             onClick = onOpenSleepSheet,
@@ -339,6 +382,26 @@ fun PortraitWatchContent(
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 text = stringResource(R.string.player_fullscreen).uppercase(Locale.US),
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenAmvStudio,
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("portrait_amv_button")
+                        ) {
+                            Icon(Icons.Rounded.MovieCreation, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "BUAT AMV",
                                 fontFamily = FontFamily.Monospace,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
@@ -408,18 +471,7 @@ fun PortraitWatchContent(
                             Text("Server & Speed", maxLines = 1)
                         }
 
-                        if (resolutionChoices.isNotEmpty()) {
-                            OutlinedButton(
-                                onClick = onOpenQualitySheet,
-                                shape = RoundedCornerShape(ext.cornerRadiusDp.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .testTag("portrait_quality_button")
-                            ) {
-                                Text("Resolusi: ${uiState.selectedQuality}", maxLines = 1)
-                            }
-                        }
+                
 
                         OutlinedButton(
                             onClick = onOpenSleepSheet,

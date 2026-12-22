@@ -172,6 +172,12 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
         dao.resetHistoryProgress(slug, ep)
     }
 
+    suspend fun deleteHistoryItem(slug: String) = withContext(Dispatchers.IO) {
+        if (slug.isNotBlank()) {
+            dao.deleteHistoryBySlug(slug)
+        }
+    }
+
     suspend fun clearAllHistory() = withContext(Dispatchers.IO) {
         db.withTransaction {
             dao.clearHistory()

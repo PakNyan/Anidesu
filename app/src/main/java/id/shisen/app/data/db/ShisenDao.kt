@@ -30,6 +30,9 @@ interface ShisenDao {
     @Query("UPDATE history SET progress_ms = 0 WHERE slug = :slug AND last_ep = :ep")
     suspend fun resetHistoryProgress(slug: String, ep: Int)
 
+    @Query("DELETE FROM history WHERE slug = :slug")
+    suspend fun deleteHistoryBySlug(slug: String)
+
     @Query("DELETE FROM history")
     suspend fun clearHistory()
 

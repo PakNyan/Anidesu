@@ -46,11 +46,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
+import id.shisen.app.ui.amv.AmvStudioScreen
+import id.shisen.app.ui.amv.AmvStudioViewModel
 import id.shisen.app.ui.detail.DetailScreen
 import id.shisen.app.ui.detail.DetailViewModel
 import id.shisen.app.ui.downloads.DownloadsBottomSheet
 import id.shisen.app.ui.home.HomeScreen
 import id.shisen.app.ui.home.HomeViewModel
+import id.shisen.app.ui.navigation.AmvStudioRoute
 import id.shisen.app.ui.navigation.DetailRoute
 import id.shisen.app.ui.navigation.HomeRoute
 import id.shisen.app.ui.navigation.PlayerRoute
@@ -61,11 +64,13 @@ import id.shisen.app.ui.settings.AppUpdateDialogs
 import id.shisen.app.ui.settings.SettingsBottomSheet
 import id.shisen.app.ui.theme.ShisenAtmosphericBackdrop
 import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.util.AmvStudioHolder
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.AppUpdateManager
 import id.shisen.app.util.LocaleHelper
 import id.shisen.app.util.PlaybackDataHolder
 import id.shisen.app.util.SleepAndIdleManager
+import id.shisen.app.util.configureAppCheck
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -98,6 +103,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
 
         setContent {
             val settings by AppSettings.state.collectAsStateWithLifecycle()
@@ -213,7 +219,11 @@ class MainActivity : ComponentActivity() {
                                             navController.navigate(PlayerRoute) { launchSingleTop = true }
                                         },
                                         onOpenSettings = { showSettingsSheet = true },
-                                        onOpenDownloads = { showDownloadsSheet = true }
+                                        onOpenDownloads = { showDownloadsSheet = true },
+                                        onOpenAmvStudio = {
+                                            AmvStudioHolder.setSelection(null)
+                                            navController.navigate(AmvStudioRoute) { launchSingleTop = true }
+                                        }
                                     )
                                 }
 
@@ -242,6 +252,14 @@ class MainActivity : ComponentActivity() {
                                         onStudioSelected = { studio ->
                                             homeViewModel.applyStudioFilter(studio)
                                             navController.popBackStack(HomeRoute, inclusive = false)
+                                        },
+                                        onOpenAmvStudio = { anime, episodes ->
+                                            AmvStudioHolder.setSelection(
+                                                anime = anime,
+                                                episodes = episodes,
+                                                preselected = episodes.take(3).map { it.number }.toSet()
+                                            )
+                                            navController.navigate(AmvStudioRoute) { launchSingleTop = true }
                                         }
                                     )
                                 }
@@ -256,7 +274,24 @@ class MainActivity : ComponentActivity() {
                                         viewModel = playerVm,
                                         isInPictureInPicture = isCurrentlyInPip,
                                         onEnterPip = { enterPlayerPip() },
-                                        onBack = { navController.popBackStack() }
+                                        onBack = { navController.popBackStack() },
+                                        onOpenAmvStudio = { anime, episodes, epNumber ->
+                                            AmvStudioHolder.setSelection(
+                                                anime = anime,
+                                                episodes = episodes,
+                                                preselected = setOf(epNumber)
+                                            )
+                                            navController.navigate(AmvStudioRoute) { launchSingleTop = true }
+                                        }
+                                    )
+                                }
+
+                                composable<AmvStudioRoute> {
+                                    val amvVm: AmvStudioViewModel = viewModel()
+                                    AmvStudioScreen(
+                                        viewModel = amvVm,
+                                        onBack = { navController.popBackStack() },
+                                        onToast = { msg -> homeViewModel.showToast(msg) }
                                     )
                                 }
                             }

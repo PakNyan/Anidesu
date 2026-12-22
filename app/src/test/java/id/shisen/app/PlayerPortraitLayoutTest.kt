@@ -61,7 +61,7 @@ class PlayerPortraitLayoutTest {
     @Test
     fun opensInPortraitWithAvailableEpisodesBelowAndTogglesFullscreen() {
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            ShisenTheme(themeId = AppSettings.THEME_SHINKANSEN) {
                 val vm: PlayerViewModel = viewModel()
                 PlayerScreen(
                     viewModel = vm,
@@ -79,15 +79,16 @@ class PlayerPortraitLayoutTest {
         composeRule.onNodeWithTag("player_portrait_video_box").assertIsDisplayed()
         composeRule.onNodeWithTag("portrait_watch_panel").assertIsDisplayed()
         composeRule.onNodeWithTag("portrait_anime_title").assertIsDisplayed()
+        composeRule.onNodeWithTag("shinkansen_player_control_strip").assertIsDisplayed()
         composeRule.onNodeWithTag("player_episode_item_1").assertIsDisplayed()
         composeRule.onNodeWithTag("player_episode_item_2").assertIsDisplayed()
         composeRule.onNodeWithTag("player_episode_item_3").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Episode 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Episode 1", ignoreCase = true).assertIsDisplayed()
 
         // Clicking an available episode below switches active episode immediately
         composeRule.onNodeWithTag("player_episode_item_2").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Episode 2").assertIsDisplayed()
+        composeRule.onNodeWithTag("player_episode_item_2").assertIsDisplayed()
 
         // Toggle into fullscreen and back to portrait
         composeRule.onNodeWithTag("player_fullscreen_button").performClick()

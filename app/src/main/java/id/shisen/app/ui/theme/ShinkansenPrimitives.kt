@@ -125,6 +125,59 @@ fun ShinkansenPerforatedVerticalTear(
 }
 
 /**
+ * Garis perforasi putus-putus horizontal dengan takik setengah lingkaran di sisi kiri & kanan (gaya sobekan karcis vertikal).
+ */
+@Composable
+fun ShinkansenPerforatedHorizontalTear(
+    lineColor: Color,
+    cutoutBackground: Color,
+    modifier: Modifier = Modifier,
+    notchRadius: Dp = 4.dp
+) {
+    Box(modifier = modifier.fillMaxWidth().height(notchRadius * 2)) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(notchRadius * 2)) {
+            val centerY = size.height / 2f
+            val rPx = notchRadius.toPx()
+            val strokePx = 1.dp.toPx()
+
+            val startX = rPx + 2.dp.toPx()
+            val endX = size.width - rPx - 2.dp.toPx()
+            if (endX > startX) {
+                drawLine(
+                    color = lineColor,
+                    start = Offset(startX, centerY),
+                    end = Offset(endX, centerY),
+                    strokeWidth = strokePx,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f), 0f)
+                )
+            }
+            drawCircle(
+                color = cutoutBackground,
+                radius = rPx,
+                center = Offset(0f, centerY)
+            )
+            drawCircle(
+                color = lineColor,
+                radius = rPx,
+                center = Offset(0f, centerY),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokePx)
+            )
+            drawCircle(
+                color = cutoutBackground,
+                radius = rPx,
+                center = Offset(size.width, centerY)
+            )
+            drawCircle(
+                color = lineColor,
+                radius = rPx,
+                center = Offset(size.width, centerY),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokePx)
+            )
+        }
+    }
+}
+
+/**
  * Lencana stempel karcis Shinkansen (seperti SUB ID, DUB ID, EP 01, ONGOING).
  */
 @Composable

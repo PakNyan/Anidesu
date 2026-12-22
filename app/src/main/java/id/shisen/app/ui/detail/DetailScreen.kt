@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Business
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.AlertDialog
@@ -106,7 +107,8 @@ fun DetailScreen(
     onPlayEpisode: (Anime, Episode, List<Episode>) -> Unit,
     onSelectRelated: (Anime) -> Unit,
     onGenreSelected: (String) -> Unit,
-    onStudioSelected: (String) -> Unit = {}
+    onStudioSelected: (String) -> Unit = {},
+    onOpenAmvStudio: (Anime, List<Episode>) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
     LaunchedEffect(initialAnime.slug) {
@@ -159,6 +161,7 @@ fun DetailScreen(
                             },
                             onToggleBookmark = viewModel::toggleBookmark,
                             onOpenBatchDownload = { showBatchDialog = true },
+                            onOpenAmvStudio = { onOpenAmvStudio(anime, uiState.episodes) },
                             onToggleSynopsisLang = viewModel::toggleSynopsisLanguage,
                             onGenreClick = onGenreSelected,
                             onStudioClick = onStudioSelected
@@ -203,6 +206,7 @@ fun DetailScreen(
                         },
                         onToggleBookmark = viewModel::toggleBookmark,
                         onOpenBatchDownload = { showBatchDialog = true },
+                        onOpenAmvStudio = { onOpenAmvStudio(anime, uiState.episodes) },
                         onToggleSynopsisLang = viewModel::toggleSynopsisLanguage,
                         onGenreClick = onGenreSelected,
                         onStudioClick = onStudioSelected
@@ -288,6 +292,7 @@ private fun DetailHeroAndInfo(
     onPlayResume: () -> Unit,
     onToggleBookmark: () -> Unit,
     onOpenBatchDownload: () -> Unit,
+    onOpenAmvStudio: () -> Unit = {},
     onToggleSynopsisLang: () -> Unit,
     onGenreClick: (String) -> Unit,
     onStudioClick: (String) -> Unit = {}
@@ -570,6 +575,32 @@ private fun DetailHeroAndInfo(
                                     maxLines = 1
                                 )
                             }
+                        }
+                        OutlinedButton(
+                            onClick = onOpenAmvStudio,
+                            enabled = uiState.episodes.isNotEmpty() || anime.format.equals("MOVIE", true),
+                            shape = RoundedCornerShape(6.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("detail_amv_button")
+                        ) {
+                            Icon(
+                                Icons.Rounded.MovieCreation,
+                                contentDescription = "Buat AMV Otomatis",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "BUAT AMV OTOMATIS (AI EDL)",
+                                fontFamily = FontFamily.Monospace,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1
+                            )
                         }
                     }
                 }

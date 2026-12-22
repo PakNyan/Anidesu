@@ -131,8 +131,7 @@ class PlayerResolutionSelectorTest {
         }
 
         composeRule.onNodeWithTag("player_resolution_row").assertDoesNotExist()
-        composeRule.onNodeWithTag("portrait_quality_button").assertIsDisplayed().performClick()
-        assertTrue(qualitySheetOpened)
+        composeRule.onNodeWithTag("portrait_quality_button").assertDoesNotExist()
     }
 
     @Test

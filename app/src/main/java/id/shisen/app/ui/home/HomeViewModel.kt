@@ -585,6 +585,13 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(surpriseAnime = picked) }
     }
 
+    fun deleteHistoryItem(anime: Anime) {
+        viewModelScope.launch {
+            runCatching { repo.deleteHistoryItem(anime.slug) }
+            showToast("Dihapus dari riwayat: ${anime.displayTitle()}")
+        }
+    }
+
     fun clearAllHistory() {
         viewModelScope.launch {
             runCatching { repo.clearAllHistory() }

@@ -12,3 +12,6 @@ data class DetailRoute(
 
 @Serializable
 object PlayerRoute
+
+@Serializable
+object AmvStudioRoute

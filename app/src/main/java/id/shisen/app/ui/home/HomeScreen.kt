@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -109,7 +110,8 @@ fun HomeScreen(
     onAnimeClick: (Anime) -> Unit,
     onWatchNow: (Anime) -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenDownloads: () -> Unit
+    onOpenDownloads: () -> Unit,
+    onOpenAmvStudio: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -245,6 +247,7 @@ fun HomeScreen(
                                 gridColumns = gridColumns,
                                 bottomSpacer = bottomSpace,
                                 onAnimeClick = onAnimeClick,
+                                onDeleteHistoryItem = viewModel::deleteHistoryItem,
                                 onClearHistory = viewModel::clearAllHistory,
                                 onExportBackup = { uri -> viewModel.exportBackupJson(context, uri) },
                                 onImportBackup = { uri -> viewModel.importBackupJson(context, uri) }
@@ -369,6 +372,7 @@ fun HomeScreen(
                             gridColumns = gridColumns,
                             bottomSpacer = bottomSpace,
                             onAnimeClick = onAnimeClick,
+                            onDeleteHistoryItem = viewModel::deleteHistoryItem,
                             onClearHistory = viewModel::clearAllHistory,
                             onExportBackup = { uri -> viewModel.exportBackupJson(context, uri) },
                             onImportBackup = { uri -> viewModel.importBackupJson(context, uri) }
@@ -401,6 +405,7 @@ fun HomeScreen(
                     activeDownloadCount = activeDownloadCount,
                     onToggleAppearance = toggleAppearance,
                     onOpenDownloads = onOpenDownloads,
+                    onOpenAmvStudio = onOpenAmvStudio,
                     onOpenSettings = onOpenSettings
                 )
             }
@@ -1255,8 +1260,16 @@ internal fun TayangContent(
                     testTag = "tayang_header_current"
                 )
             }
-            items(cur, key = { "cur_${it.slug}" }) { anime ->
-                AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+            itemsIndexed(cur, key = { _, it -> "cur_${it.slug}" }) { index, anime ->
+                if (isShinkansen) {
+                    ShinkansenCatalogPosterCard(
+                        anime = anime,
+                        slotNumber = index + 1,
+                        onClick = { onAnimeClick(anime) }
+                    )
+                } else {
+                    AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+                }
             }
         }
 
@@ -1268,8 +1281,16 @@ internal fun TayangContent(
                     testTag = "tayang_header_previous"
                 )
             }
-            items(prev, key = { "prev_${it.slug}" }) { anime ->
-                AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+            itemsIndexed(prev, key = { _, it -> "prev_${it.slug}" }) { index, anime ->
+                if (isShinkansen) {
+                    ShinkansenCatalogPosterCard(
+                        anime = anime,
+                        slotNumber = index + 1,
+                        onClick = { onAnimeClick(anime) }
+                    )
+                } else {
+                    AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+                }
             }
         }
 
@@ -1281,8 +1302,16 @@ internal fun TayangContent(
                     testTag = "tayang_header_long"
                 )
             }
-            items(longRun, key = { "long_${it.slug}" }) { anime ->
-                AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+            itemsIndexed(longRun, key = { _, it -> "long_${it.slug}" }) { index, anime ->
+                if (isShinkansen) {
+                    ShinkansenCatalogPosterCard(
+                        anime = anime,
+                        slotNumber = index + 1,
+                        onClick = { onAnimeClick(anime) }
+                    )
+                } else {
+                    AnimePosterCard(anime = anime, onClick = { onAnimeClick(anime) })
+                }
             }
         }
 
@@ -1536,6 +1565,16 @@ internal fun KatalogContent(
         else -> null
     }
 
+    val formatSummary = uiState.filterFormat.takeIf { it != "ALL" }?.uppercase(Locale.US) ?: "SEMUA"
+    val statusSummary = when (uiState.filterStatus) {
+        "RELEASING" -> "TAYANG"
+        "FINISHED" -> "TAMAT"
+        "NOT_YET_RELEASED" -> "SEGERA"
+        else -> "SEMUA"
+    }
+    val pageText = String.format(Locale.US, "%02d", uiState.catalogPage)
+    val totalPagesText = String.format(Locale.US, "%02d", uiState.catalogTotalPages.coerceAtLeast(1))
+
     Column(modifier = Modifier.fillMaxSize()) {
         if (isShinkansen) {
             Surface(
@@ -1546,56 +1585,97 @@ internal fun KatalogContent(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Strip livery atas khas Shinkansen
                     Box(
                         modifier = Modifier
-                            .width(3.5.dp)
-                            .fillMaxHeight()
+                            .fillMaxWidth()
+                            .height(2.5.dp)
                             .background(MaterialTheme.colorScheme.primary)
                     )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "新幹線 · KATALOG STASIUN",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            letterSpacing = 0.7.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "${(activeSortLabel ?: "POPULER").uppercase(Locale.US)} · ${uiState.catalogItems.size} ANIME",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    // Baris atas papan keberangkatan: identitas stasiun & kode halaman
                     Row(
-                        modifier = Modifier.padding(end = 8.dp, top = 6.dp, bottom = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .width(3.dp)
+                                    .height(12.dp)
+                                    .clip(RoundedCornerShape(1.5.dp))
+                                    .background(MaterialTheme.colorScheme.primary)
+                            )
+                            Text(
+                                text = "新幹線 · 検索 / KATALOG STASIUN",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.7.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        ShinkansenTicketBadge(
+                            text = "HAL $pageText/$totalPagesText",
+                            filled = false,
+                            borderColor = ext.cardBorder
+                        )
+                    }
+                    ShinkansenDashedHorizontalLine(
+                        color = ext.cardBorder.copy(alpha = 0.85f),
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    )
+                    // Baris bawah: telemetri jalur + tombol aksi filter/reset
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "${(activeSortLabel ?: "POPULER").uppercase(Locale.US)} · ${uiState.catalogItems.size} ARSIP",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.4.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "JALUR: $formatSummary · $statusSummary",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.3.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         if (activeCount > 0 || uiState.searchQuery.isNotBlank()) {
                             TextButton(
                                 onClick = onResetFilters,
+                                contentPadding = PaddingValues(horizontal = 8.dp),
                                 modifier = Modifier.height(48.dp).testTag("catalog_reset_button")
                             ) {
                                 Text(
                                     text = stringResource(R.string.action_reset).uppercase(Locale.US),
                                     fontFamily = FontFamily.Monospace,
-                                    fontSize = 11.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -1647,38 +1727,157 @@ internal fun KatalogContent(
             }
         }
 
-        if (uiState.searchQuery.isNotBlank() || activeSortLabel != null || uiState.selectedStudio.isNotBlank()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (uiState.searchQuery.isNotBlank()) {
-                    Text(
-                        text = stringResource(R.string.catalog_search_results_label, uiState.searchQuery),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.weight(1f, fill = false).testTag("catalog_search_label")
-                    )
+        val hasActiveStrip = uiState.searchQuery.isNotBlank() ||
+            activeSortLabel != null ||
+            uiState.selectedStudio.isNotBlank() ||
+            (isShinkansen && (uiState.filterYear > 0 || uiState.filterSeason != "ALL" || uiState.selectedGenres.isNotEmpty()))
+
+        if (hasActiveStrip) {
+            if (isShinkansen) {
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (uiState.searchQuery.isNotBlank()) {
+                        item(key = "strip_search") {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                border = BorderStroke(1.dp, ext.cardBorder),
+                                modifier = Modifier.testTag("catalog_search_label")
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.catalog_search_results_label, uiState.searchQuery),
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (activeSortLabel != null) {
+                        item(key = "strip_sort") {
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)),
+                                modifier = Modifier.testTag("catalog_active_sort_label")
+                            ) {
+                                Text(
+                                    text = activeSortLabel,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (uiState.selectedStudio.isNotBlank()) {
+                        item(key = "strip_studio") {
+                            Surface(
+                                onClick = onClearStudio,
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.surface,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("catalog_studio_label")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.detail_studio_label, uiState.selectedStudio),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1
+                                    )
+                                    Icon(
+                                        Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.action_reset),
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (uiState.filterYear > 0) {
+                        item(key = "strip_year") {
+                            ShinkansenTicketBadge(
+                                text = "TAHUN ${uiState.filterYear}",
+                                filled = false,
+                                borderColor = ext.cardBorder
+                            )
+                        }
+                    }
+                    if (uiState.filterSeason != "ALL") {
+                        item(key = "strip_season") {
+                            ShinkansenTicketBadge(
+                                text = uiState.filterSeason.uppercase(Locale.US),
+                                filled = false,
+                                borderColor = ext.cardBorder
+                            )
+                        }
+                    }
+                    if (uiState.selectedGenres.isNotEmpty()) {
+                        item(key = "strip_genres") {
+                            ShinkansenTicketBadge(
+                                text = "${uiState.selectedGenres.size} GENRE",
+                                filled = false,
+                                borderColor = ext.cardBorder
+                            )
+                        }
+                    }
                 }
-                if (uiState.selectedStudio.isNotBlank()) {
-                    FilterChip(
-                        selected = true,
-                        onClick = onClearStudio,
-                        label = { Text(stringResource(R.string.detail_studio_label, uiState.selectedStudio)) },
-                        modifier = Modifier.testTag("catalog_studio_label")
-                    )
-                }
-                if (activeSortLabel != null) {
-                    Text(
-                        text = activeSortLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.testTag("catalog_active_sort_label")
-                    )
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (uiState.searchQuery.isNotBlank()) {
+                        Text(
+                            text = stringResource(R.string.catalog_search_results_label, uiState.searchQuery),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f, fill = false).testTag("catalog_search_label")
+                        )
+                    }
+                    if (uiState.selectedStudio.isNotBlank()) {
+                        FilterChip(
+                            selected = true,
+                            onClick = onClearStudio,
+                            label = { Text(stringResource(R.string.detail_studio_label, uiState.selectedStudio)) },
+                            modifier = Modifier.testTag("catalog_studio_label")
+                        )
+                    }
+                    if (activeSortLabel != null) {
+                        Text(
+                            text = activeSortLabel,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.testTag("catalog_active_sort_label")
+                        )
+                    }
                 }
             }
         }
@@ -1702,38 +1901,130 @@ internal fun KatalogContent(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomSpacer),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(uiState.catalogItems, key = { "cat_${it.slug}_${it.id}" }) { anime ->
-                    AnimePosterCard(
-                        anime = anime,
-                        showReleaseYear = true,
-                        onClick = { onAnimeClick(anime) }
-                    )
+                itemsIndexed(uiState.catalogItems, key = { _, it -> "cat_${it.slug}_${it.id}" }) { index, anime ->
+                    if (isShinkansen) {
+                        ShinkansenCatalogPosterCard(
+                            anime = anime,
+                            slotNumber = index + 1,
+                            showReleaseYear = true,
+                            onClick = { onAnimeClick(anime) }
+                        )
+                    } else {
+                        AnimePosterCard(
+                            anime = anime,
+                            showReleaseYear = true,
+                            onClick = { onAnimeClick(anime) }
+                        )
+                    }
                 }
                 item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedButton(
-                            onClick = { onPageChange((uiState.catalogPage - 1).coerceAtLeast(1)) },
-                            enabled = uiState.catalogPage > 1,
-                            modifier = Modifier.height(48.dp).testTag("catalog_prev_page")
+                    if (isShinkansen) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, ext.cardBorder),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp, bottom = 8.dp)
                         ) {
-                            Text(stringResource(R.string.page_prev))
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(2.dp)
+                                        .background(MaterialTheme.colorScheme.primary)
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    OutlinedButton(
+                                        onClick = { onPageChange((uiState.catalogPage - 1).coerceAtLeast(1)) },
+                                        enabled = uiState.catalogPage > 1,
+                                        shape = RoundedCornerShape(6.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (uiState.catalogPage > 1) MaterialTheme.colorScheme.primary else ext.cardBorder
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp),
+                                        modifier = Modifier.height(48.dp).testTag("catalog_prev_page")
+                                    ) {
+                                        Text(
+                                            text = "◀ ${stringResource(R.string.page_prev).uppercase(Locale.US)}",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    ) {
+                                        Text(
+                                            text = "HAL $pageText / $totalPagesText",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "PERON ARSIP",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 8.5.sp,
+                                            letterSpacing = 0.6.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onPageChange(uiState.catalogPage + 1) },
+                                        enabled = uiState.catalogHasNext,
+                                        shape = RoundedCornerShape(6.dp),
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (uiState.catalogHasNext) MaterialTheme.colorScheme.primary else ext.cardBorder
+                                        ),
+                                        contentPadding = PaddingValues(horizontal = 12.dp),
+                                        modifier = Modifier.height(48.dp).testTag("catalog_next_page")
+                                    ) {
+                                        Text(
+                                            text = "${stringResource(R.string.page_next).uppercase(Locale.US)} ▶",
+                                            fontFamily = FontFamily.Monospace,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                            }
                         }
-                        Text(
-                            text = "Hal ${uiState.catalogPage} / ${uiState.catalogTotalPages}",
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        OutlinedButton(
-                            onClick = { onPageChange(uiState.catalogPage + 1) },
-                            enabled = uiState.catalogHasNext,
-                            modifier = Modifier.height(48.dp).testTag("catalog_next_page")
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(stringResource(R.string.page_next))
+                            OutlinedButton(
+                                onClick = { onPageChange((uiState.catalogPage - 1).coerceAtLeast(1)) },
+                                enabled = uiState.catalogPage > 1,
+                                modifier = Modifier.height(48.dp).testTag("catalog_prev_page")
+                            ) {
+                                Text(stringResource(R.string.page_prev))
+                            }
+                            Text(
+                                text = "Hal ${uiState.catalogPage} / ${uiState.catalogTotalPages}",
+                                style = MaterialTheme.typography.labelLarge
+                            )
+                            OutlinedButton(
+                                onClick = { onPageChange(uiState.catalogPage + 1) },
+                                enabled = uiState.catalogHasNext,
+                                modifier = Modifier.height(48.dp).testTag("catalog_next_page")
+                            ) {
+                                Text(stringResource(R.string.page_next))
+                            }
                         }
                     }
                 }
@@ -1949,6 +2240,7 @@ private fun FavoritContent(
     gridColumns: Int,
     bottomSpacer: androidx.compose.ui.unit.Dp,
     onAnimeClick: (Anime) -> Unit,
+    onDeleteHistoryItem: (Anime) -> Unit,
     onClearHistory: () -> Unit,
     onExportBackup: (Uri) -> Unit,
     onImportBackup: (Uri) -> Unit
@@ -2221,14 +2513,49 @@ private fun FavoritContent(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomSpacer),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(list, key = { "lib_${segment}_${it.slug}" }) { anime ->
-                    AnimePosterCard(
-                        anime = anime,
-                        showLastPlayedBadge = segment == 1,
-                        onClick = { onAnimeClick(anime) }
-                    )
+                itemsIndexed(list, key = { _, it -> "lib_${segment}_${it.slug}" }) { index, anime ->
+                    if (isShinkansen) {
+                        ShinkansenCatalogPosterCard(
+                            anime = anime,
+                            slotNumber = index + 1,
+                            showLastPlayedBadge = segment == 1,
+                            onRemoveClick = if (segment == 1) ({ onDeleteHistoryItem(anime) }) else null,
+                            removeTestTag = "delete_history_${anime.slug}",
+                            removeContentDescription = "Hapus ${anime.displayTitle()} dari riwayat",
+                            onClick = { onAnimeClick(anime) }
+                        )
+                    } else {
+                        Box {
+                            AnimePosterCard(
+                                anime = anime,
+                                showLastPlayedBadge = segment == 1,
+                                onClick = { onAnimeClick(anime) }
+                            )
+                            if (segment == 1) {
+                                IconButton(
+                                    onClick = { onDeleteHistoryItem(anime) },
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .size(48.dp)
+                                        .testTag("delete_history_${anime.slug}")
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DeleteOutline,
+                                            contentDescription = "Hapus ${anime.displayTitle()} dari riwayat",
+                                            tint = MaterialTheme.colorScheme.error,
+                                            modifier = Modifier.padding(5.dp).size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

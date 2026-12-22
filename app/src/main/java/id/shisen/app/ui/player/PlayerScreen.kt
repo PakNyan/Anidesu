@@ -15,6 +15,7 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -56,6 +57,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -90,6 +92,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -152,7 +155,8 @@ fun PlayerScreen(
     viewModel: PlayerViewModel,
     isInPictureInPicture: Boolean,
     onEnterPip: () -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenAmvStudio: (id.shisen.app.data.model.Anime, List<id.shisen.app.data.model.Episode>, Int) -> Unit = { _, _, _ -> }
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -695,6 +699,10 @@ fun PlayerScreen(
                 onOpenQualitySheet = { showQualitySheet = true },
                 onSelectResolution = viewModel::selectResolutionChoice,
                 onOpenSleepSheet = { showSleepSheet = true },
+                onOpenAmvStudio = {
+                    saveCurrentProgress()
+                    onOpenAmvStudio(uiState.anime, uiState.episodes, uiState.episode.number)
+                },
                 onEnterFullscreen = { isFullscreen = true },
                 modifier = Modifier.weight(1f)
             )
@@ -798,6 +806,7 @@ fun PlayerScreen(
 }
 
 @OptIn(UnstableApi::class)
+@kotlin.OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun VideoPlayerSurface(
     modifier: Modifier,
@@ -1097,271 +1106,425 @@ private fun VideoPlayerSurface(
                             .align(Alignment.CenterStart)
                             .padding(16.dp)
                             .size(48.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.6f))
                             .testTag("player_unlock_button")
                     ) {
-                        Icon(Icons.Rounded.Lock, contentDescription = stringResource(R.string.player_unlock), tint = Color.White)
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = Color.Black.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+                        ) {
+                            Box(
+                                modifier = Modifier.size(40.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Lock,
+                                    contentDescription = stringResource(R.string.player_unlock),
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
                 }
             } else {
+                val topBtnVisual = if (isFullscreen) 36.dp else 32.dp
+                val topIconSize = if (isFullscreen) 19.dp else 17.dp
+                val centerBtnVisual = if (isFullscreen) 42.dp else 34.dp
+                val centerIconSize = if (isFullscreen) 24.dp else 20.dp
+                val playPadSize = if (isFullscreen) 56.dp else 44.dp
+                val sliderFraction = if (durationMs > 0L) (currentPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.72f),
+                                    Color.Black.copy(alpha = 0.78f),
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.78f)
+                                    Color.Black.copy(alpha = 0.82f)
                                 )
                             )
                         )
                         .then(if (isFullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
                 ) {
-                    // Top Bar
+                    // Top Bar: Shinkansen cabin header + framed ticket action buttons
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
-                            .padding(horizontal = if (isFullscreen) 12.dp else 4.dp, vertical = 2.dp),
+                            .padding(horizontal = if (isFullscreen) 12.dp else 2.dp, vertical = if (isFullscreen) 6.dp else 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            IconButton(
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            ShinkansenHudIconButton(
                                 onClick = onBackClick,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("player_back_button")
+                                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                                contentDescription = "Kembali",
+                                visualSize = topBtnVisual,
+                                iconSize = topIconSize,
+                                touchSize = 48.dp,
+                                modifier = Modifier.testTag("player_back_button")
+                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(start = 2.dp, end = 4.dp)
                             ) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
-                            }
-                            Column(modifier = Modifier.padding(start = 2.dp)) {
-                                Text(
-                                    text = uiState.anime.displayTitle(),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                Box(
+                                    modifier = Modifier
+                                        .width(2.5.dp)
+                                        .height(24.dp)
+                                        .clip(RoundedCornerShape(1.5.dp))
+                                        .background(MaterialTheme.colorScheme.primary)
                                 )
-                                Text(
-                                    text = "Episode ${uiState.episode.number} · ${uiState.streamSource?.tierLabel.orEmpty()} · ${uiState.subtitleModeLabel}",
-                                    color = Color.White.copy(alpha = 0.78f),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                Column {
+                                    Text(
+                                        text = uiState.anime.displayTitle(),
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "EP ${uiState.episode.number} · ${uiState.streamSource?.tierLabel.orEmpty().uppercase(Locale.US)}",
+                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
+                                        fontFamily = FontFamily.Monospace,
+                                        fontSize = 9.5.sp,
+                                        letterSpacing = 0.4.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
                             }
                         }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 4.dp else 0.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ShinkansenHudIconButton(
                                 onClick = onOpenSleepSheet,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("player_sleep_button")
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Bedtime,
-                                    contentDescription = stringResource(R.string.player_sleep_timer),
-                                    tint = if (sleepState.isActive) MaterialTheme.colorScheme.primary else Color.White
-                                )
-                            }
-                            IconButton(
+                                icon = Icons.Rounded.Bedtime,
+                                contentDescription = stringResource(R.string.player_sleep_timer),
+                                highlighted = sleepState.isActive,
+                                visualSize = topBtnVisual,
+                                iconSize = topIconSize,
+                                touchSize = if (isFullscreen) 48.dp else 44.dp,
+                                modifier = Modifier.testTag("player_sleep_button")
+                            )
+                            ShinkansenHudIconButton(
                                 onClick = onEnterPip,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("player_pip_button")
-                            ) {
-                                Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = stringResource(R.string.player_qs_pip), tint = Color.White)
-                            }
-                            IconButton(
+                                icon = Icons.Rounded.PictureInPictureAlt,
+                                contentDescription = stringResource(R.string.player_qs_pip),
+                                visualSize = topBtnVisual,
+                                iconSize = topIconSize,
+                                touchSize = if (isFullscreen) 48.dp else 44.dp,
+                                modifier = Modifier.testTag("player_pip_button")
+                            )
+                            ShinkansenHudIconButton(
                                 onClick = onOpenSubtitleSheet,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("player_subtitles_button")
-                            ) {
-                                Icon(Icons.Rounded.Subtitles, contentDescription = stringResource(R.string.player_qs_sub_track), tint = Color.White)
-                            }
-                            IconButton(
+                                icon = Icons.Rounded.Subtitles,
+                                contentDescription = stringResource(R.string.player_qs_sub_track),
+                                visualSize = topBtnVisual,
+                                iconSize = topIconSize,
+                                touchSize = if (isFullscreen) 48.dp else 44.dp,
+                                modifier = Modifier.testTag("player_subtitles_button")
+                            )
+                            ShinkansenHudIconButton(
                                 onClick = onOpenServerSpeedSheet,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("player_settings_button")
-                            ) {
-                                Icon(Icons.Rounded.Tune, contentDescription = stringResource(R.string.player_dialog_main_title), tint = Color.White)
-                            }
+                                icon = Icons.Rounded.Tune,
+                                contentDescription = stringResource(R.string.player_dialog_main_title),
+                                visualSize = topBtnVisual,
+                                iconSize = topIconSize,
+                                touchSize = if (isFullscreen) 48.dp else 44.dp,
+                                modifier = Modifier.testTag("player_settings_button")
+                            )
                         }
                     }
 
-                    // Center Transport Row
-                    Row(
-                        modifier = Modifier.align(Alignment.Center),
-                        horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 20.dp else 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    // Center Transport Console bergaya dek kontrol Shinkansen
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = Color.Black.copy(alpha = 0.56f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.20f)),
+                        modifier = Modifier.align(Alignment.Center)
                     ) {
-                        IconButton(
-                            onClick = onPlayPrevious,
-                            modifier = Modifier
-                                .size(if (isFullscreen) 48.dp else 38.dp)
-                                .testTag("player_prev_ep_button")
+                        Row(
+                            modifier = Modifier.padding(horizontal = if (isFullscreen) 10.dp else 4.dp, vertical = if (isFullscreen) 6.dp else 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(if (isFullscreen) 10.dp else 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                Icons.Rounded.SkipPrevious,
+                            Box(
+                                modifier = Modifier
+                                    .width(2.dp)
+                                    .height(if (isFullscreen) 26.dp else 18.dp)
+                                    .clip(RoundedCornerShape(1.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
+                            )
+                            ShinkansenHudIconButton(
+                                onClick = onPlayPrevious,
+                                icon = Icons.Rounded.SkipPrevious,
                                 contentDescription = "Episode Sebelumnya",
-                                tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 30.dp else 24.dp)
+                                visualSize = centerBtnVisual,
+                                iconSize = centerIconSize,
+                                touchSize = if (isFullscreen) 48.dp else 42.dp,
+                                filledSurface = false,
+                                modifier = Modifier.testTag("player_prev_ep_button")
                             )
-                        }
-                        IconButton(
-                            onClick = {
-                                runCatching {
-                                    exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
-                                }
-                            },
-                            modifier = Modifier
-                                .size(if (isFullscreen) 48.dp else 38.dp)
-                                .testTag("player_replay_10_button")
-                        ) {
-                            Icon(
-                                Icons.Rounded.Replay10,
+                            ShinkansenHudIconButton(
+                                onClick = {
+                                    runCatching {
+                                        exoPlayer.seekTo((exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                    }
+                                },
+                                icon = Icons.Rounded.Replay10,
                                 contentDescription = "-10s",
-                                tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 32.dp else 26.dp)
+                                visualSize = centerBtnVisual,
+                                iconSize = centerIconSize,
+                                touchSize = if (isFullscreen) 48.dp else 42.dp,
+                                filledSurface = false,
+                                modifier = Modifier.testTag("player_replay_10_button")
                             )
-                        }
-                        IconButton(
-                            onClick = {
-                                runCatching {
-                                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                            IconButton(
+                                onClick = {
+                                    runCatching {
+                                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .size(if (isFullscreen) 64.dp else 48.dp)
+                                    .testTag("player_play_pause_button")
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f))
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(playPadSize),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                            contentDescription = if (isPlaying) "Jeda" else "Putar",
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(if (isFullscreen) 32.dp else 24.dp)
+                                        )
+                                    }
                                 }
-                            },
-                            modifier = Modifier
-                                .size(if (isFullscreen) 64.dp else 46.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.9f))
-                                .testTag("player_play_pause_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                contentDescription = if (isPlaying) "Jeda" else "Putar",
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(if (isFullscreen) 36.dp else 26.dp)
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                runCatching {
-                                    val max = exoPlayer.duration.coerceAtLeast(0L)
-                                    exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(max))
-                                }
-                            },
-                            modifier = Modifier
-                                .size(if (isFullscreen) 48.dp else 38.dp)
-                                .testTag("player_forward_10_button")
-                        ) {
-                            Icon(
-                                Icons.Rounded.Forward10,
+                            }
+                            ShinkansenHudIconButton(
+                                onClick = {
+                                    runCatching {
+                                        val max = exoPlayer.duration.coerceAtLeast(0L)
+                                        exoPlayer.seekTo((exoPlayer.currentPosition + 10_000L).coerceAtMost(max))
+                                    }
+                                },
+                                icon = Icons.Rounded.Forward10,
                                 contentDescription = "+10s",
-                                tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 32.dp else 26.dp)
+                                visualSize = centerBtnVisual,
+                                iconSize = centerIconSize,
+                                touchSize = if (isFullscreen) 48.dp else 42.dp,
+                                filledSurface = false,
+                                modifier = Modifier.testTag("player_forward_10_button")
                             )
-                        }
-                        IconButton(
-                            onClick = onPlayNext,
-                            modifier = Modifier
-                                .size(if (isFullscreen) 48.dp else 38.dp)
-                                .testTag("player_next_ep_button")
-                        ) {
-                            Icon(
-                                Icons.Rounded.SkipNext,
+                            ShinkansenHudIconButton(
+                                onClick = onPlayNext,
+                                icon = Icons.Rounded.SkipNext,
                                 contentDescription = "Episode Berikutnya",
-                                tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 30.dp else 24.dp)
+                                visualSize = centerBtnVisual,
+                                iconSize = centerIconSize,
+                                touchSize = if (isFullscreen) 48.dp else 42.dp,
+                                filledSurface = false,
+                                modifier = Modifier.testTag("player_next_ep_button")
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .width(2.dp)
+                                    .height(if (isFullscreen) 26.dp else 18.dp)
+                                    .clip(RoundedCornerShape(1.dp))
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f))
                             )
                         }
                     }
 
-                    // Bottom Bar: Lock, Time, Slider, Duration, Episodes (if fullscreen), Fullscreen
-                    Row(
+                    // Bottom Bar: Framed Shinkansen rail seekbar console
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color.Black.copy(alpha = 0.62f),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
-                            .padding(horizontal = if (isFullscreen) 12.dp else 6.dp, vertical = if (isFullscreen) 4.dp else 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(horizontal = if (isFullscreen) 14.dp else 8.dp, vertical = if (isFullscreen) 8.dp else 6.dp)
                     ) {
-                        IconButton(
-                            onClick = onToggleLock,
+                        Row(
                             modifier = Modifier
-                                .size(if (isFullscreen) 44.dp else 36.dp)
-                                .testTag("player_lock_button")
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp, vertical = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Icon(
-                                Icons.Rounded.LockOpen,
+                            ShinkansenHudIconButton(
+                                onClick = onToggleLock,
+                                icon = Icons.Rounded.LockOpen,
                                 contentDescription = stringResource(R.string.player_settings_item_lock),
-                                tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 24.dp else 20.dp)
+                                visualSize = if (isFullscreen) 34.dp else 28.dp,
+                                iconSize = if (isFullscreen) 18.dp else 16.dp,
+                                touchSize = if (isFullscreen) 44.dp else 38.dp,
+                                filledSurface = false,
+                                modifier = Modifier.testTag("player_lock_button")
                             )
-                        }
 
-                        Text(
-                            text = formatPlayerTime(currentPosMs),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                            Text(
+                                text = formatPlayerTime(currentPosMs),
+                                color = MaterialTheme.colorScheme.primary,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
 
-                        Slider(
-                            value = if (durationMs > 0L) (currentPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f,
-                            onValueChange = { frac ->
-                                if (durationMs > 0L) runCatching { exoPlayer.seekTo((frac * durationMs).toLong()) }
-                            },
-                            colors = SliderDefaults.colors(
-                                thumbColor = MaterialTheme.colorScheme.primary,
-                                activeTrackColor = MaterialTheme.colorScheme.primary
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("player_seek_slider")
-                        )
-
-                        Text(
-                            text = formatPlayerTime(durationMs),
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelSmall
-                        )
-
-                        if (isFullscreen) {
-                            IconButton(
-                                onClick = onOpenEpisodesDrawer,
+                            Slider(
+                                value = sliderFraction,
+                                onValueChange = { frac ->
+                                    if (durationMs > 0L) runCatching { exoPlayer.seekTo((frac * durationMs).toLong()) }
+                                },
+                                thumb = {
+                                    Surface(
+                                        shape = RoundedCornerShape(2.dp),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f)),
+                                        modifier = Modifier
+                                            .width(6.dp)
+                                            .height(16.dp)
+                                    ) {}
+                                },
+                                track = {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(Color.White.copy(alpha = 0.28f))
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(sliderFraction)
+                                                .height(4.dp)
+                                                .clip(RoundedCornerShape(2.dp))
+                                                .background(MaterialTheme.colorScheme.primary)
+                                        )
+                                    }
+                                },
                                 modifier = Modifier
-                                    .size(44.dp)
-                                    .testTag("player_episodes_button")
-                            ) {
-                                Icon(
-                                    Icons.AutoMirrored.Rounded.List,
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .padding(horizontal = 4.dp)
+                                    .testTag("player_seek_slider")
+                            )
+
+                            Text(
+                                text = formatPlayerTime(durationMs),
+                                color = Color.White.copy(alpha = 0.85f),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+
+                            if (isFullscreen) {
+                                ShinkansenHudIconButton(
+                                    onClick = onOpenEpisodesDrawer,
+                                    icon = Icons.AutoMirrored.Rounded.List,
                                     contentDescription = stringResource(R.string.player_qs_episodes),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
+                                    visualSize = 34.dp,
+                                    iconSize = 19.dp,
+                                    touchSize = 44.dp,
+                                    filledSurface = false,
+                                    modifier = Modifier.testTag("player_episodes_button")
                                 )
                             }
-                        }
 
-                        IconButton(
-                            onClick = onToggleFullscreen,
-                            modifier = Modifier
-                                .size(if (isFullscreen) 44.dp else 36.dp)
-                                .testTag("player_fullscreen_button")
-                        ) {
-                            Icon(
-                                imageVector = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
+                            ShinkansenHudIconButton(
+                                onClick = onToggleFullscreen,
+                                icon = if (isFullscreen) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen,
                                 contentDescription = if (isFullscreen) stringResource(R.string.player_portrait) else stringResource(R.string.player_fullscreen),
-                                tint = Color.White,
-                                modifier = Modifier.size(if (isFullscreen) 24.dp else 20.dp)
+                                visualSize = if (isFullscreen) 34.dp else 28.dp,
+                                iconSize = if (isFullscreen) 19.dp else 17.dp,
+                                touchSize = if (isFullscreen) 44.dp else 38.dp,
+                                filledSurface = false,
+                                modifier = Modifier.testTag("player_fullscreen_button")
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShinkansenHudIconButton(
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    visualSize: androidx.compose.ui.unit.Dp,
+    iconSize: androidx.compose.ui.unit.Dp,
+    touchSize: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
+    filledSurface: Boolean = true
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(touchSize)
+    ) {
+        if (filledSurface || highlighted) {
+            Surface(
+                shape = RoundedCornerShape(6.dp),
+                color = if (highlighted) MaterialTheme.colorScheme.primary.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.54f),
+                border = BorderStroke(
+                    1.dp,
+                    if (highlighted) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.22f)
+                )
+            ) {
+                Box(
+                    modifier = Modifier.size(visualSize),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = contentDescription,
+                        tint = if (highlighted) MaterialTheme.colorScheme.primary else Color.White,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+            }
+        } else {
+            Surface(
+                shape = RoundedCornerShape(5.dp),
+                color = Color.White.copy(alpha = 0.08f),
+                border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.16f))
+            ) {
+                Box(
+                    modifier = Modifier.size(visualSize),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = contentDescription,
+                        tint = Color.White,
+                        modifier = Modifier.size(iconSize)
+                    )
                 }
             }
         }

@@ -40,11 +40,13 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.MovieCreation
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -98,6 +100,7 @@ import id.shisen.app.data.model.Anime
 import id.shisen.app.ui.theme.AnidesuUiArchetype
 import id.shisen.app.ui.theme.LocalShisenColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
+import id.shisen.app.ui.theme.ShinkansenPerforatedHorizontalTear
 import id.shisen.app.ui.theme.ShinkansenPerforatedVerticalTear
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
 import id.shisen.app.ui.theme.ShinkansenVerticalTrackDivider
@@ -254,13 +257,7 @@ fun ShisenHeaderBar(
                     testTag = "header_search_button",
                     tint = iconTint
                 )
-                HeaderActionIcon(
-                    icon = Icons.Rounded.AutoAwesome,
-                    contentDescription = stringResource(R.string.surprise_card_title),
-                    onClick = onOpenSurprise,
-                    testTag = "header_surprise_button",
-                    tint = iconTint
-                )
+
                 if (!isShinkansen) {
                     IconButton(
                         onClick = onOpenDownloads,
@@ -1093,6 +1090,276 @@ fun ShinkansenEditorialCard(
     }
 }
 
+/**
+ * Kartu Katalog Grid bergaya karcis Shinkansen: strip livery atas, stempel nomor urut & episode,
+ * perforasi horizontal bertakik, serta stub metadata monospace (judul, tahun, format, studio).
+ */
+@Composable
+fun ShinkansenCatalogPosterCard(
+    anime: Anime,
+    slotNumber: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    showReleaseYear: Boolean = true,
+    showLastPlayedBadge: Boolean = false,
+    onRemoveClick: (() -> Unit)? = null,
+    removeTestTag: String? = null,
+    removeContentDescription: String = "Hapus riwayat"
+) {
+    val ext = LocalShisenColors.current
+    val shape = RoundedCornerShape(6.dp)
+    val epBadge = when {
+        showLastPlayedBadge && anime.lastPlayedEp > 0 -> "EP ${anime.lastPlayedEp}"
+        anime.format.equals("MOVIE", ignoreCase = true) -> "MOVIE"
+        anime.epsCounter.isNotBlank() && anime.epsCounter != "-" -> anime.epsCounter.uppercase(Locale.US)
+        anime.totalEpisodes > 0 -> "${anime.totalEpisodes} EP"
+        else -> anime.format.ifBlank { "TV" }.uppercase(Locale.US)
+    }
+    val formatTag = anime.format.ifBlank { "TV" }.uppercase(Locale.US)
+    val slotText = String.format(Locale.US, "NO.%02d", slotNumber)
+
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, ext.cardBorder),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .clickable(onClick = onClick)
+            .testTag("anime_card_${anime.slug}")
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // Strip livery atas khas Shinkansen
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.5.dp)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            // Poster anime dengan stempel karcis & rating
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(0.72f)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                AsyncImage(
+                    model = anime.poster.ifBlank { anime.bannerImage },
+                    contentDescription = anime.displayTitle(),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                // Gradasi lembut di tepi atas & bawah agar stempel karcis selalu kontras
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(34.dp)
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Black.copy(alpha = 0.45f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.55f)
+                                )
+                            )
+                        )
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .padding(6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(3.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                        border = BorderStroke(0.75.dp, ext.cardBorder)
+                    ) {
+                        Text(
+                            text = slotText,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            letterSpacing = 0.4.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(3.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
+                    ) {
+                        Text(
+                            text = epBadge,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            letterSpacing = 0.3.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                if (anime.score > 0.0) {
+                    Surface(
+                        shape = RoundedCornerShape(3.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                        border = BorderStroke(0.75.dp, ext.cardBorder),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Icon(
+                                Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = ext.accentGold,
+                                modifier = Modifier.size(11.dp)
+                            )
+                            Text(
+                                text = String.format(Locale.US, "%.1f", anime.score),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                if (onRemoveClick != null) {
+                    IconButton(
+                        onClick = onRemoveClick,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .size(48.dp)
+                            .then(if (removeTestTag != null) Modifier.testTag(removeTestTag) else Modifier)
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(4.dp),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.72f))
+                        ) {
+                            Box(
+                                modifier = Modifier.size(26.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.DeleteOutline,
+                                    contentDescription = removeContentDescription,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            // Garis sobekan perforasi horizontal antara poster dan stub metadata
+            ShinkansenPerforatedHorizontalTear(
+                lineColor = ext.cardBorder,
+                cutoutBackground = MaterialTheme.colorScheme.background,
+                notchRadius = 4.dp
+            )
+            // Stub metadata tiket bawah
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = anime.displayTitle(),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    minLines = 2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (showReleaseYear && anime.seasonYear > 0) {
+                        Text(
+                            text = anime.seasonYear.toString(),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier.testTag("anime_year_${anime.slug}")
+                        )
+                        Text(
+                            text = "·",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        text = formatTag,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        letterSpacing = 0.4.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(2.dp)
+                            .height(10.dp)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (anime.studio.isNotBlank()) 0.85f else 0.35f))
+                    )
+                    Text(
+                        text = if (anime.studio.isNotBlank()) anime.studio.uppercase(Locale.US) else "ARSIP STASIUN",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.3.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = if (anime.studio.isNotBlank()) Modifier.testTag("anime_studio_${anime.slug}") else Modifier
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun ScheduleRowCard(
     anime: Anime,
@@ -1655,6 +1922,7 @@ fun ShinkansenRightSpineRail(
     activeDownloadCount: Int = 0,
     onToggleAppearance: () -> Unit = {},
     onOpenDownloads: () -> Unit = {},
+    onOpenAmvStudio: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -1790,6 +2058,13 @@ fun ShinkansenRightSpineRail(
                     )
                 }
             }
+            HeaderActionIcon(
+                icon = Icons.Rounded.MovieCreation,
+                contentDescription = "AMV Studio",
+                onClick = onOpenAmvStudio,
+                testTag = "header_amv_studio_button",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             HeaderActionIcon(
                 icon = Icons.Rounded.Settings,
                 contentDescription = stringResource(R.string.menu_settings),
