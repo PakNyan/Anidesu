@@ -17,7 +17,7 @@ import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.ui.player.PlayerScreen
 import id.shisen.app.ui.player.PlayerViewModel
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.EpisodeEndAction
 import id.shisen.app.util.PlaybackDataHolder
@@ -144,7 +144,7 @@ class SleepAndIdleTest {
         PlaybackDataHolder.currentEpisodeList = eps
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 val vm: PlayerViewModel = viewModel()
                 PlayerScreen(
                     viewModel = vm,

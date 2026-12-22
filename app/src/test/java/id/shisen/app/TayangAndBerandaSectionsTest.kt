@@ -22,7 +22,7 @@ import id.shisen.app.data.service.AniListClient
 import id.shisen.app.ui.home.BerandaContent
 import id.shisen.app.ui.home.HomeUiState
 import id.shisen.app.ui.home.TayangContent
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -165,7 +165,7 @@ class TayangAndBerandaSectionsTest {
 
         var currentFilter by mutableStateOf("ALL")
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 TayangContent(
                     uiState = HomeUiState(
                         seasonLabel = "Fall 2026",
@@ -219,7 +219,7 @@ class TayangAndBerandaSectionsTest {
         var browsedLatestMovies = false
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 BerandaContent(
                     uiState = HomeUiState(
                         isLoadingHome = false,

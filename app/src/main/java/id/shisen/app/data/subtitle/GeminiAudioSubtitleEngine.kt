@@ -264,7 +264,7 @@ class GeminiAudioSubtitleEngine(private val context: Context) {
                     switchToRealtimeFallback("Buffer depan terkendala (${e.message?.take(40) ?: "error"}), beralih ke Real-Time")
                 }
             }
-        }, "ShisenGeminiAudioLookahead").apply {
+        }, "AnidesuGeminiAudioLookahead").apply {
             isDaemon = true
             start()
         }

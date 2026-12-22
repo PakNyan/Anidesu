@@ -22,7 +22,7 @@ import androidx.media3.exoplayer.offline.DownloadManager
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.DownloadService
 import id.shisen.app.data.db.DownloadEntity
-import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.db.AnidesuRepository
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.data.model.StreamSource
@@ -53,7 +53,7 @@ class EpisodeDownloadManager private constructor(private val appContext: Context
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val hostHeadersMap = ConcurrentHashMap<String, Map<String, String>>()
-    private val repo = ShisenRepository.getInstance(appContext)
+    private val repo = AnidesuRepository.getInstance(appContext)
 
     private var databaseProvider: DatabaseProvider? = null
     private var downloadCache: SimpleCache? = null

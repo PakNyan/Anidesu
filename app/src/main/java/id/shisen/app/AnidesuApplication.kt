@@ -14,7 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-class ShisenApplication : Application(), ImageLoaderFactory {
+class AnidesuApplication : Application(), ImageLoaderFactory {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
@@ -24,8 +24,12 @@ class ShisenApplication : Application(), ImageLoaderFactory {
         runCatching { AppSettings.refresh(this) }
         runCatching { EpisodeDownloadManager.getInstance(this).ensureInitializedAsync() }
         appScope.launch {
-            runCatching { HttpClientProvider.init(this@ShisenApplication) }
-            runCatching { UpdateApkStore.cleanupOldUpdates(this@ShisenApplication) }
+            runCatching { deleteSharedPreferences("shisen_ai_preferences") }
+            runCatching { deleteSharedPreferences("shisen_secure_store") }
+            runCatching { deleteSharedPreferences("menatap_prefs") }
+            runCatching { deleteSharedPreferences("menatap_update_prefs") }
+            runCatching { HttpClientProvider.init(this@AnidesuApplication) }
+            runCatching { UpdateApkStore.cleanupOldUpdates(this@AnidesuApplication) }
         }
     }
 

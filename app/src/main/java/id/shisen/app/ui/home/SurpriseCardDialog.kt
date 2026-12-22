@@ -53,7 +53,7 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import id.shisen.app.R
 import id.shisen.app.data.model.Anime
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 
 @Composable
 fun SurpriseCardDialog(
@@ -68,7 +68,7 @@ fun SurpriseCardDialog(
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 240f),
         label = "surprise_card_flip"
     )
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
 
     Dialog(onDismissRequest = onDismiss) {
         Column(

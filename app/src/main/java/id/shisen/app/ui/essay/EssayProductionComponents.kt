@@ -67,7 +67,7 @@ import id.shisen.app.data.essay.EssayMediaPipeline
 import id.shisen.app.data.essay.EssayYouTubeFormat
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
 import java.io.File
 
@@ -83,7 +83,7 @@ internal fun EssayAnimeAndEpisodeCard(
     onSelectFirstSix: () -> Unit,
     onSelectAll: () -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val selectedAnime = uiState.selectedAnime
 
     EssaySectionCard(
@@ -269,7 +269,7 @@ internal fun EssayAutoHlsCard(
     onCopyrightChange: (String) -> Unit,
     onWatermarkRuleChange: (String) -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     EssaySectionCard(
         tagText = "HLS & FILTER OP/ED OTOMATIS",
         badgeText = if (uiState.detectedServerSummary.isNotBlank()) "TERDETEKSI" else "AUTO"
@@ -370,7 +370,7 @@ internal fun EssayVoiceoverProductionCard(
     uiState: EssayStudioUiState,
     onGenerateVo: () -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val voFile = uiState.voWavFile
     var isPlaying by remember(voFile) { mutableStateOf(false) }
     var mediaPlayer by remember(voFile) { mutableStateOf<MediaPlayer?>(null) }
@@ -464,7 +464,7 @@ internal fun EssayMediaExtractionCard(
     uiState: EssayStudioUiState,
     onExtractMedia: () -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val readyCount = uiState.extractedStills.size
     EssaySectionCard(
         tagText = "LANGKAH 2 · GAMBAR & KLIP ANIME (HLS)",
@@ -617,7 +617,7 @@ internal fun EssayFinalRenderCard(
     onCancelRender: () -> Unit,
     onSaveMp4: () -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val readyToMerge = uiState.voWavFile != null && (uiState.extractedStills.isNotEmpty() || uiState.extractedClips.isNotEmpty())
     val mp4Ready = uiState.finalMp4File != null && uiState.finalMp4File.exists()
 

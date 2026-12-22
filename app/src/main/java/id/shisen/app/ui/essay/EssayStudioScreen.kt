@@ -57,7 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import id.shisen.app.data.essay.EssayYouTubeFormat
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
 
@@ -68,7 +68,7 @@ fun EssayStudioScreen(
     onToast: (String) -> Unit
 ) {
     val context = LocalContext.current
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showPlainVo by remember { mutableStateOf(false) }
 
@@ -76,7 +76,7 @@ fun EssayStudioScreen(
 
     val copyText: (String, String) -> Unit = { text, toast ->
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        cm?.setPrimaryClip(ClipData.newPlainText("Shisen Essay", text))
+        cm?.setPrimaryClip(ClipData.newPlainText("Anidesu Essay", text))
         onToast(toast)
     }
 
@@ -401,7 +401,7 @@ fun EssayStudioScreen(
                                 EssayThumbnailProductionCard(
                                     uiState = uiState,
                                     onGenerateThumbnail = { viewModel.generateAiThumbnail(onToast) },
-                                    onSavePng = { saveThumbLauncher.launch("shisen-essay-thumbnail.png") }
+                                    onSavePng = { saveThumbLauncher.launch("anidesu-essay-thumbnail.png") }
                                 )
                             }
                             item {
@@ -409,7 +409,7 @@ fun EssayStudioScreen(
                                     uiState = uiState,
                                     onRenderVideo = { viewModel.renderFinalVideo(onToast) },
                                     onCancelRender = viewModel::cancelRender,
-                                    onSaveMp4 = { saveMp4Launcher.launch("shisen-essay-final.mp4") }
+                                    onSaveMp4 = { saveMp4Launcher.launch("anidesu-essay-final.mp4") }
                                 )
                             }
                             item {
@@ -493,7 +493,7 @@ fun EssayStudioScreen(
                             item {
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
-                                        onClick = { exportJsonLauncher.launch("shisen-essay-package.json") },
+                                        onClick = { exportJsonLauncher.launch("anidesu-essay-package.json") },
                                         shape = RoundedCornerShape(6.dp),
                                         modifier = Modifier.weight(1f).height(48.dp).testTag("essay_export_json_button")
                                     ) {
@@ -502,7 +502,7 @@ fun EssayStudioScreen(
                                         Text("EKSPOR JSON", fontFamily = FontFamily.Monospace, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     }
                                     OutlinedButton(
-                                        onClick = { exportTxtLauncher.launch("shisen-essay-script.txt") },
+                                        onClick = { exportTxtLauncher.launch("anidesu-essay-script.txt") },
                                         shape = RoundedCornerShape(6.dp),
                                         modifier = Modifier.weight(1f).height(48.dp).testTag("essay_export_txt_button")
                                     ) {
@@ -587,7 +587,7 @@ fun EssayStudioScreen(
 
 @Composable
 private fun EssayEmptyState(onGoInput: () -> Unit) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     Box(
         modifier = Modifier.fillMaxSize().padding(24.dp),
         contentAlignment = Alignment.Center

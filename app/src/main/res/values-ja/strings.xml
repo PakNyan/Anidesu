@@ -138,7 +138,7 @@
     <string name="settings_layout_option_title">UIレイアウト</string>
     <string name="settings_layout_option_desc">モバイル版のフィード配置とナビゲーションを選択</string>
     <string name="settings_layout_picker_title">UIレイアウトを選択</string>
-    <string name="settings_layout_original_title">オリジナル Shisen</string>
+    <string name="settings_layout_original_title">オリジナル Anidesu</string>
     <string name="settings_layout_original_desc">ヒーロースポットライト、標準2列グリッド、フローティングFABメニュー</string>
     <string name="settings_layout_editorial_title">エディトリアル詳細</string>
     <string name="settings_layout_editorial_desc">フルタイトル・あらすじ付きワイドカードと下部ナビドック</string>
@@ -168,7 +168,7 @@
     <string name="settings_sub_lang_en">🇬🇧 英語 (Original)</string>
     <string name="settings_sub_lang_off">⛔ オフ (無効)</string>
     <string name="settings_section_safety">安心機能・触覚振動</string>
-    <string name="settings_safemode_title">🛡️ Shisen セーフモード</string>
+    <string name="settings_safemode_title">🛡️ Anidesu セーフモード</string>
     <string name="settings_safemode_desc">Ecchi・Hentai・成人向け作品をホーム、カタログ、検索から非表示にします。</string>
     <string name="settings_haptic_title">📳 触覚振動</string>
     <string name="settings_haptic_desc">メニュー操作、ページ移動、シーク時の微細な振動フィードバック。</string>
@@ -179,13 +179,13 @@
     <string name="settings_support_trakteer">☕ Trakteerで開発者を支援</string>
     <string name="settings_support_trakteer_desc">開発者にコーヒーをご馳走し、サーバー運用を支援</string>
     <string name="settings_cache_cleared">キャッシュを削除しました</string>
-    <string name="settings_app_version">Shisen (視線)</string>
+    <string name="settings_app_version">Anidesu (アニです)</string>
     <string name="settings_close">閉じる</string>
 
     <!-- Settings Dialog: テーマカード -->
     <string name="settings_theme_neon_blue_title">ネオンブルー (標準 SAO)</string>
     <string name="settings_theme_neon_blue_desc">ダークスチール SAO · エレクトリックブルー</string>
-    <string name="settings_theme_classic_title">Shisen クラシック (初期ビルド)</string>
+    <string name="settings_theme_classic_title">Anidesu クラシック (初期ビルド)</string>
     <string name="settings_theme_classic_desc">ノルディックフロスト · 黄昏の空 · 角丸カード</string>
     <string name="settings_theme_shinkai_title">トワイライト新海 (君の名は)</string>
     <string name="settings_theme_shinkai_desc">満天の星空 · 氷河シアン · アイリス紫</string>
@@ -370,27 +370,27 @@
     <string name="player_toast_offset">字幕オフセット: %s</string>
 
     <!-- App Update & Downloader -->
-    <string name="update_dialog_title">Shisen (視線) の更新があります</string>
+    <string name="update_dialog_title">Anidesu (アニです) の更新があります</string>
     <string name="update_new_version_available">新バージョンが利用可能です</string>
     <string name="update_release_notes_label">リリースノートと更新内容</string>
     <string name="update_loading_notes">リリースノートを読み込み中...</string>
     <string name="update_later">あとで</string>
     <string name="update_now">アップデートをダウンロード</string>
     <string name="update_browser_fallback">またはブラウザでリリースページを開く</string>
-    <string name="update_downloading_title">Shisen (視線) の更新をダウンロード中</string>
+    <string name="update_downloading_title">Anidesu (アニです) の更新をダウンロード中</string>
     <string name="update_connecting">GitHubに接続中...</string>
     <string name="update_toast_checking">更新を確認中...</string>
-    <string name="update_toast_latest">Shisen は最新バージョンです (v%s)</string>
+    <string name="update_toast_latest">Anidesu は最新バージョンです (v%s)</string>
     <string name="update_toast_in_progress">ダウンロードが進行中です...</string>
     <string name="update_toast_cancelled">ダウンロードがキャンセルされました</string>
     <string name="update_toast_failed">APKのダウンロードに失敗しました: %s</string>
     <string name="update_permission_title">アプリのインストール許可</string>
-    <string name="update_permission_desc">Shisen は署名済み公式APKから直接更新をインストールする権限が必要です。設定画面で「この提供元のアプリを許可」を有効にしてください。</string>
+    <string name="update_permission_desc">Anidesu は署名済み公式APKから直接更新をインストールする権限が必要です。設定画面で「この提供元のアプリを許可」を有効にしてください。</string>
     <string name="update_open_settings">設定を開く</string>
 
     <!-- Theme Dialog -->
     <string name="theme_dialog_title">アニメテーマと背景</string>
-    <string name="theme_dialog_desc">Shisen のキャンバス背景とカラーパレットを選択してください。</string>
+    <string name="theme_dialog_desc">Anidesu のキャンバス背景とカラーパレットを選択してください。</string>
 
     <!-- AI Subtitle Dialog -->
     <string name="ai_dialog_title">AI字幕 (BYOK)</string>

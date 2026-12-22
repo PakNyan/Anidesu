@@ -5,7 +5,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import androidx.test.core.app.ApplicationProvider
 import id.shisen.app.data.db.FeedCache
-import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.db.AnidesuRepository
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.data.network.DnsFallbackResolver
@@ -100,7 +100,7 @@ class OfflineResilienceTest {
 
     @Test
     fun homeViewModelUsesStaleCacheAndHandlesAllActionsOfflineWithoutCrash() = runBlocking {
-        val repo = ShisenRepository.getInstance(app)
+        val repo = AnidesuRepository.getInstance(app)
         val cachedItems = listOf(
             Anime(id = 101, anilistId = 101, slug = "cached-offline-101", title = "Cached Anime")
         )

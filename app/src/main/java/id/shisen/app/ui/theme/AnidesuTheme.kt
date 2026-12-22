@@ -46,18 +46,18 @@ fun shapesForTheme(themeId: String): Shapes = when (themeId) {
 }
 
 @Composable
-fun ShisenTheme(
+fun AnidesuTheme(
     themeId: String = AppSettings.THEME_SHINKANSEN,
     isDark: Boolean? = null,
     content: @Composable () -> Unit
 ) {
     val resolvedDark = isDark ?: (themeId != AppSettings.THEME_SHINKANSEN)
-    val colorScheme = shisenColorSchemeFor(themeId, resolvedDark)
-    val extended = shisenExtendedColorsFor(themeId, resolvedDark)
+    val colorScheme = anidesuColorSchemeFor(themeId, resolvedDark)
+    val extended = anidesuExtendedColorsFor(themeId, resolvedDark)
     val typography = anidesuTypographyFor(themeId)
     val shapes = shapesForTheme(themeId)
 
-    CompositionLocalProvider(LocalShisenColors provides extended) {
+    CompositionLocalProvider(LocalAnidesuColors provides extended) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = typography,
@@ -68,7 +68,7 @@ fun ShisenTheme(
 }
 
 @Composable
-fun ShisenAtmosphericBackdrop(
+fun AnidesuAtmosphericBackdrop(
     themeId: String,
     modifier: Modifier = Modifier
 ) {

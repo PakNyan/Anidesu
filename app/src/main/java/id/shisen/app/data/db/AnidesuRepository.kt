@@ -8,8 +8,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
-class ShisenRepository private constructor(private val db: ShisenDatabase) {
-    private val dao: ShisenDao = db.shisenDao()
+class AnidesuRepository private constructor(private val db: AnidesuDatabase) {
+    private val dao: AnidesuDao = db.anidesuDao()
 
     fun observeHistory(): Flow<List<Anime>> = dao.observeHistory().map { rows ->
         rows.map { r ->
@@ -359,11 +359,11 @@ class ShisenRepository private constructor(private val db: ShisenDatabase) {
 
     companion object {
         @Volatile
-        private var instance: ShisenRepository? = null
+        private var instance: AnidesuRepository? = null
 
-        fun getInstance(context: Context): ShisenRepository {
+        fun getInstance(context: Context): AnidesuRepository {
             return instance ?: synchronized(this) {
-                instance ?: ShisenRepository(ShisenDatabase.getInstance(context)).also {
+                instance ?: AnidesuRepository(AnidesuDatabase.getInstance(context)).also {
                     instance = it
                 }
             }

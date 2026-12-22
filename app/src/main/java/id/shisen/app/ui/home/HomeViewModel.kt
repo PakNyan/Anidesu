@@ -7,7 +7,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.shisen.app.data.db.DownloadEntity
 import id.shisen.app.data.db.FeedCache
-import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.db.AnidesuRepository
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.network.HttpClientProvider
 import id.shisen.app.data.service.AniListClient
@@ -79,7 +79,7 @@ data class HomeUiState(
 
 class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val appCtx = application.applicationContext
-    private val repo = ShisenRepository.getInstance(appCtx)
+    private val repo = AnidesuRepository.getInstance(appCtx)
 
     private val _uiState = MutableStateFlow(HomeUiState(selectedScheduleDay = currentWibDayOfWeek()))
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()

@@ -66,8 +66,8 @@ import id.shisen.app.ui.player.PlayerScreen
 import id.shisen.app.ui.player.PlayerViewModel
 import id.shisen.app.ui.settings.AppUpdateDialogs
 import id.shisen.app.ui.settings.SettingsBottomSheet
-import id.shisen.app.ui.theme.ShisenAtmosphericBackdrop
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuAtmosphericBackdrop
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AmvStudioHolder
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.AppUpdateManager
@@ -183,10 +183,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            ShisenTheme(themeId = settings.themeId, isDark = isDarkAppearance) {
+            AnidesuTheme(themeId = settings.themeId, isDark = isDarkAppearance) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (!isPlayerDestinationActive) {
-                        ShisenAtmosphericBackdrop(themeId = settings.themeId)
+                        AnidesuAtmosphericBackdrop(themeId = settings.themeId)
                     }
 
                     Scaffold(

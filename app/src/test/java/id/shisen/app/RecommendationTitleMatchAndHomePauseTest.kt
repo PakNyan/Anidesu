@@ -16,7 +16,7 @@ import id.shisen.app.data.model.Episode
 import id.shisen.app.ui.home.HeroSpotlightCarousel
 import id.shisen.app.ui.player.PlayerScreen
 import id.shisen.app.ui.player.PlayerViewModel
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AnimeRecommender
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.MatchCandidate
@@ -116,7 +116,7 @@ class RecommendationTitleMatchAndHomePauseTest {
             )
         )
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 HeroSpotlightCarousel(
                     items = recs,
                     isPersonalized = true,
@@ -222,7 +222,7 @@ class RecommendationTitleMatchAndHomePauseTest {
 
         composeRule.setContent {
             CompositionLocalProvider(LocalLifecycleOwner provides fakeLifecycleOwner) {
-                ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+                AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                     PlayerScreen(
                         viewModel = vm,
                         isInPictureInPicture = false,

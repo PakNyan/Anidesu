@@ -20,11 +20,12 @@ import androidx.sqlite.db.SupportSQLiteDatabase
     version = 4,
     exportSchema = false
 )
-abstract class ShisenDatabase : RoomDatabase() {
-    abstract fun shisenDao(): ShisenDao
+abstract class AnidesuDatabase : RoomDatabase() {
+    abstract fun anidesuDao(): AnidesuDao
 
     companion object {
-        private const val DB_NAME = "shisen_room.db"
+        private const val DB_NAME = "anidesu_room.db"
+        private const val LEGACY_DB_NAME = "shisen_room.db"
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -49,19 +50,22 @@ abstract class ShisenDatabase : RoomDatabase() {
         }
 
         @Volatile
-        private var instance: ShisenDatabase? = null
+        private var instance: AnidesuDatabase? = null
 
-        fun getInstance(context: Context): ShisenDatabase {
+        fun getInstance(context: Context): AnidesuDatabase {
             return instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    ShisenDatabase::class.java,
-                    DB_NAME
-                )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
-                    .fallbackToDestructiveMigration(false)
-                    .build()
-                    .also { instance = it }
+                instance ?: run {
+                    runCatching { context.applicationContext.deleteDatabase(LEGACY_DB_NAME) }
+                    Room.databaseBuilder(
+                        context.applicationContext,
+                        AnidesuDatabase::class.java,
+                        DB_NAME
+                    )
+                        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                        .fallbackToDestructiveMigration(false)
+                        .build()
+                        .also { instance = it }
+                }
             }
         }
     }

@@ -74,13 +74,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shisen.app.R
 import id.shisen.app.data.db.FeedCache
-import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.db.AnidesuRepository
 import id.shisen.app.data.download.EpisodeDownloadManager
 import id.shisen.app.data.network.HttpClientProvider
 import id.shisen.app.data.subtitle.AiSubtitleService
 import id.shisen.app.data.subtitle.SubtitleManager
 import id.shisen.app.ui.home.ShinkansenRouteChip
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
 import id.shisen.app.util.AppSettings
@@ -102,7 +102,7 @@ fun SettingsBottomSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val settings by AppSettings.state.collectAsState()
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var byokKey by remember { mutableStateOf(AiSubtitleService.getKey(context)) }
@@ -697,7 +697,7 @@ fun SettingsBottomSheet(
                         scope.launch(Dispatchers.IO) {
                             HttpClientProvider.clearDiskCache()
                             FeedCache.clearMemory()
-                            ShisenRepository.getInstance(context).clearCacheTable()
+                            AnidesuRepository.getInstance(context).clearCacheTable()
                             val size = DownloadStorageHelper.formatBytes(HttpClientProvider.getDiskCacheSizeBytes())
                             withContext(Dispatchers.Main) {
                                 cacheSizeText = size
@@ -838,7 +838,7 @@ fun SettingsBottomSheet(
 private fun SectionHeader(
     title: String,
     badgeText: String? = null,
-    cardBorder: Color = LocalShisenColors.current.cardBorder
+    cardBorder: Color = LocalAnidesuColors.current.cardBorder
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(

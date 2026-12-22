@@ -18,7 +18,7 @@ import id.shisen.app.data.subtitle.GeminiAudioSubtitleEngine
 import id.shisen.app.data.subtitle.SubtitleManager
 import id.shisen.app.ui.player.PlayerUiState
 import id.shisen.app.ui.player.SubtitlePickerSheet
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -182,7 +182,7 @@ class GeminiAudioSubtitleEngineTest {
         var selectedMode: AudioAiSubMode? = null
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 SubtitlePickerSheet(
                     uiState = PlayerUiState(activeAudioAiMode = AudioAiSubMode.REALTIME_CHUNK),
                     onSelectSmartMergeId = {},

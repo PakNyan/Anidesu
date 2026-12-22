@@ -90,9 +90,9 @@ class SecureStore private constructor(context: Context) {
     }
 
     companion object {
-        private const val PREFS_NAME = "shisen_secure_store"
+        private const val PREFS_NAME = "anidesu_secure_store"
         private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
-        private const val KEY_ALIAS = "shisen_byok_aes_key_v1"
+        private const val KEY_ALIAS = "anidesu_byok_aes_key_v1"
         private const val TRANSFORMATION = "AES/GCM/NoPadding"
         private const val GCM_IV_LEN = 12
         private const val GCM_TAG_BITS = 128

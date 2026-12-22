@@ -7,7 +7,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface ShisenDao {
+interface AnidesuDao {
     // --- History ---
     @Query("SELECT * FROM history ORDER BY updated_at DESC LIMIT 50")
     fun observeHistory(): Flow<List<HistoryEntity>>

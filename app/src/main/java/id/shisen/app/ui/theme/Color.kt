@@ -17,7 +17,7 @@ enum class AnidesuUiArchetype {
 }
 
 @Immutable
-data class ShisenExtendedColors(
+data class AnidesuExtendedColors(
     val themeId: String = AppSettings.THEME_SHINKANSEN,
     val archetype: AnidesuUiArchetype = AnidesuUiArchetype.SHINKANSEN_RAIL,
     val isLight: Boolean = true,
@@ -37,9 +37,9 @@ data class ShisenExtendedColors(
     val dockSurface: Color get() = glassSurface
 }
 
-val LocalShisenColors = staticCompositionLocalOf { ShisenExtendedColors() }
+val LocalAnidesuColors = staticCompositionLocalOf { AnidesuExtendedColors() }
 
-fun shisenColorSchemeFor(themeId: String, isDark: Boolean = themeId != AppSettings.THEME_SHINKANSEN): ColorScheme = when (themeId) {
+fun anidesuColorSchemeFor(themeId: String, isDark: Boolean = themeId != AppSettings.THEME_SHINKANSEN): ColorScheme = when (themeId) {
     // 0. Shinkansen Rail (新幹線) — Washi Paper Light & Night Express Dark
     AppSettings.THEME_SHINKANSEN -> if (isDark) {
         darkColorScheme(
@@ -260,9 +260,9 @@ fun shisenColorSchemeFor(themeId: String, isDark: Boolean = themeId != AppSettin
     }
 }
 
-fun shisenExtendedColorsFor(themeId: String, isDark: Boolean = themeId != AppSettings.THEME_SHINKANSEN): ShisenExtendedColors = when (themeId) {
+fun anidesuExtendedColorsFor(themeId: String, isDark: Boolean = themeId != AppSettings.THEME_SHINKANSEN): AnidesuExtendedColors = when (themeId) {
     AppSettings.THEME_SHINKANSEN -> if (isDark) {
-        ShisenExtendedColors(
+        AnidesuExtendedColors(
             themeId = themeId,
             archetype = AnidesuUiArchetype.SHINKANSEN_RAIL,
             isLight = false,
@@ -276,7 +276,7 @@ fun shisenExtendedColorsFor(themeId: String, isDark: Boolean = themeId != AppSet
             dangerBadge = Color(0xFFEF4444)
         )
     } else {
-        ShisenExtendedColors(
+        AnidesuExtendedColors(
             themeId = themeId,
             archetype = AnidesuUiArchetype.SHINKANSEN_RAIL,
             isLight = true,
@@ -291,7 +291,7 @@ fun shisenExtendedColorsFor(themeId: String, isDark: Boolean = themeId != AppSet
         )
     }
 
-    AppSettings.THEME_SUMI -> ShisenExtendedColors(
+    AppSettings.THEME_SUMI -> AnidesuExtendedColors(
         themeId = themeId,
         archetype = AnidesuUiArchetype.SHINKANSEN_RAIL,
         isLight = !isDark,
@@ -305,7 +305,7 @@ fun shisenExtendedColorsFor(themeId: String, isDark: Boolean = themeId != AppSet
         dangerBadge = Color(0xFFD8746E)
     )
 
-    AppSettings.THEME_MATCHA -> ShisenExtendedColors(
+    AppSettings.THEME_MATCHA -> AnidesuExtendedColors(
         themeId = themeId,
         archetype = AnidesuUiArchetype.SHINKANSEN_RAIL,
         isLight = !isDark,
@@ -319,7 +319,7 @@ fun shisenExtendedColorsFor(themeId: String, isDark: Boolean = themeId != AppSet
         dangerBadge = Color(0xFFD47B72)
     )
 
-    AppSettings.THEME_YOZORA -> ShisenExtendedColors(
+    AppSettings.THEME_YOZORA -> AnidesuExtendedColors(
         themeId = themeId,
         archetype = AnidesuUiArchetype.SHINKANSEN_RAIL,
         isLight = !isDark,
@@ -333,7 +333,7 @@ fun shisenExtendedColorsFor(themeId: String, isDark: Boolean = themeId != AppSet
         dangerBadge = Color(0xFFD47B72)
     )
 
-    else -> ShisenExtendedColors(
+    else -> AnidesuExtendedColors(
         themeId = AppSettings.THEME_KUROGANE,
         archetype = AnidesuUiArchetype.SHINKANSEN_RAIL,
         isLight = !isDark,

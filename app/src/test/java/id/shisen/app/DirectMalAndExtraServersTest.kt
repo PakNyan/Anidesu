@@ -16,7 +16,7 @@ import id.shisen.app.data.service.StreamProviderFilter
 import id.shisen.app.data.service.VidPlayMalClient
 import id.shisen.app.data.service.ZokoAnimeParser
 import id.shisen.app.ui.player.ServerAndSpeedSheet
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -183,7 +183,7 @@ class DirectMalAndExtraServersTest {
         )
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 ServerAndSpeedSheet(
                     servers = servers,
                     currentServerUrl = servers.first().url,

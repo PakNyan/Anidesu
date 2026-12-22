@@ -89,7 +89,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import id.shisen.app.data.amv.AmvAspectRatio
 import id.shisen.app.data.amv.AmvStylePreset
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
 import java.io.File
@@ -104,7 +104,7 @@ fun AmvStudioScreen(
     onOpenEssayStudio: (id.shisen.app.data.model.Anime?, List<id.shisen.app.data.model.Episode>) -> Unit = { _, _ -> }
 ) {
     val context = LocalContext.current
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     BackHandler { onBack() }

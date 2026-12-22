@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.db.AnidesuRepository
 import id.shisen.app.data.essay.EssayAiService
 import id.shisen.app.data.essay.EssayMediaPipeline
 import id.shisen.app.data.essay.EssayPackage
@@ -103,7 +103,7 @@ data class EssayStudioUiState(
 
 class EssayStudioViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
-    private val repository = ShisenRepository.getInstance(appContext)
+    private val repository = AnidesuRepository.getInstance(appContext)
     private val aiService = EssayAiService()
     private val prettyJson = Json {
         prettyPrint = true

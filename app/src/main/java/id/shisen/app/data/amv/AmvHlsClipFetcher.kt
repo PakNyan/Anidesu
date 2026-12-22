@@ -564,7 +564,7 @@ object AmvHlsClipFetcher {
             text.contains("720") || text.contains("hd-1") || text.contains("hd-2") || text.contains("hd") -> score += 100
             text.contains("480") || text.contains("360") -> score -= 120
         }
-        // Bonus provider softsub bersih tanpa watermark (paritas prioritas Shisen)
+        // Bonus provider softsub bersih tanpa watermark (paritas prioritas Anidesu)
         when {
             text.contains("miruro") || text.contains("animepahe") || text.contains("kwik") -> score += 120
             text.contains("anichan") || text.contains("kickassanime") || text.contains("animetsu") -> score += 100

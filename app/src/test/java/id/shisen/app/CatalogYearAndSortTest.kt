@@ -12,7 +12,7 @@ import id.shisen.app.data.service.AniListClient
 import id.shisen.app.ui.home.CatalogFilterBottomSheet
 import id.shisen.app.ui.home.HomeUiState
 import id.shisen.app.ui.home.KatalogContent
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -93,7 +93,7 @@ class CatalogYearAndSortTest {
         )
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 KatalogContent(
                     uiState = HomeUiState(
                         searchQuery = "bebop",
@@ -128,7 +128,7 @@ class CatalogYearAndSortTest {
         var appliedSort: String? = null
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 CatalogFilterBottomSheet(
                     initialFormat = "ALL",
                     initialStatus = "ALL",

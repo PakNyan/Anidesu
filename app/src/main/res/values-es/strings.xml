@@ -138,7 +138,7 @@
     <string name="settings_layout_option_title">Diseño de Interfaz</string>
     <string name="settings_layout_option_desc">Elige la vista del catálogo y navegación en móvil</string>
     <string name="settings_layout_picker_title">Seleccionar Diseño</string>
-    <string name="settings_layout_original_title">Original Shisen</string>
+    <string name="settings_layout_original_title">Original Anidesu</string>
     <string name="settings_layout_original_desc">Hero destacado, cuadrícula de 2 columnas y menú FAB flotante</string>
     <string name="settings_layout_editorial_title">Catálogo Editorial</string>
     <string name="settings_layout_editorial_desc">Tarjetas amplias con título completo, sinopsis y barra inferior</string>
@@ -168,7 +168,7 @@
     <string name="settings_sub_lang_en">🇬🇧 Inglés (Original)</string>
     <string name="settings_sub_lang_off">⛔ Desactivado (Off)</string>
     <string name="settings_section_safety">Seguridad y Táctil</string>
-    <string name="settings_safemode_title">🛡️ Modo Seguro Shisen</string>
+    <string name="settings_safemode_title">🛡️ Modo Seguro Anidesu</string>
     <string name="settings_safemode_desc">Filtrar anime Ecchi, Hentai y contenido +18 del inicio, catálogo y búsqueda.</string>
     <string name="settings_haptic_title">📳 Vibración Táctil</string>
     <string name="settings_haptic_desc">Vibración sutil al operar menús, páginas, seek.</string>
@@ -177,15 +177,15 @@
     <string name="settings_check_update">🔄 Comprobar actualización</string>
     <string name="settings_clear_cache">🗑️ Limpiar caché de la app</string>
     <string name="settings_support_trakteer">☕ Apoyar al desarrollador en Trakteer</string>
-    <string name="settings_support_trakteer_desc">Invita a un café para apoyar el desarrollo y servidores de Shisen</string>
+    <string name="settings_support_trakteer_desc">Invita a un café para apoyar el desarrollo y servidores de Anidesu</string>
     <string name="settings_cache_cleared">Caché de la aplicación eliminada con éxito</string>
-    <string name="settings_app_version">Shisen (視線)</string>
+    <string name="settings_app_version">Anidesu (アニです)</string>
     <string name="settings_close">Cerrar</string>
 
     <!-- Settings Dialog: Tema Cards -->
     <string name="settings_theme_neon_blue_title">Azul Neón (SAO por defecto)</string>
     <string name="settings_theme_neon_blue_desc">Acero Oscuro SAO · Azul Neón Eléctrico</string>
-    <string name="settings_theme_classic_title">Shisen Clásico (Build Inicial)</string>
+    <string name="settings_theme_classic_title">Anidesu Clásico (Build Inicial)</string>
     <string name="settings_theme_classic_desc">Escarcha Nórdica · Cielo Crepuscular · Tarjetas</string>
     <string name="settings_theme_shinkai_title">Twilight Shinsei (Kimi no Na wa)</string>
     <string name="settings_theme_shinkai_desc">Cielo estrellado · Cian Glacial · Morado Iris</string>
@@ -370,27 +370,27 @@
     <string name="player_toast_offset">Offset de subtítulo: %s</string>
 
     <!-- App Update & Downloader -->
-    <string name="update_dialog_title">Actualización de Shisen disponible</string>
+    <string name="update_dialog_title">Actualización de Anidesu disponible</string>
     <string name="update_new_version_available">Nueva versión disponible</string>
     <string name="update_release_notes_label">NOTAS DE LA VERSIÓN Y ACTUALIZACIONES</string>
     <string name="update_loading_notes">Cargando notas de la versión...</string>
     <string name="update_later">Más tarde</string>
     <string name="update_now">Actualizar ahora</string>
     <string name="update_browser_fallback">O abrir enlace de la versión en el navegador</string>
-    <string name="update_downloading_title">Descargando actualización de Shisen</string>
+    <string name="update_downloading_title">Descargando actualización de Anidesu</string>
     <string name="update_connecting">Conectando a GitHub...</string>
     <string name="update_toast_checking">Buscando actualizaciones...</string>
-    <string name="update_toast_latest">Shisen ya está en la versión más reciente (v%s)</string>
+    <string name="update_toast_latest">Anidesu ya está en la versión más reciente (v%s)</string>
     <string name="update_toast_in_progress">Descarga en curso...</string>
     <string name="update_toast_cancelled">Descarga cancelada</string>
     <string name="update_toast_failed">Error al descargar el APK: %s</string>
     <string name="update_permission_title">Permiso de instalación de aplicaciones</string>
-    <string name="update_permission_desc">Shisen necesita permiso para instalar actualizaciones directamente desde el APK oficial. Activa "Permitir desde esta fuente" en ajustes.</string>
+    <string name="update_permission_desc">Anidesu necesita permiso para instalar actualizaciones directamente desde el APK oficial. Activa "Permitir desde esta fuente" en ajustes.</string>
     <string name="update_open_settings">Abrir Ajustes</string>
 
     <!-- Theme Dialog -->
     <string name="theme_dialog_title">TEMAS Y FONDOS DE ANIME</string>
-    <string name="theme_dialog_desc">Elige el ambiente de fondo y la paleta de colores para Shisen.</string>
+    <string name="theme_dialog_desc">Elige el ambiente de fondo y la paleta de colores para Anidesu.</string>
 
     <!-- AI Subtitle Dialog -->
     <string name="ai_dialog_title">Subtítulo IA (BYOK)</string>

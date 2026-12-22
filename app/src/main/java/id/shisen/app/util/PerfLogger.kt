@@ -4,7 +4,7 @@ import android.util.Log
 import id.shisen.app.BuildConfig
 
 object PerfLogger {
-    private const val TAG = "ShisenPerf"
+    private const val TAG = "AnidesuPerf"
 
     fun d(section: String, message: String) {
         if (BuildConfig.DEBUG) {

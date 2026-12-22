@@ -5,7 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.shisen.app.data.db.DownloadEntity
 import id.shisen.app.data.db.PlaybackProgress
-import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.db.AnidesuRepository
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.data.model.RelationsResult
@@ -39,7 +39,7 @@ data class DetailUiState(
 
 class DetailViewModel(application: Application) : AndroidViewModel(application) {
     private val appCtx = application.applicationContext
-    private val repo = ShisenRepository.getInstance(appCtx)
+    private val repo = AnidesuRepository.getInstance(appCtx)
 
     private val _uiState = MutableStateFlow(DetailUiState())
     val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()

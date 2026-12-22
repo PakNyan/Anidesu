@@ -37,7 +37,7 @@ import id.shisen.app.data.essay.EssayExtractionItem
 import id.shisen.app.data.essay.EssayQcItem
 import id.shisen.app.data.essay.EssaySegment
 import id.shisen.app.data.essay.EssayThumbnailConcept
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
 import java.util.Locale
@@ -48,7 +48,7 @@ internal fun EssayTabStrip(
     hasResult: Boolean,
     onSelectTab: (EssayStudioTab) -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -97,7 +97,7 @@ internal fun EssaySectionCard(
     copyLabel: String = "SALIN",
     content: @Composable () -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     Surface(
         shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -174,7 +174,7 @@ internal fun EssaySectionCard(
 
 @Composable
 internal fun EssaySegmentCard(seg: EssaySegment) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     Surface(
         shape = RoundedCornerShape(5.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -227,7 +227,7 @@ internal fun EssayExtractionCard(
     item: EssayExtractionItem,
     onCopyCmd: (String, String) -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     Surface(
         shape = RoundedCornerShape(5.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -293,7 +293,7 @@ internal fun EssayExtractionCard(
 
 @Composable
 internal fun EssayEditEventRow(ev: EssayEditEvent) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     Surface(
         shape = RoundedCornerShape(5.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -339,7 +339,7 @@ internal fun EssayThumbnailCard(
     thumb: EssayThumbnailConcept,
     onCopyPrompt: (String, String) -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     Surface(
         shape = RoundedCornerShape(5.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -408,7 +408,7 @@ internal fun EssayThumbnailCard(
 
 @Composable
 internal fun EssayQcRow(qc: EssayQcItem) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val badgeColor = when (qc.status.uppercase(Locale.US)) {
         "PASS" -> ext.mintBadge
         "FAIL" -> MaterialTheme.colorScheme.error

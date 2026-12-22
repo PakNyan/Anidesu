@@ -46,7 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import id.shisen.app.R
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.util.SleepAndIdleManager
 import id.shisen.app.util.SleepTimerMode
 import id.shisen.app.util.SleepTimerState
@@ -60,7 +60,7 @@ fun SleepTimerSheet(
     onCancelTimer: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     var customHours by remember { mutableStateOf("0") }
     var customMinutes by remember { mutableStateOf("25") }
     var customEpisodes by remember { mutableStateOf("2") }

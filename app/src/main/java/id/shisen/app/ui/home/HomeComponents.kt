@@ -98,7 +98,7 @@ import coil.compose.AsyncImage
 import id.shisen.app.R
 import id.shisen.app.data.model.Anime
 import id.shisen.app.ui.theme.AnidesuUiArchetype
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
 import id.shisen.app.ui.theme.ShinkansenPerforatedHorizontalTear
 import id.shisen.app.ui.theme.ShinkansenPerforatedVerticalTear
@@ -125,7 +125,7 @@ fun homeTabItems(): List<TabNavItem> = listOf(
 )
 
 @Composable
-fun ShisenHeaderBar(
+fun AnidesuHeaderBar(
     searchQuery: String,
     activeDownloadCount: Int,
     themeId: String,
@@ -141,7 +141,7 @@ fun ShisenHeaderBar(
     modifier: Modifier = Modifier
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val corner = ext.cornerRadiusDp.dp
     var showSearchField by remember { mutableStateOf(searchQuery.isNotEmpty()) }
     val searchOpen = showSearchField || searchQuery.isNotEmpty()
@@ -368,7 +368,7 @@ fun HeroSpotlightCarousel(
         if (cur != null) onActiveAnimeChanged?.invoke(cur)
     }
 
-    val isShinkansen = LocalShisenColors.current.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
+    val isShinkansen = LocalAnidesuColors.current.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
 
     Column(
         modifier = modifier
@@ -434,7 +434,7 @@ private fun ShinkansenHeroSlide(
     onAnimeClick: (Anime) -> Unit,
     onWatchNow: (Anime) -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val shape = RoundedCornerShape(8.dp)
     val yearPart = if (anime.seasonYear > 0) "${anime.seasonYear}年" else null
     val epPart = when {
@@ -572,7 +572,7 @@ private fun FramelessHeroSlide(
     onAnimeClick: (Anime) -> Unit,
     onWatchNow: (Anime) -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val pillShape = RoundedCornerShape(ext.cornerRadiusDp.dp)
     val metaLine = buildList {
         if (anime.score > 0.0) add("★ ${String.format(Locale.US, "%.1f", anime.score)}")
@@ -678,7 +678,7 @@ fun AnimePosterCard(
     showLastPlayedBadge: Boolean = false,
     showReleaseYear: Boolean = false
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val corner = ext.cornerRadiusDp.dp
     val shape = RoundedCornerShape(corner)
     val epOrFormat = when {
@@ -810,7 +810,7 @@ fun AnimeEditorialWideCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val shape = RoundedCornerShape(ext.cornerRadiusDp.dp)
     Card(
         shape = shape,
@@ -898,7 +898,7 @@ fun ShinkansenRouteChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val shape = RoundedCornerShape(6.dp)
     Surface(
         onClick = onClick,
@@ -949,7 +949,7 @@ fun ShinkansenEditorialCard(
     modifier: Modifier = Modifier,
     showReleaseYear: Boolean = true
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val shape = RoundedCornerShape(8.dp)
     val epBadge = when {
         anime.format.equals("MOVIE", true) -> "MOVIE"
@@ -1106,7 +1106,7 @@ fun ShinkansenCatalogPosterCard(
     removeTestTag: String? = null,
     removeContentDescription: String = "Hapus riwayat"
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val shape = RoundedCornerShape(6.dp)
     val epBadge = when {
         showLastPlayedBadge && anime.lastPlayedEp > 0 -> "EP ${anime.lastPlayedEp}"
@@ -1366,7 +1366,7 @@ fun ScheduleRowCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val shape = RoundedCornerShape(ext.cornerRadiusDp.dp)
     if (ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL) {
         val rawTime = anime.airingScheduleTime.ifBlank { "00:00 WIB" }
@@ -1531,13 +1531,13 @@ fun ScheduleRowCard(
 }
 
 @Composable
-fun ShisenSectionHeader(
+fun AnidesuSectionHeader(
     title: String,
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
 
     if (isShinkansen) {
@@ -1612,12 +1612,12 @@ fun ShisenSectionHeader(
 }
 
 @Composable
-fun ShisenFloatingDock(
+fun AnidesuFloatingDock(
     selectedTab: HomeTab,
     onSelectTab: (HomeTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val items = remember { homeTabItems() }
 
     when (ext.archetype) {
@@ -1854,7 +1854,7 @@ fun ShinkansenInlineSearchBar(
     modifier: Modifier = Modifier
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     AnimatedVisibility(visible = visible, modifier = modifier) {
         Column(
             modifier = Modifier
@@ -1926,7 +1926,7 @@ fun ShinkansenRightSpineRail(
     onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val items = remember { homeTabItems() }
 
     Row(
@@ -2077,7 +2077,7 @@ fun ShinkansenRightSpineRail(
 }
 
 @Composable
-fun ShisenNavigationRail(
+fun AnidesuNavigationRail(
     selectedTab: HomeTab,
     onSelectTab: (HomeTab) -> Unit,
     modifier: Modifier = Modifier

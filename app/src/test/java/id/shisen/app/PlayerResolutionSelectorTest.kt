@@ -14,7 +14,7 @@ import id.shisen.app.ui.player.ResolutionChoice
 import id.shisen.app.ui.player.computeResolutionChoices
 import id.shisen.app.ui.player.parseResolutionHeight
 import id.shisen.app.ui.player.serverFamilyKey
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -114,7 +114,7 @@ class PlayerResolutionSelectorTest {
         )
 
         composeRule.setContent {
-            ShisenTheme {
+            AnidesuTheme {
                 PortraitWatchContent(
                     uiState = state,
                     watchedEpisodes = emptySet(),
@@ -153,7 +153,7 @@ class PlayerResolutionSelectorTest {
         )
 
         composeRule.setContent {
-            ShisenTheme {
+            AnidesuTheme {
                 PortraitWatchContent(
                     uiState = state,
                     watchedEpisodes = emptySet(),

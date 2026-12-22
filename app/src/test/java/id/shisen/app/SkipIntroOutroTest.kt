@@ -20,7 +20,7 @@ import id.shisen.app.ui.player.PlayerUiState
 import id.shisen.app.ui.player.PlayerViewModel
 import id.shisen.app.ui.player.PortraitWatchContent
 import id.shisen.app.ui.settings.SettingsBottomSheet
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -193,7 +193,7 @@ class SkipIntroOutroTest {
         )
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 PortraitWatchContent(
                     uiState = state,
                     watchedEpisodes = emptySet(),
@@ -218,7 +218,7 @@ class SkipIntroOutroTest {
     @Test
     fun settingsBottomSheetControlsSkipIntroAndOutroIndependently() {
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 SettingsBottomSheet(
                     onDismiss = {},
                     onOpenDownloads = {},

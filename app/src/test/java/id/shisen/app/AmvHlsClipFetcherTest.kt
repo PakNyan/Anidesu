@@ -105,7 +105,7 @@ class AmvHlsClipFetcherTest {
     @Test
     fun aes128DecryptsSegmentAccuratelyWithExplicitIvAndSequenceIv() {
         val key = "0123456789abcdef".toByteArray(Charsets.UTF_8)
-        val plain = "SHISEN_HLS_AMV_TEST_PAYLOAD".toByteArray(Charsets.UTF_8)
+        val plain = "ANIDESU_HLS_AMV_TEST_PAYLOAD".toByteArray(Charsets.UTF_8)
 
         // Explicit IV
         val ivHex = "00000000000000000000000000000005"

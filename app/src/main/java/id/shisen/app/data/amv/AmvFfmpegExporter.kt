@@ -21,7 +21,7 @@ object AmvFfmpegExporter {
         val sb = StringBuilder()
         sb.appendLine("#!/usr/bin/env bash")
         sb.appendLine("set -euo pipefail")
-        sb.appendLine("# Shisen / Anidesu AMV Studio — Generated FFmpeg Script")
+        sb.appendLine("# Anidesu AMV Studio — Generated FFmpeg Script")
         sb.appendLine("# Project: ${edl.projectTitle.ifBlank { "Anidesu AMV" }} | BPM: ${edl.bpm} | Ratio: ${edl.aspectRatio} | Spoiler-Free: ${edl.spoilerFree}")
         sb.appendLine()
         sb.appendLine("INPUT_VIDEO=\"\${1:-$inputVideoPlaceholder}\"")

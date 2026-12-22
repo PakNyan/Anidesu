@@ -23,7 +23,7 @@ import id.shisen.app.data.service.StreamProviderFilter
 import id.shisen.app.data.service.StreamResolver
 import id.shisen.app.data.subtitle.GtxTranslator
 import id.shisen.app.ui.player.ServerAndSpeedSheet
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
@@ -351,7 +351,7 @@ class ClassicServersHardsubAndFastSubTest {
         )
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 ServerAndSpeedSheet(
                     servers = rawUnordered,
                     currentServerUrl = "https://cdn.miruro.tv/1.m3u8",

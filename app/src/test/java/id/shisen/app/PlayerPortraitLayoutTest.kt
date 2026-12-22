@@ -11,7 +11,7 @@ import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.ui.player.PlayerScreen
 import id.shisen.app.ui.player.PlayerViewModel
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import id.shisen.app.util.PlaybackDataHolder
 import org.junit.After
@@ -61,7 +61,7 @@ class PlayerPortraitLayoutTest {
     @Test
     fun opensInPortraitWithAvailableEpisodesBelowAndTogglesFullscreen() {
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_SHINKANSEN) {
+            AnidesuTheme(themeId = AppSettings.THEME_SHINKANSEN) {
                 val vm: PlayerViewModel = viewModel()
                 PlayerScreen(
                     viewModel = vm,

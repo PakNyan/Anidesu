@@ -92,7 +92,7 @@ import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.ui.home.AnimePosterCard
 import id.shisen.app.ui.theme.AnidesuUiArchetype
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
 import id.shisen.app.ui.theme.ShinkansenPerforatedVerticalTear
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
@@ -302,7 +302,7 @@ private fun DetailHeroAndInfo(
     onGenreClick: (String) -> Unit,
     onStudioClick: (String) -> Unit = {}
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     var synopsisExpanded by remember { mutableStateOf(false) }
 
@@ -969,7 +969,7 @@ private fun EpisodeGridCard(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     val frac = if (progress != null && progress.durationMs > 0L) {
         (progress.progressMs.toFloat() / progress.durationMs.toFloat()).coerceIn(0f, 1f)

@@ -91,7 +91,7 @@ object AppUpdateManager {
         expectedBytes: Long,
         onProgress: (downloaded: Long, total: Long) -> Unit
     ): File? = withContext(Dispatchers.IO) {
-        val outFile = File(UpdateApkStore.getUpdatesDir(context), "shisen_update.apk")
+        val outFile = File(UpdateApkStore.getUpdatesDir(context), "anidesu_update.apk")
         try {
             if (outFile.exists()) outFile.delete()
             val req = Request.Builder()

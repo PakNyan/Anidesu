@@ -186,7 +186,7 @@ fun ShinkansenTicketBadge(
     filled: Boolean = false,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     onAccentColor: Color = MaterialTheme.colorScheme.onPrimary,
-    borderColor: Color = LocalShisenColors.current.cardBorder,
+    borderColor: Color = LocalAnidesuColors.current.cardBorder,
     modifier: Modifier = Modifier
 ) {
     Surface(

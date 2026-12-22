@@ -6,7 +6,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import id.shisen.app.data.db.PlaybackProgress
-import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.db.AnidesuRepository
 import id.shisen.app.data.download.EpisodeDownloadManager
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
@@ -204,7 +204,7 @@ data class PlayerUiState(
 
 class PlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val appCtx = application.applicationContext
-    private val repo = ShisenRepository.getInstance(appCtx)
+    private val repo = AnidesuRepository.getInstance(appCtx)
     val subtitleManager = SubtitleManager(appCtx)
     val audioSubtitleEngine = GeminiAudioSubtitleEngine(appCtx)
 

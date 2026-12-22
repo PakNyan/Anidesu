@@ -138,7 +138,7 @@
     <string name="settings_layout_option_title">UI Layout</string>
     <string name="settings_layout_option_desc">Choose feed arrangement &amp; navigation style for Mobile</string>
     <string name="settings_layout_picker_title">Select UI Layout</string>
-    <string name="settings_layout_original_title">Original Shisen</string>
+    <string name="settings_layout_original_title">Original Anidesu</string>
     <string name="settings_layout_original_desc">Hero spotlight, 2-column grid, &amp; floating FAB menu</string>
     <string name="settings_layout_editorial_title">Editorial Catalog</string>
     <string name="settings_layout_editorial_desc">Wide detail cards with full title, synopsis, &amp; bottom nav dock</string>
@@ -168,7 +168,7 @@
     <string name="settings_sub_lang_en">🇬🇧 English (Original)</string>
     <string name="settings_sub_lang_off">⛔ Disabled (Off)</string>
     <string name="settings_section_safety">SAFETY &amp; HAPTICS</string>
-    <string name="settings_safemode_title">🛡️ Safe Mode Shisen</string>
+    <string name="settings_safemode_title">🛡️ Safe Mode Anidesu</string>
     <string name="settings_safemode_desc">Filter Ecchi, Hentai &amp; 18+ anime from home, catalog, and search results.</string>
     <string name="settings_haptic_title">📳 Haptic Feedback</string>
     <string name="settings_haptic_desc">Subtle tactile vibration when navigating menus, pagination, and player gestures.</string>
@@ -177,15 +177,15 @@
     <string name="settings_check_update">🔄 Check for Updates</string>
     <string name="settings_clear_cache">🗑️ Clear App Cache</string>
     <string name="settings_support_trakteer">☕ Support Developer on Trakteer</string>
-    <string name="settings_support_trakteer_desc">Treat a coffee to support Shisen development &amp; server costs</string>
+    <string name="settings_support_trakteer_desc">Treat a coffee to support Anidesu development &amp; server costs</string>
     <string name="settings_cache_cleared">App cache cleared successfully</string>
-    <string name="settings_app_version">Shisen (視線)</string>
+    <string name="settings_app_version">Anidesu (アニです)</string>
     <string name="settings_close">Close</string>
 
     <!-- Settings Dialog: Theme Cards -->
     <string name="settings_theme_neon_blue_title">Neon Blue (Default SAO)</string>
     <string name="settings_theme_neon_blue_desc">Dark Steel SAO · Electric Neon Blue · Clean</string>
-    <string name="settings_theme_classic_title">Shisen Classic (Original Build)</string>
+    <string name="settings_theme_classic_title">Anidesu Classic (Original Build)</string>
     <string name="settings_theme_classic_desc">Nordic Cold-Frost · Twilight Sky · Rounded Cards</string>
     <string name="settings_theme_shinkai_title">Twilight Shinkai (Your Name)</string>
     <string name="settings_theme_shinkai_desc">Starry night sky · Glacial Cyan · Iris Violet</string>
@@ -370,27 +370,27 @@
     <string name="player_toast_offset">Subtitle offset: %s</string>
 
     <!-- App Update & Downloader -->
-    <string name="update_dialog_title">Shisen Update Available</string>
+    <string name="update_dialog_title">Anidesu Update Available</string>
     <string name="update_new_version_available">New Version Available</string>
     <string name="update_release_notes_label">RELEASE NOTES &amp; UPDATES</string>
     <string name="update_loading_notes">Loading release notes...</string>
     <string name="update_later">Later</string>
     <string name="update_now">Download Update</string>
     <string name="update_browser_fallback">Or open release page in browser</string>
-    <string name="update_downloading_title">Downloading Shisen Update</string>
+    <string name="update_downloading_title">Downloading Anidesu Update</string>
     <string name="update_connecting">Connecting to GitHub...</string>
     <string name="update_toast_checking">Checking for updates...</string>
-    <string name="update_toast_latest">Shisen is up to date (v%s)</string>
+    <string name="update_toast_latest">Anidesu is up to date (v%s)</string>
     <string name="update_toast_in_progress">Download in progress...</string>
     <string name="update_toast_cancelled">Download cancelled</string>
     <string name="update_toast_failed">Failed to download APK: %s</string>
     <string name="update_permission_title">Install Permission Required</string>
-    <string name="update_permission_desc">Shisen requires permission to install updates directly from official APKs. Please enable "Allow from this source" in settings.</string>
+    <string name="update_permission_desc">Anidesu requires permission to install updates directly from official APKs. Please enable "Allow from this source" in settings.</string>
     <string name="update_open_settings">Open Settings</string>
 
     <!-- Theme Dialog -->
     <string name="theme_dialog_title">ANIME THEMES &amp; BACKGROUNDS</string>
-    <string name="theme_dialog_desc">Choose your favorite anime ambiance &amp; canvas color palette for Shisen.</string>
+    <string name="theme_dialog_desc">Choose your favorite anime ambiance &amp; canvas color palette for Anidesu.</string>
 
     <!-- AI Subtitle Dialog -->
     <string name="ai_dialog_title">AI Subtitle (BYOK)</string>
@@ -567,7 +567,7 @@
     <string name="storage_internal">Internal Storage</string>
     <string name="storage_sdcard">External SD Card</string>
     <string name="storage_sdcard_unavailable">External SD Card (Not Detected)</string>
-    <string name="storage_free_format">Free: %1$s · Shisen Used: %2$s</string>
+    <string name="storage_free_format">Free: %1$s · Anidesu Used: %2$s</string>
     <string name="storage_migrate_title">Move Downloaded Data?</string>
     <string name="storage_migrate_message">Found %1$s of downloaded data. Move it to %2$s now?</string>
     <string name="storage_migrate_now">Move Data</string>

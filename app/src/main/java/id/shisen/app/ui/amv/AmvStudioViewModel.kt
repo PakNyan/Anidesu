@@ -17,7 +17,7 @@ import id.shisen.app.data.amv.AmvRequestConfig
 import id.shisen.app.data.amv.AmvStylePreset
 import id.shisen.app.data.amv.AudioBeatAnalyzer
 import id.shisen.app.data.amv.VideoFrameSampler
-import id.shisen.app.data.db.ShisenRepository
+import id.shisen.app.data.db.AnidesuRepository
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.model.Episode
 import id.shisen.app.util.AmvStudioHolder
@@ -85,7 +85,7 @@ data class AmvStudioUiState(
 
 class AmvStudioViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
-    private val repository = ShisenRepository.getInstance(appContext)
+    private val repository = AnidesuRepository.getInstance(appContext)
     private val aiService = AmvEdlAiService()
     private val prettyJson = Json { prettyPrint = true; encodeDefaults = true }
 

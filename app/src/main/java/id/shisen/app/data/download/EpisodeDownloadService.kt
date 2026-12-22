@@ -48,6 +48,6 @@ class EpisodeDownloadService : DownloadService(
 
     companion object {
         private const val FOREGROUND_NOTIFICATION_ID = 2001
-        private const val CHANNEL_ID = "shisen_downloads"
+        private const val CHANNEL_ID = "anidesu_downloads"
     }
 }

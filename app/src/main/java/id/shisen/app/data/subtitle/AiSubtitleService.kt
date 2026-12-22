@@ -753,8 +753,8 @@ class AiSubtitleService(
         }
         if (provider == Provider.GEMINI && apiKey.isNotEmpty()) reqBuilder.header("x-goog-api-key", apiKey)
         if (provider == Provider.OPENROUTER) {
-            reqBuilder.header("HTTP-Referer", "https://shisen.app")
-            reqBuilder.header("X-Title", "Shisen")
+            reqBuilder.header("HTTP-Referer", "https://anidesu.app")
+            reqBuilder.header("X-Title", "Anidesu")
         }
 
         client.newCall(reqBuilder.build()).execute().use { resp ->
@@ -784,7 +784,7 @@ class AiSubtitleService(
         private const val KEY_PREF_CUSTOM_PROMPT = "byok_llm_custom_prompt"
         private const val KEY_PREF_MODEL = "byok_llm_custom_model"
         private const val KEY_PREF_CUSTOM_BASE_URL = "byok_llm_custom_base_url"
-        private const val PREF_AI_NAME = "shisen_ai_preferences"
+        private const val PREF_AI_NAME = "anidesu_ai_preferences"
 
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val ID_LINE_PATTERN = Pattern.compile("^\\s*(?:\\[(\\d{1,4})]|\\*\\*(\\d{1,4})\\*\\*|(\\d{1,4})\\s*[|｜.):\\-])\\s*(?:[|｜.):\\-]\\s*)?(.*)$")

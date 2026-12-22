@@ -12,7 +12,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Orkestrator subtitle Shisen dengan kontrak Smart Merge ID:
+ * Orkestrator subtitle Anidesu dengan kontrak Smart Merge ID:
  * - loadFromTracks() SELALU mengambil jalur Indonesia (Official ID atau Smart Merge Fansub/GTX+/AI)
  * - Opsi non-ID wajib memakai loadRawTrack() dengan setMode eksplisit agar state tidak bocor
  * - Premature English display DILARANG selama proses terjemahan berlangsung

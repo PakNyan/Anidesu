@@ -6,7 +6,7 @@ import android.os.Build
 import java.util.Locale
 
 object LocaleHelper {
-    private const val PREF_NAME = "menatap_prefs"
+    private const val PREF_NAME = "anidesu_prefs"
     private const val KEY_LANG = "app_language"
 
     fun onAttach(context: Context): Context {

@@ -21,7 +21,7 @@ import id.shisen.app.ui.detail.DetailViewModel
 import id.shisen.app.ui.home.AnimePosterCard
 import id.shisen.app.ui.home.CatalogFilterBottomSheet
 import id.shisen.app.ui.player.PlayerViewModel
-import id.shisen.app.ui.theme.ShisenTheme
+import id.shisen.app.ui.theme.AnidesuTheme
 import id.shisen.app.util.AppSettings
 import org.json.JSONArray
 import org.json.JSONObject
@@ -297,7 +297,7 @@ class MovieEpisodeStudioAndAdultTest {
         )
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 AnimePosterCard(anime = sample, onClick = {})
             }
         }
@@ -311,7 +311,7 @@ class MovieEpisodeStudioAndAdultTest {
         var appliedStudio = ""
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 CatalogFilterBottomSheet(
                     initialFormat = "ALL",
                     initialStatus = "ALL",
@@ -357,7 +357,7 @@ class MovieEpisodeStudioAndAdultTest {
         var clickedStudio: String? = null
 
         composeRule.setContent {
-            ShisenTheme(themeId = AppSettings.THEME_KUROGANE) {
+            AnidesuTheme(themeId = AppSettings.THEME_KUROGANE) {
                 DetailScreen(
                     initialAnime = sample,
                     viewModel = vm,

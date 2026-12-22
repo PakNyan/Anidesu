@@ -96,7 +96,7 @@ import id.shisen.app.data.db.DownloadEntity
 import id.shisen.app.data.model.Anime
 import id.shisen.app.data.service.AniListClient
 import id.shisen.app.ui.theme.AnidesuUiArchetype
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
 import id.shisen.app.ui.theme.ShinkansenPerforatedVerticalTear
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
@@ -148,7 +148,7 @@ fun HomeScreen(
             berandaListState.firstVisibleItemIndex > 0 || berandaListState.firstVisibleItemScrollOffset > 90
         }
     }
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     val toggleAppearance = { AppSettings.toggleLightDark(context, !ext.isLight) }
     val hasHeroItems = uiState.recommendedAnime.isNotEmpty() || uiState.homeSections["trending"].orEmpty().isNotEmpty()
@@ -163,7 +163,7 @@ fun HomeScreen(
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             if (!isShinkansen && widthSizeClass != WindowWidthSizeClass.Compact) {
-                ShisenNavigationRail(
+                AnidesuNavigationRail(
                     selectedTab = uiState.selectedTab,
                     onSelectTab = viewModel::selectTab
                 )
@@ -281,7 +281,7 @@ fun HomeScreen(
                         }
                     }
                 )
-                ShisenHeaderBar(
+                AnidesuHeaderBar(
                     searchQuery = uiState.searchQuery,
                     activeDownloadCount = activeDownloadCount,
                     themeId = settings.themeId,
@@ -297,7 +297,7 @@ fun HomeScreen(
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    ShisenHeaderBar(
+                    AnidesuHeaderBar(
                         searchQuery = uiState.searchQuery,
                         activeDownloadCount = activeDownloadCount,
                         themeId = settings.themeId,
@@ -382,7 +382,7 @@ fun HomeScreen(
             }
 
             if (widthSizeClass == WindowWidthSizeClass.Compact && !isShinkansen) {
-                ShisenFloatingDock(
+                AnidesuFloatingDock(
                     selectedTab = uiState.selectedTab,
                     onSelectTab = viewModel::selectTab,
                     modifier = Modifier.align(Alignment.BottomCenter)
@@ -548,7 +548,7 @@ internal fun BerandaContent(
             }
             if ((berandaFocus == "ALL" || berandaFocus == "LATEST_ANIME") && latestAnime.isNotEmpty()) {
                 item {
-                    ShisenSectionHeader(
+                    AnidesuSectionHeader(
                         title = stringResource(R.string.section_latest_anime),
                         actionLabel = stringResource(R.string.action_see_all),
                         onActionClick = onBrowseLatestAnime,
@@ -566,7 +566,7 @@ internal fun BerandaContent(
             }
             if ((berandaFocus == "ALL" || berandaFocus == "LATEST_MOVIES") && latestMovies.isNotEmpty()) {
                 item {
-                    ShisenSectionHeader(
+                    AnidesuSectionHeader(
                         title = stringResource(R.string.section_latest_movies),
                         actionLabel = stringResource(R.string.action_see_all),
                         onActionClick = onBrowseLatestMovies,
@@ -594,7 +594,7 @@ internal fun BerandaContent(
             }
             if (berandaFocus == "ALL" && seasonal.isNotEmpty()) {
                 item {
-                    ShisenSectionHeader(
+                    AnidesuSectionHeader(
                         title = "${stringResource(R.string.badge_this_season)} · ${uiState.seasonLabel}",
                         actionLabel = stringResource(R.string.action_see_all),
                         onActionClick = onSeeCatalog
@@ -610,7 +610,7 @@ internal fun BerandaContent(
             }
             if (berandaFocus == "ALL" && ecchi.isNotEmpty()) {
                 item {
-                    ShisenSectionHeader(
+                    AnidesuSectionHeader(
                         title = stringResource(R.string.section_ecchi),
                         actionLabel = stringResource(R.string.action_see_all),
                         onActionClick = { onBrowseGenre("Ecchi") },
@@ -627,7 +627,7 @@ internal fun BerandaContent(
             }
             if (berandaFocus == "ALL" && hentai.isNotEmpty()) {
                 item {
-                    ShisenSectionHeader(
+                    AnidesuSectionHeader(
                         title = stringResource(R.string.section_hentai),
                         actionLabel = stringResource(R.string.action_see_all),
                         onActionClick = { onBrowseGenre("Hentai") },
@@ -709,7 +709,7 @@ internal fun BerandaContent(
                 val (title, tag) = titleAndTag
                 if (list.isNotEmpty()) {
                     item {
-                        ShisenSectionHeader(
+                        AnidesuSectionHeader(
                             title = title,
                             actionLabel = stringResource(R.string.action_see_all),
                             onActionClick = laneAction,
@@ -735,7 +735,7 @@ internal fun BerandaContent(
         return
     }
 
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val useShinkansenEditorialRows = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL && layoutMode == "original"
     val feedCols = if (useShinkansenEditorialRows) {
         if (gridColumns >= 4) 2 else 1
@@ -790,7 +790,7 @@ internal fun BerandaContent(
         }
         if ((berandaFocus == "ALL" || berandaFocus == "LATEST_ANIME") && latestAnimeRows.isNotEmpty()) {
             item {
-                ShisenSectionHeader(
+                AnidesuSectionHeader(
                     title = stringResource(R.string.section_latest_anime),
                     actionLabel = stringResource(R.string.action_see_all),
                     onActionClick = onBrowseLatestAnime,
@@ -809,7 +809,7 @@ internal fun BerandaContent(
         }
         if ((berandaFocus == "ALL" || berandaFocus == "LATEST_MOVIES") && latestMovieRows.isNotEmpty()) {
             item {
-                ShisenSectionHeader(
+                AnidesuSectionHeader(
                     title = stringResource(R.string.section_latest_movies),
                     actionLabel = stringResource(R.string.action_see_all),
                     onActionClick = onBrowseLatestMovies,
@@ -888,7 +888,7 @@ internal fun BerandaContent(
         }
         if (berandaFocus == "ALL" && ecchiRows.isNotEmpty()) {
             item {
-                ShisenSectionHeader(
+                AnidesuSectionHeader(
                     title = stringResource(R.string.section_ecchi),
                     actionLabel = stringResource(R.string.action_see_all),
                     onActionClick = { onBrowseGenre("Ecchi") },
@@ -907,7 +907,7 @@ internal fun BerandaContent(
         }
         if (berandaFocus == "ALL" && hentaiRows.isNotEmpty()) {
             item {
-                ShisenSectionHeader(
+                AnidesuSectionHeader(
                     title = stringResource(R.string.section_hentai),
                     actionLabel = stringResource(R.string.action_see_all),
                     onActionClick = { onBrowseGenre("Hentai") },
@@ -969,7 +969,7 @@ private fun BerandaFocusChipsRow(
     selectedFocus: String,
     onSelectFocus: (String) -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     val options = listOf(
         "ALL" to stringResource(R.string.beranda_focus_all),
@@ -1006,7 +1006,7 @@ private fun HistoryStripSection(
     onAnimeClick: (Anime) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1185,7 +1185,7 @@ internal fun TayangContent(
         return
     }
 
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     val showCur = (uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "SEASONAL") && cur.isNotEmpty()
     val showPrev = (uiState.ongoingFilter == "ALL" || uiState.ongoingFilter == "PREVIOUS") && prev.isNotEmpty()
@@ -1336,7 +1336,7 @@ private fun JadwalContent(
     onAnimeClick: (Anime) -> Unit,
     onRefresh: () -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     var scheduleQuery by remember { mutableStateOf("") }
 
@@ -1544,7 +1544,7 @@ internal fun KatalogContent(
     onAnimeClick: (Anime) -> Unit,
     onClearStudio: () -> Unit = {}
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     val activeCount = listOfNotNull(
         uiState.filterFormat.takeIf { it != "ALL" },
@@ -2098,7 +2098,7 @@ private fun GenreContent(
     onToggleGenre: (String) -> Unit,
     onStudioClick: (String) -> Unit = {}
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     val officialGenres = remember(safeModeEnabled) { AniListClient.visibleOfficialGenres(safeModeEnabled) }
     val popularStudios = remember(safeModeEnabled) { AniListClient.visiblePopularStudios(safeModeEnabled) }
@@ -2245,7 +2245,7 @@ private fun FavoritContent(
     onExportBackup: (Uri) -> Unit,
     onImportBackup: (Uri) -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
     var segment by remember { mutableIntStateOf(0) } // 0 = Favorit, 1 = Riwayat
     var showClearDialog by remember { mutableStateOf(false) }
@@ -2384,7 +2384,7 @@ private fun FavoritContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedButton(
-                    onClick = { exportLauncher.launch("shisen-backup.json") },
+                    onClick = { exportLauncher.launch("anidesu-backup.json") },
                     shape = RoundedCornerShape(6.dp),
                     border = BorderStroke(1.dp, ext.cardBorder),
                     contentPadding = PaddingValues(horizontal = 10.dp),
@@ -2473,7 +2473,7 @@ private fun FavoritContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 OutlinedButton(
-                    onClick = { exportLauncher.launch("shisen-backup.json") },
+                    onClick = { exportLauncher.launch("anidesu-backup.json") },
                     contentPadding = PaddingValues(horizontal = 10.dp),
                     modifier = Modifier.weight(1f).height(48.dp).testTag("backup_export_button")
                 ) {
@@ -2586,7 +2586,7 @@ private fun EmptyCenterNotice(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isShinkansen = ext.archetype == AnidesuUiArchetype.SHINKANSEN_RAIL
 
     if (isShinkansen) {

@@ -25,7 +25,7 @@ object FeedCache {
             return mem.data
         }
         return withContext(Dispatchers.IO) {
-            val raw = ShisenRepository.getInstance(context).getCache("feed_$key")
+            val raw = AnidesuRepository.getInstance(context).getCache("feed_$key")
                 ?: return@withContext null
             try {
                 val decoded = json.decodeFromString<List<Anime>>(raw)
@@ -41,7 +41,7 @@ object FeedCache {
         memCache[key]?.data?.takeIf { it.isNotEmpty() }?.let { return it }
         return withContext(Dispatchers.IO) {
             runCatching {
-                val raw = ShisenRepository.getInstance(context).getCacheStale("feed_$key")
+                val raw = AnidesuRepository.getInstance(context).getCacheStale("feed_$key")
                     ?: return@withContext null
                 json.decodeFromString<List<Anime>>(raw)
             }.getOrNull()
@@ -54,7 +54,7 @@ object FeedCache {
         withContext(Dispatchers.IO) {
             try {
                 val encoded = json.encodeToString(items)
-                ShisenRepository.getInstance(context).setCache("feed_$key", encoded, ttlMs)
+                AnidesuRepository.getInstance(context).setCache("feed_$key", encoded, ttlMs)
             } catch (_: Throwable) {
             }
         }

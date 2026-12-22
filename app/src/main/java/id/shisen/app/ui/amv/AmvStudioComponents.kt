@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.shisen.app.data.amv.AmvAudioBeatInfo
 import id.shisen.app.data.amv.AmvCut
-import id.shisen.app.ui.theme.LocalShisenColors
+import id.shisen.app.ui.theme.LocalAnidesuColors
 import id.shisen.app.ui.theme.ShinkansenDashedHorizontalLine
 import id.shisen.app.ui.theme.ShinkansenPerforatedVerticalTear
 import id.shisen.app.ui.theme.ShinkansenTicketBadge
@@ -50,7 +50,7 @@ internal fun ShinkansenTicketCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     Surface(
         shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -106,7 +106,7 @@ internal fun AmvStudioTabStrip(
     onSelectTab: (AmvStudioTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val items = listOf(
         Triple(AmvStudioTab.SOURCE, "01 SUMBER", "amv_tab_source"),
         Triple(AmvStudioTab.DIRECTION, "02 ARAHAN", "amv_tab_direction"),
@@ -315,7 +315,7 @@ internal fun AmvCutTicketCard(
     cut: AmvCut,
     modifier: Modifier = Modifier
 ) {
-    val ext = LocalShisenColors.current
+    val ext = LocalAnidesuColors.current
     val isHighEnergy = cut.section == "drop" || cut.section == "climax" || cut.motionIntensity >= 8
     val stubColor = when {
         isHighEnergy -> MaterialTheme.colorScheme.primary

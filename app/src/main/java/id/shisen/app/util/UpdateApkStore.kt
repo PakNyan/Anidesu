@@ -4,7 +4,7 @@ import android.content.Context
 import java.io.File
 
 object UpdateApkStore {
-    private const val PREF_NAME = "menatap_update_prefs"
+    private const val PREF_NAME = "anidesu_update_prefs"
     private const val KEY_PENDING_APK_PATH = "pending_update_apk_path"
 
     fun savePendingApkPath(context: Context, path: String) {
